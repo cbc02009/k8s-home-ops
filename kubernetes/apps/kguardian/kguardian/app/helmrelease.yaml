@@ -25,7 +25,8 @@ spec:
         requests:
           memory: 256Mi
         limits:
-          memory: 256Mi
+          # 14d peak 377Mi
+          memory: 640Mi
     controller:
       excludedNamespaces:
         - kguardian
@@ -53,7 +54,8 @@ spec:
         requests:
           memory: 256Mi
         limits:
-          memory: 256Mi
+          # 14d peak marginally over the old 256Mi limit
+          memory: 384Mi
     evaluator:
       resources:
         requests:
