@@ -110,7 +110,8 @@ spec:
                 cpu: 100m
                 memory: 256Mi
               limits:
-                memory: 256Mi
+                # browser sessions burst past 256Mi (14d peak 672Mi)
+                memory: 1Gi
     defaultPodOptions:
       securityContext:
         runAsNonRoot: true
