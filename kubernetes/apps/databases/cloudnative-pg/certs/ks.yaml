@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+# Issues + syncs the pg-ca CA material and the per-cluster server/replication
+# certs. postgres-cluster (see ../ks.yaml) depends on this being Ready: its
+# Cluster specs point at these Secrets, and a Cluster watching secrets that
+# don't exist yet would fall back to operator-managed ones.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app postgres-certs
+  namespace: &namespace databases
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: cert-manager
+      namespace: cert-manager
+    - name: external-secrets
+      namespace: security
+  interval: 30m
+  path: ./kubernetes/apps/databases/cloudnative-pg/certs
+  prune: true
+  retryInterval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  timeout: 5m

@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# See postgres-certs.yaml for the shared design notes.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-ai-server-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-ai-server-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-ai-rw
+    - postgres-ai-rw.databases
+    - postgres-ai-rw.databases.svc
+    - postgres-ai-rw.databases.svc.cluster.local
+    - postgres-ai-r
+    - postgres-ai-r.databases
+    - postgres-ai-r.databases.svc
+    - postgres-ai-r.databases.svc.cluster.local
+    - postgres-ai-ro
+    - postgres-ai-ro.databases
+    - postgres-ai-ro.databases.svc
+    - postgres-ai-ro.databases.svc.cluster.local
+    - postgres-ai.ctec.run
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-ai-replication-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-ai-replication-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - client auth
+  commonName: streaming_replica
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

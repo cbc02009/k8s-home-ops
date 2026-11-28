@@ -13,6 +13,12 @@ spec:
     podAntiAffinityType: required
   enableSuperuserAccess: true
   instances: 2
+  # User-provided certs (cert-manager pg-ca ClusterIssuer); see postgres.yaml.
+  certificates:
+    serverCASecret: pg-ca
+    serverTLSSecret: forgejo-postgres-server-cert
+    clientCASecret: pg-ca
+    replicationTLSSecret: forgejo-postgres-replication-cert
   plugins:
     - enabled: true
       isWALArchiver: true

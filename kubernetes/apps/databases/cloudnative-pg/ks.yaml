@@ -57,6 +57,7 @@ spec:
   dependsOn:
     - name: cloudnative-pg
     - name: cloudnative-pg-barman-cloud
+    - name: postgres-certs
     - name: openebs
       namespace: openebs
     - name: external-secrets

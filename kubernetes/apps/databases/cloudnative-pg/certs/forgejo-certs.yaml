@@ -1,0 +1,45 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# Server TLS cert for the forgejo-postgres cluster. Only the rw service
+# exists (r/ro disabled); the LB hostname is forgejo-postgres.ctec.run.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: forgejo-postgres-server-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: forgejo-postgres-server-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - server auth
+  dnsNames:
+    - forgejo-postgres-rw
+    - forgejo-postgres-rw.databases
+    - forgejo-postgres-rw.databases.svc
+    - forgejo-postgres-rw.databases.svc.cluster.local
+    - forgejo-postgres.ctec.run
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: forgejo-postgres-replication-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: forgejo-postgres-replication-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - client auth
+  commonName: streaming_replica
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

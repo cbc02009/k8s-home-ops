@@ -1,0 +1,52 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# See postgres-certs.yaml for the shared design notes.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-immich-server-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-immich-server-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-immich-rw
+    - postgres-immich-rw.databases
+    - postgres-immich-rw.databases.svc
+    - postgres-immich-rw.databases.svc.cluster.local
+    - postgres-immich-r
+    - postgres-immich-r.databases
+    - postgres-immich-r.databases.svc
+    - postgres-immich-r.databases.svc.cluster.local
+    - postgres-immich-ro
+    - postgres-immich-ro.databases
+    - postgres-immich-ro.databases.svc
+    - postgres-immich-ro.databases.svc.cluster.local
+    - postgres-immich.ctec.run
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-immich-replication-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-immich-replication-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - client auth
+  commonName: streaming_replica
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

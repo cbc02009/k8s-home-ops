@@ -1,0 +1,57 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# Server TLS cert for the postgres cluster: serves every service DNS name the
+# instances answer on (rw/r/ro + LoadBalancer LB hostnames). Cert-manager
+# renews at 2/3 lifetime; the cnpg.io/reload annotation makes the operator
+# hot-reload pg on rotation without a restart.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-server-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-server-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-rw
+    - postgres-rw.databases
+    - postgres-rw.databases.svc
+    - postgres-rw.databases.svc.cluster.local
+    - postgres-r
+    - postgres-r.databases
+    - postgres-r.databases.svc
+    - postgres-r.databases.svc.cluster.local
+    - postgres-ro
+    - postgres-ro.databases
+    - postgres-ro.databases.svc
+    - postgres-ro.databases.svc.cluster.local
+    - postgres.ctec.run
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# Streaming replication client cert: CN must be the streaming_replica role
+# (fixed cert-auth map=cnpg_streaming_replica rule in CNPG's pg_hba).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-replication-cert
+  labels:
+    cnpg.io/reload: ""
+spec:
+  secretName: postgres-replication-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - client auth
+  commonName: streaming_replica
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

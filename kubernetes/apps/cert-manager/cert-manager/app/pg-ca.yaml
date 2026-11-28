@@ -1,0 +1,38 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/issuer_v1.json
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: pg-ca-selfsigned
+spec:
+  selfSigned: {}
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pg-ca-root
+spec:
+  isCA: true
+  commonName: pg-ca
+  secretName: pg-ca
+  # 10 years: the whole Postgres trust chain hangs off this root; rotating it
+  # would mean re-issuing every server/replication/client cert. Renew by
+  # replacing this resource deliberately, not on a timer.
+  duration: 87600h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: pg-ca-selfsigned
+    kind: Issuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/clusterissuer_v1.json
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: pg-ca
+spec:
+  ca:
+    secretName: pg-ca

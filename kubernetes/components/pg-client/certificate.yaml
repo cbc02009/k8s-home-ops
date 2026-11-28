@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# Per-app Postgres client certificate, issued in the app's own namespace by
+# the pg-ca ClusterIssuer (cert-manager ns). The resulting Secret contains:
+#   tls.crt      client cert; CN == the Postgres role the app connects as
+#   tls.key      matching private key
+#   ca.crt       the pg-ca root cert (cert-manager adds the issuer chain
+#                automatically), usable directly as sslrootcert
+#
+# Requires the consuming Kustomization to define postBuild.substitute APP
+# (the value the app's ks.yaml already passes to other components).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: ${APP}-pg-client-cert
+spec:
+  secretName: ${APP}-pg-client-cert
+  duration: 2160h
+  renewBefore: 720h
+  usages:
+    - client auth
+  # The CN is what pg_hba 'cert' rules match against: it must equal the
+  # Postgres role the app connects as. Apps whose role name differs from
+  # their k8s resource name cannot use this component as-is (see README).
+  commonName: ${APP}
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
