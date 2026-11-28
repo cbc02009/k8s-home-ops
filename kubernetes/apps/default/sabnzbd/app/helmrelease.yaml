@@ -66,10 +66,6 @@ spec:
               limits:
                 memory: 256Mi
     defaultPodOptions:
-      tolerations:
-        - key: llm-workload
-          operator: Exists
-          effect: NoSchedule
       securityContext:
         runAsNonRoot: true
         runAsUser: 1000
