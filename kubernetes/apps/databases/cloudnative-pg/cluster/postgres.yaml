@@ -39,6 +39,13 @@ spec:
     storageClass: openebs-hostpath
   superuserSecret:
     name: cloudnative-pg
+  # TLS from cert-manager (see ./pg-certificates.yaml). Client auth stays on
+  # the scram-sha-256 default rule until each app migrates to client certs.
+  certificates:
+    serverCASecret: postgres-server-tls
+    serverTLSSecret: postgres-server-tls
+    clientCASecret: postgres-replication-tls
+    replicationTLSSecret: postgres-replication-tls
   managed:
     services:
       additional:

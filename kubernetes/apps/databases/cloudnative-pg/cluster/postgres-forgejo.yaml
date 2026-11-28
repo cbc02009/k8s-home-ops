@@ -45,6 +45,13 @@ spec:
   # plugin above takes over WAL archiving + ScheduledBackup once running.
   superuserSecret:
     name: cloudnative-pg
+  # TLS from cert-manager (see ./pg-certificates.yaml). Client auth stays on
+  # the scram-sha-256 default rule until each app migrates to client certs.
+  certificates:
+    serverCASecret: forgejo-postgres-server-tls
+    serverTLSSecret: forgejo-postgres-server-tls
+    clientCASecret: forgejo-postgres-replication-tls
+    replicationTLSSecret: forgejo-postgres-replication-tls
   managed:
     services:
       additional:

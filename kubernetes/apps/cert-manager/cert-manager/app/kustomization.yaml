@@ -10,4 +10,6 @@ resources:
   # - ./issuer-letsencrypt-prd.yaml
   # - ./issuer-letsencrypt-staging.yaml
   - ./ocirepository.yaml
+  - ./pg-client-ca.yaml
+  - ./pg-root-ca.yaml
   - ./prometheusrule.yaml

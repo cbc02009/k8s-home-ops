@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/configmap_v1.json
+# libpq connection defaults for the consumer: a service file plus the
+# standard PG* environment keys (envFrom the ConfigMap). Apps with their own
+# connection settings map the same file paths / values onto their config.
+#
+# Required substitution: PG_CLIENT_HOST (e.g. postgres-rw.databases.svc.cluster.local)
+# Optional: PG_CLIENT_ROLE (defaults to ${PG_APP}), PG_CLIENT_PORT (5432).
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: "${PG_APP}-pg-client-config"
+data:
+  PGHOST: "${PG_CLIENT_HOST}"
+  PGPORT: "${PG_CLIENT_PORT:-5432}"
+  PGUSER: "${PG_CLIENT_ROLE:-${PG_APP}}"
+  PGSSLMODE: verify-full
+  PGSSLCERT: /etc/postgres/ssl/tls.crt
+  PGSSLKEY: /etc/postgres/ssl/tls.key
+  PGSSLROOTCERT: /etc/postgres/ssl/root.crt
+  PGSERVICEFILE: /etc/postgres/pg_service.conf
+  pg_service.conf: |
+    [${PG_CLIENT_ROLE:-${PG_APP}}]
+    host=${PG_CLIENT_HOST}
+    port=${PG_CLIENT_PORT:-5432}
+    user=${PG_CLIENT_ROLE:-${PG_APP}}
+    sslmode=verify-full
+    sslcert=/etc/postgres/ssl/tls.crt
+    sslkey=/etc/postgres/ssl/tls.key
+    sslrootcert=/etc/postgres/ssl/root.crt
