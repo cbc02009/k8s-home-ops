@@ -1,0 +1,95 @@
+# forgejo → dev namespace cutover runbook
+
+Moves forgejo + the forgejo-runner from `default` into the new `dev`
+namespace. The PR carrying `kubernetes/apps/dev/` is step 3; everything
+else is live-cluster action around the merge.
+
+## How the data moves
+
+| Volume | Mechanism | Why |
+|---|---|---|
+| `forgejo` (10Gi, git repos/LFS-adjacent app data) | kopiur cross-namespace `Restore`, identity pinned `forgejo@default:/pvc/forgejo` (verified on the live Snapshot CRs) | kopiur-backed, hourly snapshots; the mover hydrates the new dev PVC from the kopia repository. No user-side storage surgery; the default-ns PVC stays intact until cleanup. Precedent: the ai→llm rename (5 cross-ns restores). |
+| `forgejo-conf` (1Gi, app.ini / ssh config) | PV rebind: `Retain` the PV, delete the default claim, dev claims it by `volumeName` | not kopiur-managed (chart-rendered PVC) — there is no snapshot to restore; zero-copy rebind avoids any rsync. Precedent: llmkube cache PV rebinds in the same rename. |
+| `data-forgejo-runner-old-0` (1Gi) | none | runner-old StatefulSet is NOT moved — it is Init:Error/crashlooping and superseded by the `forgejo-runner` deployment (the live runner). Its PVC is only a re-staged token file; retirement is a separate decision. |
+| Postgres (`forgejo` DB, CNPG `forgejo-postgres`) | none | state lives in `databases`, untouched by the namespace move. |
+
+The runner itself is stateless: its connection token/UUID are re-staged from
+the `forgejo` 1Password item by the ESO + chart on every start. The dev
+release re-registers the same runner identity against `https://git.ctec.run`
+with zero manual re-registration.
+
+## Rollback
+
+Before step 5 (cleanup), rollback is cheap: suspend the dev Kustomizations,
+uncomment the default entries (they were only commented), and flux reconciles
+the old stack back — the default PVCs were never deleted (except
+`forgejo-conf`, whose PV was Retain'd; re-create the default claim against
+the same `volumeName` to give it back).
+
+## Steps
+
+1. **Pre-flight** (read-only): confirm latest forgejo Snapshot CR is recent
+   (`kubectl -n default get snapshots.kopiur.home-operations.com` — the
+   schedule is hourly). The restore uses the latest snapshot; expect up to
+   one hour of last-minute pushes to be absent — run the cutover right after
+   an hourly snapshot lands if the window matters.
+2. **Quiesce** (user, live cluster):
+   ```bash
+   flux suspend kustomization forgejo -n default
+   flux suspend kustomization forgejo-runner -n default
+   flux suspend helmrelease forgejo -n default
+   flux suspend helmrelease forgejo-runner -n default
+   kubectl -n default scale deploy/forgejo --replicas=0
+   kubectl -n default scale deploy/forgejo-runner --replicas=0
+   ```
+   (runner-old is already down — Init:Error.) Leave the default-ns PVCs in
+   place. Take the pre-cutover snapshot listing (step 1) as the record of
+   the source identity: `forgejo@default:/pvc/forgejo`.
+3. **Merge the PR.** Flux applies the `dev` Kustomizations:
+   the Restore CR drives the populator Job (kopia restore → 10Gi volume,
+   minutes on ceph-block), the dev PVC binds once populated, then the
+   HelmRelease rolls forgejo in dev; the runner deploys and re-registers.
+4. **Rebind forgejo-conf** (user, live cluster) — while forgejo is suspended:
+   ```bash
+   # Retain the PV so deleting the default claim cannot GC the RBD image
+   kubectl patch pv pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a \
+     -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
+   # Release it from the old claim (PV goes Released, bound to the dead claim)
+   kubectl -n default delete pvc forgejo-conf
+   # Hand the PV to the dev claim the PR already declared
+   kubectl patch pv pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a \
+     -p '{"spec":{"claimRef":null}}'
+   ```
+   The dev-namespace `forgejo-conf` PVC is chart-rendered by the dev
+   HelmRelease (persistence.conf carries the same `volumeName` pin), so it
+   binds the SAME RBD image — zero copies. If the PVC was created before
+   this rebind it sits Pending; it binds automatically once the PV is
+   released.
+5. **Verify** before cleanup: `kubectl -n dev get pods` (forgejo Ready,
+   runner 2/2), `https://git.ctec.run` serves (login, repos, 2FA decrypt),
+   `ssh.git.ctec.run` git-over-ssh works, a CI job runs on the dev runner,
+   and a dev-ns Snapshot CR for `forgejo` succeeds (new `forgejo@dev`
+   series). Confirm the restored volume is non-trivial: repo count and
+   du match the pre-cutover default-ns PVC.
+   - If the dev `forgejo-ssh` Service stays Pending on IP allocation, the
+     old default-ns Service still holds 10.6.0.24 (lbipam) — delete it:
+     `kubectl -n default delete svc forgejo-ssh`.
+6. **Cleanup commit** (agent): after the first dev snapshots exist —
+   1. edit `kubernetes/apps/dev/forgejo/app/restore.yaml`: replace
+      `source.identity` with `source.fromPolicy: {name: forgejo, offset: 0}`
+      so the Restore tracks the NEW dev series (same object — never delete
+      and recreate it, or it re-claims the bound PVC);
+   2. compare `kustomize build kubernetes/apps/dev/forgejo/app` objects
+      against the shared component's render; when identical, delete the
+      in-app kopiur files (`restore.yaml` plus the inlined
+      pvc/snapshotpolicy/snapshotschedule), drop them from the section
+      kustomization, re-add
+      `components: [../../../../components/kopiur]` to the forgejo ks.yaml,
+      and drop `RESTORE_SOURCE_NAMESPACE` — a no-op diff by construction;
+   3. delete the default-ns leftovers: the Retain'd old PVs, the default
+      SnapshotPolicy/SnapshotSchedule/Snapshot CRs (pruned automatically
+      with the default Kustomization entries), and the old LB IP reservation
+      if Cilium kept one;
+   4. delete `tools/forgejo-dev-cutover/` (this directory) and uncomment
+      nothing — the default entries stay gone (retirement, not parking).
+   Then unsuspend nothing in dev (never suspended).

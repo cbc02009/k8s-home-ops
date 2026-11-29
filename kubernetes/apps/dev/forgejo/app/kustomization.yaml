@@ -1,0 +1,20 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: dev
+resources:
+  - ./externalsecret.yaml
+  - ./helmrelease.yaml
+  - ./ocirepository.yaml
+  # Transient cutover objects — see tools/forgejo-dev-cutover/README.md;
+  # removed post-cutover. The app temporarily owns its kopiur storage
+  # objects (inlined verbatim from kubernetes/components/kopiur/ — the
+  # component is dropped from the forgejo ks.yaml) so the Restore can pin
+  # the pre-move identity. The conf-PVC PV rebind rides the helmrelease's
+  # persistence.conf.volumeName pin, NOT a git-declared PVC (two producers
+  # for one claim fail helm adoption).
+  - ./pvc.yaml
+  - ./restore.yaml
+  - ./snapshotpolicy.yaml
+  - ./snapshotschedule.yaml

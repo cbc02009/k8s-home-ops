@@ -1,0 +1,194 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app forgejo
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    controllers:
+      forgejo:
+        replicas: 1
+
+        pod:
+          securityContext:
+            fsGroup: 2000
+            fsGroupChangePolicy: OnRootMismatch
+
+        # Provisioning (postgres backend): the 01-init-db init container
+        # (ghcr.io/home-operations/postgres-init — the same pattern as
+        # memini's / open-webui's / coder's / authentik's) runs as the
+        # forgejo-postgres cluster superuser (INIT_POSTGRES_SUPER_* in the
+        # `forgejo` secret, from the `postgres` 1Password item) and
+        # idempotently creates the `forgejo` role + database from the `forgejo`
+        # item's pg_user/pg_pass before the app container starts; the app
+        # itself then connects as that regular (non-superuser) user. No
+        # /initdb/*.sql script is needed (forgejo creates its own schema).
+        initContainers:
+          01-init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: '18.7.0'
+            envFrom:
+              - secretRef:
+                  name: *app
+        containers:
+          app:
+            nameOverride: *app
+            image:
+              repository: codeberg.org/forgejo/forgejo
+              tag: 17.0.2-rootless
+            env:
+              TZ: ${CONFIG_TZ}
+              UMASK: "002"
+              # database — FORGEJO__database__USER/PASSWORD come straight from
+              # the `forgejo` secret via envFrom below (no $(...) indirection).
+              FORGEJO__database__HOST: forgejo-postgres-rw.databases.svc.cluster.local:5432
+              FORGEJO__database__NAME: forgejo
+              # server
+              FORGEJO__server__ROOT_URL: https://${HOSTNAME}
+              FORGEJO__server__DOMAIN: ${HOSTNAME}
+              FORGEJO__server__SSH_DOMAIN: ${SSH_HOSTNAME}
+              FORGEJO__server__SSH_PORT: "22"
+              FORGEJO__server__SSH_LISTEN_PORT: "2222"
+              FORGEJO__server__SSH_SERVER_HOST_KEYS: ssh/ssh_host_ed25519_key
+              # lfs
+              FORGEJO__lfs__PATH: /lfs
+              # parity with the old docker/truenas/03-forgejo compose stack —
+              # these were set there and must match when the DB is restored in
+              # the Phase B cutover (repo units, issue indexer, org creation).
+              # (The old stack's REPO_INDXER_ENABLED had a typo in the key name,
+              # so it never took effect — actual old behavior = repo indexer
+              # off = forgejo default; not carried.)
+              FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION: "true"
+              FORGEJO__indexer__ISSUE_INDEXER_TYPE: bleve
+              FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code,repo.releases,repo.issues,repo.pulls,repo.actions
+              FORGEJO__repository__DISABLED_REPO_UNITS: repo.ext_wiki,repo.ext_issues
+              # mailer — the old compose stack's restored custom/conf/app.ini
+              # (Phase B data-PVC rsync) carries SMTP settings for the old
+              # relay (SMTP_PORT=456 + upstream user/passwd). Env beats
+              # app.ini, so point the mailer at the cluster relay the same
+              # way authentik's EMAIL config does: plain SMTP on port 25,
+              # unauthenticated — relay→upstream auth lives inside the relay.
+              FORGEJO__mailer__SMTP_ADDR: smtp-relay.network.svc.cluster.local
+              FORGEJO__mailer__SMTP_PORT: "25"
+              FORGEJO__mailer__PROTOCOL: smtp
+              FORGEJO__mailer__USER: ""
+              FORGEJO__mailer__PASSWD: ""
+              FORGEJO__mailer__FROM: Forgejo <noreply@ctec.run>
+              # SECURITY__SECRET_KEY / SECURITY__INTERNAL_TOKEN come from the
+              # forgejo secret via envFrom below (1Password) — the restored DB
+              # is encrypted with the OLD stack's SECRET_KEY (2FA secrets,
+              # PATs), so the same values must be present at startup or the
+              # restored rows cannot be decrypted.
+            envFrom:
+              - secretRef:
+                  name: *app
+            probes:
+              liveness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /api/healthz
+                    port: 3000
+                    scheme: HTTP
+              readiness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /api/healthz
+                    port: 3000
+                    scheme: HTTP
+              startup:
+                enabled: true
+                spec:
+                  failureThreshold: 60
+                  periodSeconds: 5
+            resources:
+              requests:
+                cpu: 100m
+                memory: 3.5Gi
+              limits:
+                cpu: "1"
+                memory: 4Gi
+            securityContext:
+              runAsUser: 2000
+              runAsGroup: 2000
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: 3000
+      ssh:
+        controller: *app
+        type: LoadBalancer
+        annotations:
+          external-dns.kubernetes.io/hostname: ${SSH_HOSTNAME}
+          lbipam.cilium.io/ips: ${IP}
+        externalTrafficPolicy: Local
+        ports:
+          ssh:
+            port: 22
+            targetPort: 2222
+
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          # explicit backendRef: auto-detection is impossible (app + ssh services)
+          - backendRefs:
+              - identifier: app
+                port: http
+
+    persistence:
+      data:
+        enabled: true
+        existingClaim: *app
+        advancedMounts:
+          forgejo:
+            app:
+              - path: /var/lib/gitea
+      conf:
+        enabled: true
+        size: 1Gi
+        accessMode: ReadWriteOnce
+        storageClass: ceph-block
+        suffix: conf
+        # Cutover only (tools/forgejo-dev-cutover/README.md step 4): pins the
+        # chart-rendered conf PVC to the PV zero-copy rebound from default.
+        # REMOVE after the rebind is done and the claim is bound — the plain
+        # 1Gi ceph-block default below re-renders without the pin.
+        volumeName: pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a
+        advancedMounts:
+          forgejo:
+            app:
+              - path: /etc/gitea
+      lfs:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/apps/forgejo-lfs
+        globalMounts:
+          - path: /lfs
