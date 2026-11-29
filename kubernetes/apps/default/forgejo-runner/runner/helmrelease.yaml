@@ -15,8 +15,8 @@ spec:
   values:
     forgejo:
       url: https://git.ctec.run
-      # This release's own secret (keys token/uuid), NOT the runner-old
-      # forgejo-runner-secret — see externalsecret.yaml in this directory.
+      # This release's own secret (keys token/uuid) — see externalsecret.yaml
+      # in this directory.
       existingSecret: forgejo-runner-k8s-secret
     image:
       repository: data.forgejo.org/forgejo/runner

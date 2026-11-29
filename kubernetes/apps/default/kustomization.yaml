@@ -10,9 +10,13 @@ resources:
   - ./actual/ks.yaml
   - ./animarr/ks.yaml
   - ./atuin/ks.yaml
-  - ./forgejo/ks.yaml
-  # - ./forgejo-restore/ks.yaml
-  - ./forgejo-runner/ks.yaml
+  # forgejo + forgejo-runner moved to kubernetes/apps/dev (namespace split).
+  # Cutover: tools/forgejo-dev-cutover/README.md — the default Kustomizations
+  # MUST be suspended (flux suspend) BEFORE this PR merges; a suspended
+  # Kustomization is pruned without GC, so the default-ns PVCs/workloads are
+  # orphaned in place and torn down manually post-cutover.
+  # - ./forgejo/ks.yaml
+  # - ./forgejo-runner/ks.yaml
   - ./grimmory/ks.yaml
   - ./immich/ks.yaml
   - ./it-tools/ks.yaml
