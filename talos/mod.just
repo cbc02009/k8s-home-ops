@@ -11,12 +11,6 @@ nodes := `talosctl config info -o yaml | yq -e '.nodes | join (",")'`
 default:
   just -l talos
 
-talhelper-genconfig *args:
-  op run --env-file {{ talos_dir }}/talhelper-secrets.env --no-masking -- talhelper genconfig \
-        --secret-file {{ talos_dir }}/talsecret.yaml \
-        --config-file {{ talos_dir }}/talconfig.yaml \
-        --out-dir {{ talos_dir }}/clusterconfig
-
 # [doc('Apply Talos config to a node')]
 # apply-node node *args:
 #   just log info "Applying Talos machineconfig" "node" "{{ node }}";
@@ -31,15 +25,11 @@ talhelper-genconfig *args:
 [doc('Apply Talos config to a node')]
 apply-node node *args:
   just log info "Applying Talos machineconfig" "node" "{{ node }}";
-  talosctl apply-config -n "{{ node }}" --file {{ talos_dir }}/clusterconfig/home-ops-{{ node }}.yaml {{ args }}
+  talosctl apply-config -n "{{ node }}" --file {{ talos_dir }}/output/{{ node }}.yaml {{ args }}
 
 # [doc('Apply Talos config to all nodes in the cluster')]
 # apply-cluster *args:
 
-
-[doc('Generate schematic ID from Talos schematic')]
-gen-schematic-id:
-  curl -sX POST --data-binary "@{{ talos_dir }}/schematic.yaml" "https://factory.talos.dev/schematics" | jq -r '.id'
 
 [doc('Render Talos config for a node')]
 render-config node:
@@ -73,11 +63,17 @@ upgrade-node node *args:
 
 [doc('Download Talos machine image')]
 download-image version node="":
-    export SCHEMATIC="$(just talos schematic-id "{{ node }}")"
+    schematic_file="{{ talos_dir }}/schematics/control-plane.yaml"; \
+    if [ -n "{{ node }}" ]; then \
+      case "{{ node }}" in \
+        mayne) schematic_file="{{ talos_dir }}/schematics/mayne.yaml" ;; \
+      esac; \
+    fi; \
+    schematic_id="$(curl -fsSX POST --data-binary "@${schematic_file}" https://factory.talos.dev/schematics | jq -er '.id')"; \
     curl -fL --remove-on-error --retry 5 --retry-delay 5 --retry-all-errors --progress-bar \
-        -o "{{ source_directory() }}/talos-{{ version }}-${SCHEMATIC:0:8}.iso" \
-        "https://factory.talos.dev/image/${SCHEMATIC}/{{ version }}/metal-amd64.iso"
-    just log info "Downloaded Talos" version "{{ version }}" schematic "${SCHEMATIC}"
+        -o "{{ source_directory() }}/talos-{{ version }}-${schematic_id:0:8}.iso" \
+        "https://factory.talos.dev/image/${schematic_id}/{{ version }}/metal-amd64.iso"; \
+    just log info "Downloaded Talos" version "{{ version }}" schematic "${schematic_id}"
 
 # [private]
 machine-controller node:
