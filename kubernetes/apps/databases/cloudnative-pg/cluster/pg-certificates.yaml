@@ -1,0 +1,213 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# User-provided certificates for the CNPG clusters (CNPG "Certificates" docs,
+# cert-manager mode). Two internal CAs live in the cert-manager namespace and
+# are exposed as ClusterIssuers:
+#   pg-ca        — signs server certificates (pg-root-ca root)
+#   pg-client-ca — signs client certificates: app roles via
+#                  components/certificates/pg-client, and the
+#                  streaming_replica replication certificate below
+# Each Cluster's spec.certificates points serverCASecret at its own server
+# leaf secret and clientCASecret at its replication leaf secret: cert-manager
+# stores the issuing CA chain in every issued secret's ca.crt key, which is
+# the only key CNPG reads from those two fields.
+# Clients migrate to certificate auth per-app in follow-up PRs; until then
+# the trailing `host all all all scram-sha-256` default pg_hba rule keeps
+# password clients working (CNPG orders pg_hba: fixed, user rules, default).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-server-tls
+spec:
+  secretName: postgres-server-tls
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-rw
+    - postgres-rw.databases
+    - postgres-rw.databases.svc
+    - postgres-rw.databases.svc.cluster.local
+    - postgres-r
+    - postgres-r.databases
+    - postgres-r.databases.svc
+    - postgres-r.databases.svc.cluster.local
+    - postgres-ro
+    - postgres-ro.databases
+    - postgres-ro.databases.svc
+    - postgres-ro.databases.svc.cluster.local
+    - postgres.ctec.run
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# postgres: replication client certificate (CN must equal the streaming_replica
+# role so the fixed pg_hba cert rules + cnpg_streaming_replica pg_ident map
+# keep matching). Its ca.crt doubles as the cluster's client CA.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-replication-tls
+spec:
+  secretName: postgres-replication-tls
+  usages:
+    - client auth
+  commonName: streaming_replica
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-client-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-ai-server-tls
+spec:
+  secretName: postgres-ai-server-tls
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-ai-rw
+    - postgres-ai-rw.databases
+    - postgres-ai-rw.databases.svc
+    - postgres-ai-rw.databases.svc.cluster.local
+    - postgres-ai-r
+    - postgres-ai-r.databases
+    - postgres-ai-r.databases.svc
+    - postgres-ai-r.databases.svc.cluster.local
+    - postgres-ai-ro
+    - postgres-ai-ro.databases
+    - postgres-ai-ro.databases.svc
+    - postgres-ai-ro.databases.svc.cluster.local
+    - postgres-ai.ctec.run
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-ai-replication-tls
+spec:
+  secretName: postgres-ai-replication-tls
+  usages:
+    - client auth
+  commonName: streaming_replica
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-client-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-immich-server-tls
+spec:
+  secretName: postgres-immich-server-tls
+  usages:
+    - server auth
+  dnsNames:
+    - postgres-immich-rw
+    - postgres-immich-rw.databases
+    - postgres-immich-rw.databases.svc
+    - postgres-immich-rw.databases.svc.cluster.local
+    - postgres-immich-r
+    - postgres-immich-r.databases
+    - postgres-immich-r.databases.svc
+    - postgres-immich-r.databases.svc.cluster.local
+    - postgres-immich-ro
+    - postgres-immich-ro.databases
+    - postgres-immich-ro.databases.svc
+    - postgres-immich-ro.databases.svc.cluster.local
+    - postgres-immich.ctec.run
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: postgres-immich-replication-tls
+spec:
+  secretName: postgres-immich-replication-tls
+  usages:
+    - client auth
+  commonName: streaming_replica
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-client-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: forgejo-postgres-server-tls
+spec:
+  secretName: forgejo-postgres-server-tls
+  usages:
+    - server auth
+  dnsNames:
+    - forgejo-postgres-rw
+    - forgejo-postgres-rw.databases
+    - forgejo-postgres-rw.databases.svc
+    - forgejo-postgres-rw.databases.svc.cluster.local
+    - forgejo-postgres-r
+    - forgejo-postgres-r.databases
+    - forgejo-postgres-r.databases.svc
+    - forgejo-postgres-r.databases.svc.cluster.local
+    - forgejo-postgres-ro
+    - forgejo-postgres-ro.databases
+    - forgejo-postgres-ro.databases.svc
+    - forgejo-postgres-ro.databases.svc.cluster.local
+    - forgejo-postgres.ctec.run
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-ca
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: forgejo-postgres-replication-tls
+spec:
+  secretName: forgejo-postgres-replication-tls
+  usages:
+    - client auth
+  commonName: streaming_replica
+  secretTemplate:
+    labels:
+      cnpg.io/reload: ""
+  issuerRef:
+    name: pg-client-ca
+    kind: ClusterIssuer
+    group: cert-manager.io

@@ -1,0 +1,30 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
+# Root of the client PKI: client certificates (app roles, streaming_replica)
+# chain here. Kept separate from the server root so the two trust decisions
+# (verify the server / verify the client) stay independent. Same 10-year
+# same-key renewal rationale as pg-root-ca.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: pg-client-ca
+spec:
+  isCA: true
+  commonName: pg-client-ca
+  secretName: pg-client-ca
+  duration: 87600h
+  issuerRef:
+    name: selfsigned
+    kind: ClusterIssuer
+    group: cert-manager.io
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/clusterissuer_v1.json
+# Signs client certificates for Postgres roles. Consumers in any namespace
+# issue through this ClusterIssuer (components/certificates/pg-client).
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: pg-client-ca
+spec:
+  ca:
+    secretName: pg-client-ca

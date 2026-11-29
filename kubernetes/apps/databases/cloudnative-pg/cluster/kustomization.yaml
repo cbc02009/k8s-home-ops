@@ -6,6 +6,7 @@ resources:
   - ./externalsecret.yaml
   - ./grafanadashboard.yaml
   - ./objectstore.yaml
+  - ./pg-certificates.yaml
   - ./postgres-ai.yaml
   - ./postgres-forgejo.yaml
   - ./postgres-immich.yaml
