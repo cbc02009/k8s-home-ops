@@ -11,7 +11,3 @@ resources:
   - ./postgres-immich.yaml
   - ./postgres.yaml
   - ./prometheusrule.yaml
-  - ./roles-forgejo.yaml
-  - ./roles-postgres-ai.yaml
-  - ./roles-postgres-immich.yaml
-  - ./roles-postgres.yaml
