@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/databaserole_v1.json
+# Declarative roles for the `forgejo-postgres` cluster; see
+# roles-postgres.yaml for the adoption-semantics notes.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: forgejo
+spec:
+  cluster:
+    name: forgejo-postgres
+  name: forgejo
+  login: true
+  ensure: present
+  databaseRoleReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: forgejo
+spec:
+  cluster:
+    name: forgejo-postgres
+  name: forgejo
+  owner: forgejo
+  ensure: present
+  databaseReclaimPolicy: retain
