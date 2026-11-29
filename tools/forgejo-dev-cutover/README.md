@@ -10,7 +10,7 @@ else is live-cluster action around the merge.
 |---|---|---|
 | `forgejo` (10Gi, git repos/LFS-adjacent app data) | kopiur cross-namespace `Restore`, identity pinned `forgejo@default:/pvc/forgejo` (verified on the live Snapshot CRs) | kopiur-backed, hourly snapshots; the mover hydrates the new dev PVC from the kopia repository. No user-side storage surgery; the default-ns PVC stays intact until cleanup. Precedent: the ai→llm rename (5 cross-ns restores). |
 | `forgejo-conf` (1Gi, app.ini / ssh config) | PV rebind: `Retain` the PV, delete the default claim, dev claims it by `volumeName` | not kopiur-managed (chart-rendered PVC) — there is no snapshot to restore; zero-copy rebind avoids any rsync. Precedent: llmkube cache PV rebinds in the same rename. |
-| `data-forgejo-runner-old-0` (1Gi) | none | runner-old StatefulSet is NOT moved — it is Init:Error/crashlooping and superseded by the `forgejo-runner` deployment (the live runner). Its PVC is only a re-staged token file; retirement is a separate decision. |
+| `data-forgejo-runner-old-0` (1Gi) | none (deleted) | runner-old StatefulSet is RETIRED in this PR (manifests removed, Kustomization dropped): it is Init:Error/crashlooping and superseded by the `forgejo-runner` deployment (the live runner). Its PVC holds only a re-staged connection token — disposable by design. |
 | Postgres (`forgejo` DB, CNPG `forgejo-postgres`) | none | state lives in `databases`, untouched by the namespace move. |
 
 The runner itself is stateless: its connection token/UUID are re-staged from
@@ -86,10 +86,19 @@ the same `volumeName` to give it back).
       kustomization, re-add
       `components: [../../../../components/kopiur]` to the forgejo ks.yaml,
       and drop `RESTORE_SOURCE_NAMESPACE` — a no-op diff by construction;
-   3. delete the default-ns leftovers: the Retain'd old PVs, the default
-      SnapshotPolicy/SnapshotSchedule/Snapshot CRs (pruned automatically
-      with the default Kustomization entries), and the old LB IP reservation
-      if Cilium kept one;
+   3. delete the default-ns leftovers. Two shapes:
+      - runner-old: its Flux Kustomization was NOT suspended, so the merge
+        deleted it from the tree and its finalizer GC pruned the whole
+        stack live (crashlooping STS, config, token secret, PVC — token
+        file only, nothing to keep). Nothing manual here; just confirm
+        `sts/forgejo-runner-old` and `pod/forgejo-runner-old-0` are gone.
+      - forgejo + forgejo-runner: both Kustomizations WERE suspended, so
+        the merge orphaned their objects without GC — delete manually:
+        `deploy/forgejo`, `deploy/forgejo-runner`, `svc/forgejo-ssh`,
+        `svc/forgejo-runner`, the default ESO/HelmRelease objects,
+        `secret/forgejo-runner-secret`, the data+conf PVCs and their
+        Retain'd PVs, the default SnapshotPolicy/SnapshotSchedule/Snapshot
+        CRs, and the old LB IP reservation if Cilium kept one;
    4. delete `tools/forgejo-dev-cutover/` (this directory) and uncomment
       nothing — the default entries stay gone (retirement, not parking).
    Then unsuspend nothing in dev (never suspended).
