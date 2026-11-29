@@ -11,31 +11,10 @@ nodes := `talosctl config info -o yaml | yq -e '.nodes | join (",")'`
 default:
   just -l talos
 
-# [doc('Apply Talos config to a node')]
-# apply-node node *args:
-#   just log info "Applying Talos machineconfig" "node" "{{ node }}";
-#   just talos render-config "{{ node }}" | talosctl -n "{{ node }}" apply-config -f /dev/stdin {{ args }}
-
-# [doc('Apply Talos config to all nodes in the cluster')]
-# apply-cluster *args:
-#   kubectl get nodes --no-headers | while read -r node _; do \
-#     just talos apply-node ${node} {{ args }}; \
-#   done
-
 [doc('Apply Talos config to a node')]
 apply-node node *args:
   just log info "Applying Talos machineconfig" "node" "{{ node }}";
   talosctl apply-config -n "{{ node }}" --file {{ talos_dir }}/output/{{ node }}.yaml {{ args }}
-
-# [doc('Apply Talos config to all nodes in the cluster')]
-# apply-cluster *args:
-
-
-[doc('Render Talos config for a node')]
-render-config node:
-  export IS_CONTROLLER="$(just talos machine-controller {{ node }})"; \
-  talosctl machineconfig patch <(just template "{{ talos_dir }}/machineconfig.yaml.j2") \
-    -p @<(just template "{{ talos_dir }}/nodes/{{ node }}.yaml.j2")
 
 [doc('Reboot a node')]
 reboot-node node:
@@ -74,10 +53,6 @@ download-image version node="":
         -o "{{ source_directory() }}/talos-{{ version }}-${schematic_id:0:8}.iso" \
         "https://factory.talos.dev/image/${schematic_id}/{{ version }}/metal-amd64.iso"; \
     just log info "Downloaded Talos" version "{{ version }}" schematic "${schematic_id}"
-
-# [private]
-machine-controller node:
-  just template "{{ talos_dir }}/nodes/{{ node }}.yaml.j2" | yq -e 'select(.machine) | (.machine.type == "controlplane") // ""'
 
 [doc('Get the machine image for a given node')]
 [private]

@@ -24,5 +24,4 @@ Cluster `home-ops` (API server `https://k8s.internal:6443`): `uiharu`/`miri`/`sa
 
 ## Gotchas
 
-- `just talos render-config` / `machine-controller` reference jinja templates that no longer exist (`machineconfig.yaml.j2`, `nodes/*.yaml.j2`) — do not use them.
 - Adding a node: add it to `topf.yaml` (`nodes:`), create `patches/node/<hostname>/` (copy from an existing host of the same role), and a schematic if it needs different base extensions.
