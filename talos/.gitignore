@@ -2,5 +2,3 @@
 /talosconfig
 # topf render output — machine configs contain secrets
 /output/
-# talhelper's generated configs, superseded by topf
-/clusterconfig/
