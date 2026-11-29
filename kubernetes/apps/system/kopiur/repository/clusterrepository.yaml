@@ -160,7 +160,9 @@ spec:
       requests:
         memory: 128Mi
       limits:
-        memory: 128Mi
+        # 14d peak 128.9Mi with an OOM in window; p95 125Mi sits at the
+        # 128Mi request (baseline, not burst), so the request stays.
+        memory: 256Mi
     service:
       port: 80
       type: ClusterIP
