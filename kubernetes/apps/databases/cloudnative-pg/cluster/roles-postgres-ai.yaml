@@ -1,0 +1,80 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/databaserole_v1.json
+# Declarative roles for the `postgres-ai` cluster; see roles-postgres.yaml
+# for the adoption-semantics notes.
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: coder
+spec:
+  cluster:
+    name: postgres-ai
+  name: coder
+  login: true
+  ensure: present
+  databaseRoleReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: coder
+spec:
+  cluster:
+    name: postgres-ai
+  name: coder
+  owner: coder
+  ensure: present
+  databaseReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/databaserole_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: memini
+spec:
+  cluster:
+    name: postgres-ai
+  name: memini
+  login: true
+  ensure: present
+  databaseRoleReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: memini
+spec:
+  cluster:
+    name: postgres-ai
+  name: memini
+  owner: memini
+  ensure: present
+  databaseReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/databaserole_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: open-webui
+spec:
+  cluster:
+    name: postgres-ai
+  name: open-webui
+  login: true
+  ensure: present
+  databaseRoleReclaimPolicy: retain
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/database_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: open_webui
+spec:
+  cluster:
+    name: postgres-ai
+  name: open_webui
+  owner: open-webui
+  ensure: present
+  databaseReclaimPolicy: retain
