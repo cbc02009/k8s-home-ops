@@ -177,11 +177,6 @@ spec:
         accessMode: ReadWriteOnce
         storageClass: ceph-block
         suffix: conf
-        # Cutover only (tools/forgejo-dev-cutover/README.md step 4): pins the
-        # chart-rendered conf PVC to the PV zero-copy rebound from default.
-        # REMOVE after the rebind is done and the claim is bound — the plain
-        # 1Gi ceph-block default below re-renders without the pin.
-        volumeName: pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a
         advancedMounts:
           forgejo:
             app:

@@ -9,7 +9,7 @@ else is live-cluster action around the merge.
 | Volume | Mechanism | Why |
 |---|---|---|
 | `forgejo` (10Gi, git repos/LFS-adjacent app data) | kopiur cross-namespace `Restore`, identity pinned `forgejo@default:/pvc/forgejo` (verified on the live Snapshot CRs) | kopiur-backed, hourly snapshots; the mover hydrates the new dev PVC from the kopia repository. No user-side storage surgery; the default-ns PVC stays intact until cleanup. Precedent: the ai→llm rename (5 cross-ns restores). |
-| `forgejo-conf` (1Gi, app.ini / ssh config) | PV rebind: `Retain` the PV, delete the default claim, dev claims it by `volumeName` | not kopiur-managed (chart-rendered PVC) — there is no snapshot to restore; zero-copy rebind avoids any rsync. Precedent: llmkube cache PV rebinds in the same rename. |
+| `forgejo-conf` (1Gi, app.ini / ssh config) | **LOST during cutover — fresh volume by design.** The old conf PV was deleted with reclaim policy `Delete` because step 4 was skipped; RBD image was not in trash. Recovery = drop the `volumeName` pin (this fix PR), chart provisions a fresh 1Gi conf PVC. All critical config is env/secret-based; SSH host keys lived on the data PVC (restored). | not kopiur-managed (chart-rendered PVC), so no snapshot existed. Phase B decision note: copying app.ini is optional — env overrides every needed section. Precedent for the original plan: llmkube PV rebinds. |
 | `data-forgejo-runner-old-0` (1Gi) | none (deleted) | runner-old StatefulSet is RETIRED in this PR (manifests removed, Kustomization dropped): it is Init:Error/crashlooping and superseded by the `forgejo-runner` deployment (the live runner). Its PVC holds only a re-staged connection token — disposable by design. |
 | Postgres (`forgejo` DB, CNPG `forgejo-postgres`) | none | state lives in `databases`, untouched by the namespace move. |
 
@@ -20,11 +20,11 @@ with zero manual re-registration.
 
 ## Rollback
 
-Before step 5 (cleanup), rollback is cheap: suspend the dev Kustomizations,
+Before step 6 (cleanup), rollback is cheap: suspend the dev Kustomizations,
 uncomment the default entries (they were only commented), and flux reconciles
-the old stack back — the default PVCs were never deleted (except
-`forgejo-conf`, whose PV was Retain'd; re-create the default claim against
-the same `volumeName` to give it back).
+the old stack back — the default data PVC was pruned with GC at merge, but its
+kopia snapshots still exist; restore as in step 3 if needed. The conf PV is
+gone (see above) — a fresh volume comes up on either side.
 
 ## Steps
 
@@ -49,22 +49,21 @@ the same `volumeName` to give it back).
    the Restore CR drives the populator Job (kopia restore → 10Gi volume,
    minutes on ceph-block), the dev PVC binds once populated, then the
    HelmRelease rolls forgejo in dev; the runner deploys and re-registers.
-4. **Rebind forgejo-conf** (user, live cluster) — while forgejo is suspended:
-   ```bash
-   # Retain the PV so deleting the default claim cannot GC the RBD image
-   kubectl patch pv pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a \
-     -p '{"spec":{"persistentVolumeReclaimPolicy":"Retain"}}'
-   # Release it from the old claim (PV goes Released, bound to the dead claim)
-   kubectl -n default delete pvc forgejo-conf
-   # Hand the PV to the dev claim the PR already declared
-   kubectl patch pv pvc-c10bc179-e5e7-4688-9094-7fb27ee0c77a \
-     -p '{"spec":{"claimRef":null}}'
-   ```
-   The dev-namespace `forgejo-conf` PVC is chart-rendered by the dev
-   HelmRelease (persistence.conf carries the same `volumeName` pin), so it
-   binds the SAME RBD image — zero copies. If the PVC was created before
-   this rebind it sits Pending; it binds automatically once the PV is
-   released.
+4. **Recover forgejo-conf** (post-mortem, 2026-11-29): the original plan was
+   a zero-copy PV rebind, but step 4 was not executed before the merge — the
+   old PV kept reclaim policy `Delete`, its claim was pruned with the default
+   Kustomization, and both the PV object and its RBD image were destroyed
+   (`rbd trash ls ceph-blockpool` came up empty). The fix PR drops the
+   `volumeName` pin from `persistence.conf`, so the chart provisions a fresh
+   1Gi PVC. Nothing of value is lost: every required setting is an env var or
+   a secret (see the HelmRelease), the SSH host keys were copied into the data
+   PVC during Phase B (and restored by step 3), and the old app.ini's only
+   non-env customization (SMTP relay) is already covered by
+   `FORGEJO__mailer__*`. Verify SSH fingerprint is unchanged and a password /
+   2FA login works after the fresh conf comes up. If any custom setting turns
+   out to have been conf-only, rebuild it from the Phase B runbook
+   (`NAS → Proxmox re-platform/Forgejo cutover runbook — Phase B`) and the
+   commit history (`d80104a94`, `87671cd13`).
 5. **Verify** before cleanup: `kubectl -n dev get pods` (forgejo Ready,
    runner 2/2), `https://git.ctec.run` serves (login, repos, 2FA decrypt),
    `ssh.git.ctec.run` git-over-ssh works, a CI job runs on the dev runner,
@@ -74,6 +73,9 @@ the same `volumeName` to give it back).
    - If the dev `forgejo-ssh` Service stays Pending on IP allocation, the
      old default-ns Service still holds 10.6.0.24 (lbipam) — delete it:
      `kubectl -n default delete svc forgejo-ssh`.
+   - The runner may crashloop with `fail to invoke Declare: 503 Service
+     Unavailable` while forgejo is down — it re-registers on its own once
+     the app is healthy; no manual re-registration needed.
 6. **Cleanup commit** (agent): after the first dev snapshots exist —
    1. edit `kubernetes/apps/dev/forgejo/app/restore.yaml`: replace
       `source.identity` with `source.fromPolicy: {name: forgejo, offset: 0}`
@@ -96,9 +98,9 @@ the same `volumeName` to give it back).
         the merge orphaned their objects without GC — delete manually:
         `deploy/forgejo`, `deploy/forgejo-runner`, `svc/forgejo-ssh`,
         `svc/forgejo-runner`, the default ESO/HelmRelease objects,
-        `secret/forgejo-runner-secret`, the data+conf PVCs and their
-        Retain'd PVs, the default SnapshotPolicy/SnapshotSchedule/Snapshot
-        CRs, and the old LB IP reservation if Cilium kept one;
+        `secret/forgejo-runner-secret`, the data PVC (rebound PV included)
+        and the new conf PVC, the default SnapshotPolicy/SnapshotSchedule/
+        Snapshot CRs, and the old LB IP reservation if Cilium kept one;
    4. delete `tools/forgejo-dev-cutover/` (this directory) and uncomment
       nothing — the default entries stay gone (retirement, not parking).
    Then unsuspend nothing in dev (never suspended).
