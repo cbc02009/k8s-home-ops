@@ -9,6 +9,8 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/kopiur
   dependsOn:
     - name: kopiur
       namespace: system
@@ -28,10 +30,6 @@ spec:
       SSH_HOSTNAME: ssh.git.ctec.run
       IP: 10.6.0.24
       PVC_CAPACITY: "10Gi"
-      # Cutover only (see tools/forgejo-dev-cutover/README.md): source for
-      # the cross-namespace kopiur Restore that hydrates the dev data PVC.
-      # REMOVE once the restore has completed and snapshots run in dev.
-      RESTORE_SOURCE_NAMESPACE: default
   prune: true
   sourceRef:
     kind: GitRepository
