@@ -30,9 +30,9 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/dexgamedev/wikindie
-              tag: 0.8.0@sha256:5ea90c7da7db3f48d534c54371819a4a7398396cdb33708f0b3159591221adb1
-              pullPolicy: IfNotPresent
+              repository: git.ctec.run/idea-forge/wikindie
+              tag: 0.8.1-public-pages
+              pullPolicy: Always
             env:
               - name: NODE_ENV
                 value: production
@@ -51,6 +51,12 @@ spec:
               # hitting the /mcp endpoint directly.
               - name: WIKINDIE_ALLOWED_HOSTS
                 value: wikindie.ctec.run,wikindie.llm.svc.cluster.local
+              # Test build of the per-page public sharing PR (idea-forge/wikindie#1).
+              # Revert to ghcr.io/dexgamedev/wikindie:0.8.0@sha256:... after validation.
+              - name: WIKINDIE_PUBLIC_READONLY
+                value: "true"
+              - name: WIKINDIE_PUBLIC_DEFAULT_PAGE
+                value: open
             # JWT_SECRET (>=32 bytes) and WIKINDIE_USER (user:password) come
             # from the 1Password item `wikindie` via the ExternalSecret below.
             envFrom:
