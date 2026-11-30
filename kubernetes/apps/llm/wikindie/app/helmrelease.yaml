@@ -30,7 +30,7 @@ spec:
         containers:
           app:
             image:
-              repository: git.ctec.run/idea-forge/wikindie
+              repository: git.ctec.run/idea-forge/wikindie-public
               tag: 0.8.1-public-pages
               pullPolicy: Always
             env:
@@ -51,7 +51,10 @@ spec:
               # hitting the /mcp endpoint directly.
               - name: WIKINDIE_ALLOWED_HOSTS
                 value: wikindie.ctec.run,wikindie.llm.svc.cluster.local
-              # Test build of the per-page public sharing PR (idea-forge/wikindie#1).
+              # Test build of the per-page public sharing PR (idea-forge/wikindie#1),
+              # pushed to the wikindie-public repo: Forgejo container packages inherit
+              # visibility at push time, and the package in the private-era wikindie
+              # repo stayed private, so nodes got 404 on anonymous pulls.
               # Revert to ghcr.io/dexgamedev/wikindie:0.8.0@sha256:... after validation.
               - name: WIKINDIE_PUBLIC_READONLY
                 value: "true"
