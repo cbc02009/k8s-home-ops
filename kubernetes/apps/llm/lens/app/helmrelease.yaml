@@ -46,4 +46,6 @@ spec:
         cpu: 100m
         memory: 128Mi
       limits:
-        memory: 128Mi
+        # Startup warmup peaked at 111Mi (2026-11-28), 17Mi under the old
+        # limit; steady state is ~60Mi. Size the limit for the burst.
+        memory: 256Mi
