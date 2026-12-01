@@ -4,8 +4,12 @@
 # workflow: keeps metadata sidecar files written next to a .torrent paired with
 # the torrent's payload after download completes.
 #
-# This copy is deliberately generic; the canonical script lives in a private
-# tooling repo — keep the two byte-identical when updating either side.
+# Canonical script lives in a private tooling repo; THIS copy differs from it in
+# exactly one mechanical way: every dollar sign in the script body is doubled
+# because this Kustomization has postBuild.substitute, and Flux runs strict-mode
+# envsubst over every manifest — bare shell expansions in the manifest would
+# fail the build. The pod never sees the doubling: envsubst emits a literal
+# dollar, so the script mounted at /scripts is the plain canonical script.
 # Mounted read-only at /scripts by helmrelease.yaml — ConfigMap files are
 # non-executable, which is why the qBittorrent setting must invoke it via
 # `/bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"`.
@@ -47,90 +51,90 @@ data:
 
     set -u
 
-    NAME="${1:-}"
-    SAVE="${2:-}"
-    HASH="${3:-}"
-    WATCH="${HOOK_WATCH_DIR:-/torrents}"
-    DEST="${HOOK_DEST_DIR:-/media/downloads/bittorrent/companions}"
-    STEM="${NAME%.*}"
+    NAME="$${1:-}"
+    SAVE="$${2:-}"
+    HASH="$${3:-}"
+    WATCH="$${HOOK_WATCH_DIR:-/torrents}"
+    DEST="$${HOOK_DEST_DIR:-/media/downloads/bittorrent/companions}"
+    STEM="$${NAME%.*}"
 
-    log() { echo "[companion-hook] $*"; }
+    log() { echo "[companion-hook] $$*"; }
 
-    [ -n "$NAME" ] && [ -n "$SAVE" ] || { log "missing args (need name and save path)"; exit 0; }
+    [ -n "$$NAME" ] && [ -n "$$SAVE" ] || { log "missing args (need name and save path)"; exit 0; }
 
     # --- collect companion files for this torrent ------------------------------
     # Iterate the watch folder and match on the file stem with case patterns so
     # torrent names containing glob metacharacters ("[Group] ...") are compared
-    # literally (quoted $1 in a case pattern is literal, not a character class).
+    # literally (quoted $$1 in a case pattern is literal, not a character class).
     COMPANIONS=""
     collect() {
-        for f in "$WATCH"/*.json; do
-            [ -f "$f" ] || continue
-            base=${f##*/}
-            case "$base" in
-            "$1.json" | "$1".*.json)
-                COMPANIONS="$COMPANIONS$f
+        for f in "$$WATCH"/*.json; do
+            [ -f "$$f" ] || continue
+            base=$${f##*/}
+            case "$$base" in
+            "$$1.json" | "$$1".*.json)
+                COMPANIONS="$$COMPANIONS$$f
     "
                 ;;
             esac
         done
     }
-    collect "$NAME"
-    [ -n "$COMPANIONS" ] || collect "$STEM"
-    [ -n "$COMPANIONS" ] || exit 0    # no companions; not one of ours — no-op
+    collect "$$NAME"
+    [ -n "$$COMPANIONS" ] || collect "$$STEM"
+    [ -n "$$COMPANIONS" ] || exit 0    # no companions; not one of ours — no-op
 
-    log "companion files found for '$NAME'"
+    log "companion files found for '$$NAME'"
 
-    if ! mkdir -p "$DEST"; then
-        log "ERROR: cannot create destination $DEST"
+    if ! mkdir -p "$$DEST"; then
+        log "ERROR: cannot create destination $$DEST"
         exit 0
     fi
 
     # --- move the payload (single file or folder), unless it already lives in DEST
-    PAYLOAD="$SAVE/$NAME"
-    case "$PAYLOAD" in
-    "$DEST" | "$DEST"/*)
+    PAYLOAD="$$SAVE/$$NAME"
+    case "$$PAYLOAD" in
+    "$$DEST" | "$$DEST"/*)
         log "payload already in destination"
         ;;
     *)
-        if [ -e "$PAYLOAD" ]; then
-            if mv "$PAYLOAD" "$DEST/"; then
-                log "moved payload: $PAYLOAD -> $DEST/"
+        if [ -e "$$PAYLOAD" ]; then
+            if mv "$$PAYLOAD" "$$DEST/"; then
+                log "moved payload: $$PAYLOAD -> $$DEST/"
             else
-                log "ERROR: failed to move payload $PAYLOAD (companions left in place)"
+                log "ERROR: failed to move payload $$PAYLOAD (companions left in place)"
                 exit 0
             fi
         else
-            log "WARNING: payload $PAYLOAD not found"
+            log "WARNING: payload $$PAYLOAD not found"
         fi
         ;;
     esac
 
     # --- move the companions alongside it
     while IFS= read -r f; do
-        [ -n "$f" ] || continue
-        if mv "$f" "$DEST/"; then
-            log "moved companion: ${f##*/} -> $DEST/"
+        [ -n "$$f" ] || continue
+        if mv "$$f" "$$DEST/"; then
+            log "moved companion: $${f##*/} -> $$DEST/"
         else
-            log "ERROR: failed to move companion $f"
+            log "ERROR: failed to move companion $$f"
         fi
     done <<EOF
-    $COMPANIONS
+    $$COMPANIONS
     EOF
 
     # --- optional: clean the ingested .torrent out of the watch folder
-    if [ "${HOOK_CLEAN_TORRENT:-0}" = "1" ]; then
-        rm -f "$WATCH/$NAME.torrent" "$WATCH/$STEM.torrent" &&
-            log "removed torrent file(s) for '$NAME' from watch folder"
+    if [ "$${HOOK_CLEAN_TORRENT:-0}" = "1" ]; then
+        rm -f "$$WATCH/$$NAME.torrent" "$$WATCH/$$STEM.torrent" &&
+            log "removed torrent file(s) for '$$NAME' from watch folder"
     fi
 
     # --- optional: remove the torrent from qbt (needs localhost auth bypass)
-    if [ "${HOOK_REMOVE_TORRENT:-0}" = "1" ]; then
-        if [ -n "$HASH" ] && command -v curl >/dev/null 2>&1; then
-            PORT="${HOOK_QBT_PORT:-8080}"
-            if curl -fsS --max-time 10 "http://localhost:$PORT/api/v2/torrents/delete" \
-                --data-urlencode "hashes=$HASH" -d "deleteFiles=false" >/dev/null; then
-                log "removed torrent $HASH from qbt"
+    if [ "$${HOOK_REMOVE_TORRENT:-0}" = "1" ]; then
+        if [ -n "$$HASH" ] && command -v curl >/dev/null 2>&1; then
+            PORT="$${HOOK_QBT_PORT:-8080}"
+            if curl -fsS --max-time 10 "http://localhost:$$PORT/api/v2/torrents/delete" \
+                --data-urlencode "hashes=$$HASH" -d "deleteFiles=false" >/dev/null; then
+                log "removed torrent $$HASH from qbt"
             else
                 log "WARNING: could not remove torrent from qbt (files are moved; the entry will show missing files)"
             fi
