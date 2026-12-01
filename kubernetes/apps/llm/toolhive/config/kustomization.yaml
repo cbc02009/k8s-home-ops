@@ -12,7 +12,6 @@ resources:
   - ./mcpgroup-ops.yaml
   - ./podmonitor.yaml
   # - ./securitypolicy.yaml
-  - ./virtualmcpserver.yaml
   - ./virtualmcpserver-dev.yaml
   - ./virtualmcpserver-ops.yaml
   - ./dashboard/
