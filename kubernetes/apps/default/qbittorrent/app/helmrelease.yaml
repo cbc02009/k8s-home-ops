@@ -121,3 +121,10 @@ spec:
           qbittorrent:
             app:
               - path: /torrents
+      scripts:
+        type: configMap
+        name: qbittorrent-companion-hook
+        advancedMounts:
+          qbittorrent:
+            app:
+              - path: /scripts
