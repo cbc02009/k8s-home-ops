@@ -8,14 +8,16 @@
 # the 2026-11-16 rebalance had made the 27B the lane primary (weight 5)
 # after 7d of Prometheus data showed the free rungs emitting 4-5x fewer
 # completion tokens than the 27B on comparable agent inputs - that share
-# now rides the free pair below.
+# now rides the free rung below.
 #   Beam Free        (weight 3) - zero allowance burn, "model
 #     training: not used" per Go's privacy table (see opencode-go.yaml);
 #     sub-second TTFT when it serves.
-#   Hy4 Flash Free   (weight 2) - Tencent's everyday agent tier,
-#     sub-second TTFT, 1M context and vision (Beam has none), "model
-#     training: not used" with 0-day retention and no region block.
-# Vision on this lane is covered by LongCat and Hy4.
+#   Hy4 Flash Free   (was weight 2) - removed 2026-11-30: OpenCode Go
+#     dropped the id from the plan list, so every request 400s "Model
+#     hy4-flash-free isn't included in OpenCode Go" while the public
+#     catalog still lists it at $0. Beam is the lane's only free rung;
+#     vision rides the paid order-2 layer (Hy4 and MiMo carry vision,
+#     LongCat does not).
 #
 # Go free-tier session gate (2026-11-14): free rungs reject requests
 # without a stable session as 400 "unknown model" - paid rungs do not.
@@ -30,12 +32,13 @@
 # max_parallel_requests: 2 so this lane cannot starve workhorse-pool / implementation
 # work on the same $60 allowance.
 # Beam Free: the free rung that actually works — sub-second TTFT, zero
-# allowance burn. Weight 3 (~30%) makes it the largest free share after the
-# LongCat 2.5 Free rung was removed (2026-11-23: no longer served upstream —
-# absent from the /console/go free list and 400ing "unknown model" live);
-# the paid order-2 layer absorbs the load once beam's 4 parallel slots
-# saturate. No vision: image-bearing requests fall through
-# to Hy4 Flash Free (free, vision).
+# allowance burn. Since 2026-11-30 (Hy4 Flash Free removed — dropped from
+# the Go plan list) it is the lane's ONLY free rung and carries the whole
+# order-1 share; the earlier LongCat 2.5 Free rung was removed 2026-11-23
+# (no longer served upstream — absent from the /console/go free list and
+# 400ing "unknown model" live). The paid order-2 layer absorbs the load
+# once beam's 4 parallel slots saturate. No vision: image-bearing requests
+# fall through to the paid order-2 layer (Hy4 / MiMo carry vision).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -63,49 +66,14 @@ spec:
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
 ---
-
-
-# Hy4 Flash Free: the lane's second free Go rung (added to Go on 2026-11-16).
-# Tencent's everyday agent tier — vision-capable, 1M context, zero allowance
-# burn, "model training: not used" with 0-day retention, and no region block
-# (Beam Free blocks a country list). Weight 2: the smallest order-1 share,
-# below Beam's 3. Like every Go free rung it
-# hard-requires the session header (headerless = 400).
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: free-pool-hy4-flash-free
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: free-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/hy4-flash-free
-    apiKey: os.environ/OPENCODE_GO_API_KEY
-    additional:
-      order: 1
-      weight: 2
-      max_parallel_requests: 4
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 65536
-    supportsFunctionCalling: true
-    supportsVision: true
-    extra:
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # paid-continuation layer (order 2). Fires only when EVERY order-1 member is
-# in cooldown — i.e. the free rungs have saturated or
-# tripped their per-network daily cap. Each free rung has a same-family paid
-# Go model under it (see the lane note above): hy4 covers hy4-flash-free and
-# mimo covers beam (no paid Beam exists). longcat-2.0 no longer has a free
-# twin (longcat-2.5-free was removed upstream on 2026-11-23) but stays as a
-# cheap 1M long-context paid rung. They share weight 1 and
+# in cooldown — i.e. the free rung has saturated or
+# tripped its per-network daily cap. mimo covers beam (no paid Beam exists).
+# hy4 and longcat-2.0 have no free twin left (hy4-flash-free was removed
+# 2026-11-30 — dropped from the Go plan list; longcat-2.5-free removed
+# upstream on 2026-11-23) but stay as paid rungs: hy4 the vision carrier,
+# longcat-2.0 a cheap 1M long-context rung. They share weight 1 and
 # max_parallel_requests: 2 so the paid layer drains the shared Go Plus $240
 # pool in proportion and cannot starve the main workhorse-pool /
 # implementation lanes.
@@ -175,11 +143,13 @@ spec:
       cache_read_input_token_cost: 6e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# hy4 — paid twin of hy4-flash-free (same Tencent Hy family). Keeps vision
+# hy4 — paid Hy-family rung (its free twin hy4-flash-free was removed
+# 2026-11-30: dropped from the Go plan list). Keeps vision
 # (image in), 1M context, 65k output, reasoning-capable. $240/mo cap = 1x
-# pool burn. Order 2: only reached when the free hy4-flash rung has 429'd
-# its per-network daily cap, so the lane's vision traffic has a same-quality
-# paid continuation instead of degrading to the non-vision longcat-2.0.
+# pool burn. Order 2: only reached when the order-1 free rung (beam) has
+# 429'd its per-network daily cap, so the lane's vision traffic has a
+# same-quality paid continuation instead of degrading to the non-vision
+# longcat-2.0.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
