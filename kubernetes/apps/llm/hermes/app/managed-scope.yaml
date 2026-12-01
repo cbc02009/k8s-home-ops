@@ -18,11 +18,15 @@ spec:
         # LAST with override to EVERY profile's secret scope — launch profile and
         # each routed profile alike — which per-profile .env files can never
         # guarantee (coder/image-generation never had the camofox entries, and a
-        # new profile would start without them). All three keys are
-        # cluster-internal service addresses plus the camofox server key; the
-        # URLs live here (next to the key) because a projected volume cannot
-        # merge a configMap and a Secret into one file, and splitting URL env
-        # from key env buys nothing (the pair only ever travels together).
+        # new profile would start without them). The values are all
+        # cluster-internal service addresses plus the camofox/swarmui server
+        # keys; the URLs live here (next to the keys) because a projected
+        # volume cannot merge a configMap and a Secret into one file, and
+        # splitting URL env from key env buys nothing (the pair only ever
+        # travels together). SWARMUI_URL points at the parked-by-default
+        # swarmui Deployment (GPU pre-emption, see apps/llm/swarmui/README.md):
+        # it only answers during an image-generation session, so clients must
+        # treat connection-refused as "bring swarmui up", not as misconfig.
         # ONE `.env` key: the projected volume mounts exactly this key as the
         # /etc/hermes-managed/.env file, so the block must be a single
         # multi-line KEY=value entry — three separate data keys would never
@@ -31,6 +35,8 @@ spec:
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
           SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
+          SWARMUI_URL=http://swarmui.llm.svc.cluster.local:7801
+          SWARMUI_TOKEN={{ .swarmui_agent_api_key }}
   dataFrom:
     - extract:
         key: camofox
@@ -38,6 +44,16 @@ spec:
         - regexp:
             source: "(.*)"
             target: "camofox_$1"
+    # The swarmui agent account's API token (1Password item "swarmui", field
+    # "agent_api_key" — an exception to the usual api_key field name). Scoped
+    # on the SwarmUI side to a generate-only role; consumed by agent profiles
+    # (e.g. image-generation) via the managed scope above.
+    - extract:
+        key: swarmui
+      rewrite:
+        - regexp:
+            source: "(.*)"
+            target: "swarmui_$1"
 ---
 # yaml-language-server: $schema=https://kubernetes-schemas.home-operations.com/v1_configmap.json
 apiVersion: v1
