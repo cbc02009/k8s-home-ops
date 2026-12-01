@@ -19,6 +19,10 @@ spec:
   groupRef:
     name: mcp-tools-dev
   config:
+    operational:
+      # DEBUG: capture per-step health-check timing to locate the ~5s wait
+      # (latency root-cause investigation 2026-11-30). Revert to info after.
+      logLevel: debug
     aggregation:
       conflictResolution: prefix
       conflictResolutionConfig:
