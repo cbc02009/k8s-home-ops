@@ -5,6 +5,12 @@ kind: Kustomization
 metadata:
   name: kopiur
 spec:
+  dependsOn:
+    # kopiur 0.11+ drives snapshots only through groupsnapshot.storage.k8s.io/v1
+    # (upstream breaking change, external-snapshotter >= 8.6): wait for the
+    # snapshot-controller (CRD owner) to be Ready before installing/upgrading.
+    - name: snapshot-controller
+      namespace: kube-system
   healthChecks:
     - apiVersion: helm.toolkit.fluxcd.io/v2
       kind: HelmRelease
