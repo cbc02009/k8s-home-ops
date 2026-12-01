@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/externalsecret_v1.json
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: hermes-managed-env
+spec:
+  secretStoreRef:
+    kind: ClusterSecretStore
+    name: onepassword-connect
+  target:
+    name: hermes-managed-env
+    creationPolicy: Owner
+    template:
+      data:
+        # The managed-scope .env (HERMES_MANAGED_DIR points the gateway at the
+        # projected /etc/hermes-managed volume below). Hermes applies this file
+        # LAST with override to EVERY profile's secret scope — launch profile and
+        # each routed profile alike — which per-profile .env files can never
+        # guarantee (coder/image-generation never had the camofox entries, and a
+        # new profile would start without them). All three keys are
+        # cluster-internal service addresses plus the camofox server key; the
+        # URLs live here (next to the key) because a projected volume cannot
+        # merge a configMap and a Secret into one file, and splitting URL env
+        # from key env buys nothing (the pair only ever travels together).
+        # ONE `.env` key: the projected volume mounts exactly this key as the
+        # /etc/hermes-managed/.env file, so the block must be a single
+        # multi-line KEY=value entry — three separate data keys would never
+        # produce the file (the mount would silently skip the absent key).
+        .env: |
+          CAMOFOX_API_KEY={{ .camofox_api_key }}
+          CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
+          SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
+  dataFrom:
+    - extract:
+        key: camofox
+      rewrite:
+        - regexp:
+            source: "(.*)"
+            target: "camofox_$1"
+---
+# yaml-language-server: $schema=https://kubernetes-schemas.home-operations.com/v1_configmap.json
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hermes-managed-config
+  namespace: llm
+  labels:
+    app.kubernetes.io/part-of: hermes
+data:
+  # The managed-scope config overlay: deep-merged over every profile's own
+  # config.yaml, managed values winning at the leaf. Search goes to the
+  # in-cluster SearXNG (the searxng plugin needs SEARXNG_URL, delivered by the
+  # hermes-managed-env Secret); extract stays keyless on the keenable free
+  # tier — SearXNG is search-only, and without an explicit extract backend
+  # every web_extract call hard-errors ("search-only backend") instead of
+  # falling back to the keyless ring.
+  config.yaml: |
+    web:
+      search_backend: searxng
+      extract_backend: keenable

@@ -255,7 +255,19 @@ spec:
               HERMES_HOME: /opt/data
               HOME: /opt/data
               TZ: ${CONFIG_TZ}
-              CAMOFOX_URL: http://camofox.llm.svc.cluster.local:9377
+              # Managed scope: the projected /etc/hermes-managed volume (see the
+              # persistence block below) carries the admin .env + config overlay
+              # that Hermes applies LAST with override to every profile's secret
+              # scope and config — the one lever that reaches launch AND all
+              # routed profiles, including profiles created later. Pointing
+              # HERMES_MANAGED_DIR at a separate path (instead of replacing the
+              # image's own /etc/hermes) keeps chromium-executable-path and
+              # image-provenance.json visible. The CAMOFOX_URL pod-env line is
+              # gone: it only ever served the launch profile, because routed
+              # profiles' scopes are built from their own .env (+ managed
+              # overlay) and never fall back to the process env.
+              HERMES_MANAGED_DIR: /etc/hermes-managed
+              SEARXNG_URL: http://searxng.default.svc.cluster.local:8080
               # The Webapp (browser-hosted Desktop workspace) is served by
               # this gateway process on a non-loopback bind, so it engages
               # the sign-in gate. It has no auth provider of its own: it
@@ -360,6 +372,33 @@ spec:
         globalMounts:
           - path: /tmp/config.yaml
             subPath: config.yaml
+      # The managed scope (HERMES_MANAGED_DIR above): one projected volume
+      # carrying the admin .env (Secret hermes-managed-env, from the
+      # ExternalSecret in managed-scope.yaml — the camofox server key plus the
+      # cluster-internal camofox/searxng URLs) and the admin config overlay
+      # (ConfigMap hermes-managed-config: web.search_backend=searxng,
+      # web.extract_backend=keenable). Mounted read-only; the app container
+      # only reads it. The image's own /etc/hermes stays untouched, so
+      # chromium-executable-path and image-provenance.json keep working.
+      managed-scope:
+        type: projected
+        sources:
+          - secret:
+              name: hermes-managed-env
+              optional: true
+              items:
+                - key: .env
+                  path: .env
+          - configMap:
+              name: hermes-managed-config
+              items:
+                - key: config.yaml
+                  path: config.yaml
+        advancedMounts:
+          hermes:
+            app:
+              - path: /etc/hermes-managed
+                readOnly: true
       # The GitHub deploy key material, projected into one read-only
       # volume: the private key (Secret hermes-git-ssh, filled by the
       # ExternalSecret in git-ssh.yaml from the 1Password item
