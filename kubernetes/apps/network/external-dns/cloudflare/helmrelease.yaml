@@ -49,4 +49,6 @@ spec:
       requests:
         memory: 128Mi
       limits:
-        memory: 128Mi
+        # Full resync after a restart peaked at 116Mi (2026-11-28), 12Mi under
+        # the old limit; steady state is 27-38Mi. Size the limit for the burst.
+        memory: 256Mi
