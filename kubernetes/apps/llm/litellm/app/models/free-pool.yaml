@@ -125,7 +125,7 @@ spec:
   proxyRef: litellm
   params:
     model: opencode_go/longcat-2.0
-    apiKey: sk-llmkube-noauth
+    apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 2
       weight: 1
@@ -161,7 +161,7 @@ spec:
   proxyRef: litellm
   params:
     model: opencode_go/hy4
-    apiKey: sk-llmkube-noauth
+    apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 2
       weight: 1
