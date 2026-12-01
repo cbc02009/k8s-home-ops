@@ -15,8 +15,6 @@ entryPoints:
   https:
     address: ":443"
     # http3:
-  ssh-forgejo:
-    address: ":22"
 providers:
   docker:
     network: app_ipvlan
