@@ -23,9 +23,14 @@ spec:
         # URLs live here (next to the key) because a projected volume cannot
         # merge a configMap and a Secret into one file, and splitting URL env
         # from key env buys nothing (the pair only ever travels together).
-        CAMOFOX_API_KEY: "{{ .camofox_api_key }}"
-        CAMOFOX_URL: "http://camofox.llm.svc.cluster.local:9377"
-        SEARXNG_URL: "http://searxng.default.svc.cluster.local:8080"
+        # ONE `.env` key: the projected volume mounts exactly this key as the
+        # /etc/hermes-managed/.env file, so the block must be a single
+        # multi-line KEY=value entry — three separate data keys would never
+        # produce the file (the mount would silently skip the absent key).
+        .env: |
+          CAMOFOX_API_KEY={{ .camofox_api_key }}
+          CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
+          SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
   dataFrom:
     - extract:
         key: camofox
