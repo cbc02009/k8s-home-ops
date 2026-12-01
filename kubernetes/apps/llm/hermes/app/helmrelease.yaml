@@ -290,9 +290,12 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                memory: 3Gi
+                # 2026-11-30 OOMKill at the previous 8.5Gi limit: steady-state
+                # RSS is ~1Gi but concurrent sessions across all profiles burst
+                # to 8.48Gi. Sized to the observed peak + ~50% headroom.
+                memory: 4Gi
               limits:
-                memory: 8.5Gi
+                memory: 12Gi
             ports:
               # The gateway's single HTTP listener. With webapp.enabled in
               # config.yaml it serves the Webapp on 9120 instead of the
