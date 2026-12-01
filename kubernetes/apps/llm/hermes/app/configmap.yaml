@@ -183,10 +183,18 @@ data:
         - hermes-discord
         - kanban
     mcp_servers:
+      # connect_timeout must exceed the gateways' cold tools/list: vMCP
+      # cold-connects each backend on a new session, and the slowest one
+      # (wikindie app ~5s first-answer, context7 ~5.5s public round-trip)
+      # pushed a cold listing past the default discovery timeout — Hermes
+      # silently dropped those backends from the session catalog (the
+      # 2026-11-30 wikindie tool outage: 133 of 162 tools indexed).
       toolhive-ops:
         url: http://vmcp-mcp-gateway-ops.llm.svc.cluster.local:4483/mcp
+        connect_timeout: 90
       toolhive-dev:
         url: http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+        connect_timeout: 90
     auxiliary:
       # Always-on cheap cloud vision (no-training Go lane).
       vision:
@@ -230,4 +238,4 @@ data:
         fallback_chain:
           - provider: litellm
             model: free-pool
-    _config_version: 57
+    _config_version: 58
