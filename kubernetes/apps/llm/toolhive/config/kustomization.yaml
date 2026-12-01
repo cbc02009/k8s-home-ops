@@ -7,7 +7,6 @@ resources:
   - ./httproute.yaml
   - ./litellmkey.yaml
   - ./mcp-telemetry.yaml
-  - ./mcpgroup.yaml
   - ./mcpgroup-dev.yaml
   - ./mcpgroup-ops.yaml
   - ./podmonitor.yaml
