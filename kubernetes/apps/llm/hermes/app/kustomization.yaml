@@ -8,4 +8,5 @@ resources:
   - ./git-ssh.yaml
   - ./helmrelease.yaml
   - ./litellmkey.yaml
+  - ./managed-scope.yaml
   - ./ocirepository.yaml
