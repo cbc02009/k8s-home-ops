@@ -89,6 +89,13 @@ data:
     agent:
       max_turns: 90
       gateway_timeout: 1800
+      # 2026-12-01: default "auto" scopes the intent-ack stall guard to the
+      # codex_responses wire only; the litellm provider serves api_mode=chat,
+      # so model replies that announce an action ("Let me look at a
+      # known-good one.") end the turn without any tool call and with no
+      # error. "true" runs the ack detector on all api_modes (re-prompts up
+      # to 2x/turn; questions and completed answers stay final).
+      intent_ack_continuation: true
       local_stream_stale_timeout: 900
       restart_drain_timeout: 60
       api_max_retries: 2
@@ -238,4 +245,4 @@ data:
         fallback_chain:
           - provider: litellm
             model: free-pool
-    _config_version: 58
+    _config_version: 59
