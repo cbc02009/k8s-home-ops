@@ -20,9 +20,15 @@ kind: Component
 # the existing skew; new servers spread at scheduling time.
 #
 # Wire into every mcp-servers/<name> Flux Kustomization via spec.components;
-# new MCP servers must include it too.
+# new MCP servers must include it too. The gateway Kustomization
+# (toolhive-config) must include it as well: the VirtualMCPServer CRD
+# podTemplateSpec is free-form (x-kubernetes-preserve-unknown-fields) but the
+# gateway never carried the constraint, so its unconstrained replacement pod
+# kept re-landing on the skewed node and the descheduler evicted it on every
+# cycle (2026-12-02: 142 evictions/24h, all mcp-gateway-* on uiharu).
 # The fleet is mixed-version: older servers are v1alpha1, newer v1beta1 --
-# patch both (kustomize target selectors are version-exact).
+# patch both (kustomize target selectors are version-exact). VirtualMCPServer
+# is v1beta1-only, so one patch covers it.
 patches:
   - target:
       group: toolhive.stacklok.dev
@@ -52,6 +58,26 @@ patches:
     patch: |-
       apiVersion: toolhive.stacklok.dev/v1beta1
       kind: MCPServer
+      metadata:
+        name: mcp-spread-placeholder
+      spec:
+        podTemplateSpec:
+          spec:
+            topologySpreadConstraints:
+              - maxSkew: 1
+                topologyKey: kubernetes.io/hostname
+                whenUnsatisfiable: DoNotSchedule
+                nodeTaintsPolicy: Honor
+                labelSelector:
+                  matchLabels:
+                    toolhive: "true"
+  - target:
+      group: toolhive.stacklok.dev
+      version: v1beta1
+      kind: VirtualMCPServer
+    patch: |-
+      apiVersion: toolhive.stacklok.dev/v1beta1
+      kind: VirtualMCPServer
       metadata:
         name: mcp-spread-placeholder
       spec:

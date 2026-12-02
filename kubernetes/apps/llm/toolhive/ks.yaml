@@ -43,6 +43,7 @@ spec:
   components:
     - ../../../../components/dragonfly
     - ../../../../components/gpu
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: dragonfly
       namespace: databases
