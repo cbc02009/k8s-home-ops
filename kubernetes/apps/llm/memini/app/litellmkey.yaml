@@ -16,7 +16,5 @@ spec:
   models:
   - memini-pool
   - zai-pool
-  - qwen3.8-27b
-  - qwen3.8-27b-chat
   - embed
   - rerank

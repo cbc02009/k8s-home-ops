@@ -1,9 +1,12 @@
 ---
-# The nvidia dGPU slot. qwen3.8-27b is the sole member and pool default
-# (always resident). strata-fn (the former second member, swapped in on
-# demand) was decommissioned 2026-11-12 — its vision role moved to the
-# workhorse-pool cloud vision rungs. The pool and router remain: litellm's 27B models
-# front the nvidia-router-proxy Service this router serves.
+# The nvidia dGPU slot. imgtagger (abliterated Qwen3-14B GGUF via llama.cpp)
+# is the sole member and pool default (always resident), replacing the
+# retired qwen3.8-27b vLLM deployment (decommissioned 2026-12-03: chat,
+# classifier and pool roles had already moved cloud-only; the slot now
+# serves the image-prompt tagging lane). strata-fn, the former second
+# member, was decommissioned 2026-11-12 — its vision role moved to the
+# workhorse-pool cloud vision rungs. The pool and router remain: litellm's
+# imgtagger model fronts the nvidia-router-proxy Service this router serves.
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelPool
 metadata:
@@ -14,11 +17,11 @@ spec:
   gpu: 1
   swapPolicy: reclaim
   swapBudget: 240s
-  default: qwen3.8-27b
+  default: imgtagger
   reclaimAfter: 5m
   members:
     - inferenceServiceRef:
-        name: qwen3.8-27b
+        name: imgtagger
 ---
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelRouter
@@ -26,12 +29,12 @@ metadata:
   name: nvidia
 spec:
   defaultRouteStrategy: BackendNameMatch
-  defaultRoute: qwen38-27b
+  defaultRoute: imgtagger
   backends:
-    - name: qwen38-27b
-      displayName: qwen3.8-27b
+    - name: imgtagger
+      displayName: imgtagger
       inferenceServiceRef:
-        name: qwen3.8-27b
+        name: imgtagger
       capabilities: ["tools"]
   proxy:
     replicas: 1

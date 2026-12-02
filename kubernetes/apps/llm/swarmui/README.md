@@ -2,7 +2,7 @@
 
 ComfyUI frontend for image generation, running in the `llm` namespace. It is the
 interactive GPU consumer paired with the local LLM stack (`llmkube`,
-`qwen3.8-27b`).
+`imgtagger`).
 
 ## GPU pre-emption
 
@@ -13,7 +13,7 @@ share the card via Kubernetes `PriorityClass` pre-emption, one-way:
 | Workload | PriorityClass | value |
 |---|---|---|
 | swarmui | `gpu-interactive` | `1000` |
-| qwen3.8-27b (and other llmkube pods) | `gpu-preemptible` | `-100` |
+| imgtagger (and other llmkube pods) | `gpu-preemptible` | `-100` |
 
 Because only swarmui requests the GPU at priority `1000`, scaling it up makes
 the scheduler evict the lower-priority LLM pod; scaling it back down lets the
@@ -42,7 +42,7 @@ Run `just swarm up` / `just swarm down` from the repo root (the module is
 # 1. stop the Flux Helm controller so it can't revert our manual scale
 flux suspend helmrelease swarmui -n llm
 
-# 2. bring swarmui up -> scheduler evicts qwen3.8-27b (-100) for swarmui (1000)
+# 2. bring swarmui up -> scheduler evicts imgtagger (-100) for swarmui (1000)
 kubectl scale deployment swarmui -n llm --replicas=1
 # 2b. optional: block until the SwarmUI pod is Ready
 kubectl rollout status deployment swarmui -n llm
@@ -66,9 +66,9 @@ drift fix, so a suspend there is not enough.
 
 ## What to expect
 
-- The LLM is down for the whole swarmui session: `qwen3.8-27b` goes down the
-  moment swarmui's pod binds, and the pool may also drop `strata-fn` (same GPU).
-- On release, the 27B reloads from the shared cache — several minutes. Plan the
+- The LLM is down for the whole swarmui session: `imgtagger` goes down the
+  moment swarmui's pod binds.
+- On release, the tagger reloads from the shared cache — a minute or two. Plan the
   session so you are not ping-ponging the GPU back and forth.
 
 ## Data volume and the ownership guard

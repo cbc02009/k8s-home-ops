@@ -13,8 +13,6 @@ spec:
   # Cloud coding lanes are the OpenCode Go groups only (no-training policy,
   # see workhorse-pool.yaml) — repo data never goes to third-party free models.
   - implementation-pool
-  - qwen3.8-27b
-  - qwen3.8-27b-chat
   - workhorse-pool
   # Z.AI Coding Plan lane: the mutual fallback for the Go lanes (its weekly
   # credits do not roll over, so the traffic is wanted, not just tolerated).

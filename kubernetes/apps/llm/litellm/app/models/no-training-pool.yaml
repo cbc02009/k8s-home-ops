@@ -4,7 +4,7 @@
 # (prompt2tags.py on personal machines) so image-session tagging never queues
 # behind agent/coding traffic on workhorse-pool and is allow-listed to its own
 # consumer key (virtualkeys/imgtags.yaml). Cloud-only by design: the GPU lane
-# (qwen3.8-27b) is not resident while ComfyUI/SwarmUI hold the 4090 for image
+# (imgtagger, the dGPU tagger) is not resident while ComfyUI/SwarmUI hold the 4090 for image
 # creation - exactly when this lane gets used. All rungs sit at ONE order with
 # equal weights: LiteLLM's order field is a priority filter, so a cost ladder
 # would pin the pool to a single rung's Go allowance bucket; equal weights

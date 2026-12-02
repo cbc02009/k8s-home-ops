@@ -1,11 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmvirtualkey_v1alpha1.json
 # Dedicated consumer key for image-prompt tag conversion (prompt2tags.py on
-# personal machines). Scoped to no-training-pool only: a leaked laptop key
-# exposes exactly one cheap, no-training cloud lane - no agent/coding or
-# premium surface, no GPU lanes (those are busy with image generation when
-# this key is used). The key reaches the user through the PushSecret
-# 1Password property below.
+# personal machines). Scoped to no-training-pool (cheap, no-training cloud
+# lane) plus the local imgtagger rung: a leaked laptop key exposes exactly
+# those two lanes - no agent/coding or premium surface, and the local GPU
+# rung is the lane this key's traffic is meant to use when the tagger is
+# resident. The key reaches the user through the PushSecret 1Password
+# property below.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMVirtualKey
 metadata:
@@ -17,6 +18,8 @@ spec:
   secretKey: api-key
   models:
   - no-training-pool
+  # Local abliterated Qwen3-14B tagger on the dGPU (ex-27B slot).
+  - imgtagger
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret

@@ -116,7 +116,7 @@ data:
           model: workhorse-pool
           max_concurrent_children: 4
         # Free cloud lane: Go's zero-allowance free rungs (2026-11-25: the
-        # 27B rung left this pool; point it at local-pool if a local lane is
+        # 27B rung left this pool; point it at imgtagger if a local lane is
         # wanted again).
         agentic-local:
           provider: litellm

@@ -293,7 +293,7 @@ PY
         "litellm",
         "opencode"
       ],
-      "model": "litellm/qwen3.8-27b",
+      "model": "litellm/implementation-pool",
       "permissions": [
         {
           "action": "*",
@@ -369,20 +369,6 @@ PY
                 "output": 16384
               },
               "name": "Implementation Pool"
-            },
-            "qwen3.8-27b": {
-              "limit": {
-                "context": 147456,
-                "output": 24576
-              },
-              "name": "Qwen3.8-27B W4A16"
-            },
-            "qwen3.8-27b-chat": {
-              "limit": {
-                "context": 147456,
-                "output": 16384
-              },
-              "name": "Qwen3.8-27B W4A16 non-thinking"
             }
           }
         }
