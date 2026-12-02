@@ -273,7 +273,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "100 * sum(increase(litellm_total_tokens_metric_total{api_key_alias=\"Alert Triage\"}[$__range])) / clamp_min(sum(increase(litellm_total_tokens_metric_total{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0\"}[$__range])), 1)",
+          "expr": "100 * sum(increase(litellm_total_tokens_metric_total{api_key_alias=\"Alert Triage\"}[$__range])) / clamp_min(sum(increase(litellm_total_tokens_metric_total{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0|glm-5.3-flash|deepseek-v4.1-flash\"}[$__range])), 1)",
           "refId": "A"
         }
       ],
@@ -333,7 +333,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (litellm_model_name) (rate(litellm_deployment_failure_responses_total{litellm_model_name=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0\"}[5m]))",
+          "expr": "sum by (litellm_model_name) (rate(litellm_deployment_failure_responses_total{litellm_model_name=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0|glm-5.3-flash|deepseek-v4.1-flash\"}[5m]))",
           "refId": "A"
         }
       ],
@@ -361,7 +361,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(litellm_llm_api_time_to_first_token_metric_bucket{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0\"}[$__rate_interval])))",
+          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(litellm_llm_api_time_to_first_token_metric_bucket{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0|glm-5.3-flash|deepseek-v4.1-flash\"}[$__rate_interval])))",
           "refId": "A"
         }
       ],
@@ -391,7 +391,7 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0\"}[$__range]))",
+          "expr": "sum by (model) (increase(litellm_total_tokens_metric_total{model=~\"beam-free|hy4-flash-free|hy4|mimo-v2.6-flash|longcat-2.0|glm-5.3-flash|deepseek-v4.1-flash\"}[$__range]))",
           "refId": "A"
         }
       ],
