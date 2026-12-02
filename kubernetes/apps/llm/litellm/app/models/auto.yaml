@@ -26,7 +26,7 @@
 # floor at order 2), so the classifier is no longer an always-resident
 # 27B consumer and the 4090-busy -> 27B-pinned -> 4090-busy loop stays
 # broken. The floor is drawn only when order 1 is in cooldown; a
-# 20s-timeout breaker pin (30s cooldown) and every
+# 20s-timeout breaker pin (300s cooldown) and every
 # failed verdict land on free-pool via classifier_fallback
 # (2026-11-24: moved off the bare 27B engine, so a SwarmUI-held GPU can no
 # longer stall classification). The built-in 'agentic' rubric is unchanged:

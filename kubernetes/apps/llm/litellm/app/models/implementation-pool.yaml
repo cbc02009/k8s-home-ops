@@ -8,7 +8,7 @@
 # Z.AI glm-5.3-flash at w1 each. Historical: the 2026-11-21 rebalance ran
 # that pair in a 2:1:1 top rung with the 27B (w2) so the Z.AI flash rung
 # was never the lane's only cloud model there; either subscription's
-# window drying 429s that rung, cools it 30s, and the partner carries on.
+# window drying 429s that rung, cools it for the router's 300s, and the partner carries on.
 #
 # mimo-v2.6-flash (order 2) - the cheapest effective per-token model on the
 # shared $240 Go Plus pool (2.0x burn, ~$0.56/1M effective output, 1M
