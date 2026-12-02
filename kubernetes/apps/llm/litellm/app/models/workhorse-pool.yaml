@@ -3,7 +3,7 @@
 # The workhorse pool: the stack's general-purpose bulk cloud lane — everyday
 # agent/coding/chat traffic drains here first, it is the vision-capable
 # cloud lane (absorbed the former go-chat lane), and frontier-pool's
-# overflow rung. Underlying subscription: OpenCode Go ($10/mo).
+# overflow rung. Underlying subscription: OpenCode Go Plus ($40/mo, upgraded 2026-11-17).
 # Provider opencode_go/ requires
 # LiteLLM >= v1.109.0 (provider first shipped in v1.109.0-rc.1; NOT in the
 # 1.108.x LTS line). Auth: OPENCODE_GO_API_KEY on the proxy (1Password item

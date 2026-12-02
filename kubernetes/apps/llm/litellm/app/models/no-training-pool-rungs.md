@@ -13,11 +13,11 @@
 ## Pool: `no-training-pool`  (3 rungs)
 
 ```
-1 glm-5.3-flash(w1) · gpt-6-luna(w1) · minimax-m3.1-flash(w1)
+1 glm-5.3-flash(w1) · gpt-6-luna(w1) · mimo-v2.6-flash(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `glm-5.3-flash` | `opencode_go/glm-5.3-flash` | 1M | 131K | 1 | 4 | 0.150 | 0.500 | 0.0300 |
 | 1 | `gpt-6-luna` | `opencode_go/gpt-6-luna` | 1.05M | 128K | 1 | 4 | 0.1000 | 0.500 | 0.0100 |
-| 1 | `minimax-m3.1-flash` | `opencode_go/minimax-m3.1-flash` | 1M | 512K | 1 | 4 | 0.150 | 0.600 | 0.0150 |
+| 1 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 1 | 4 | 0.140 | 0.280 | 0.0028 |
