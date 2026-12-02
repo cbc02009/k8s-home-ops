@@ -1,56 +1,48 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Simple/medium lane for the auto complexity router - OpenCode Go's
-# zero-allowance free rungs ONLY. 2026-11-25: the resident 27B rung was
-# removed from this lane (and from implementation-/reasoning-pool) so a
-# SwarmUI-held GPU can no longer stall these lanes' draws; the 27B
-# remains only in local-pool and under its direct names. The lane was
-# renamed local-free-pool -> free-pool in the same change. Historical:
-# the 2026-11-16 rebalance had made the 27B the lane primary (weight 5)
-# after 7d of Prometheus data showed the free rungs emitting 4-5x fewer
-# completion tokens than the 27B on comparable agent inputs - that share
-# now rides the free rung below.
-#   Beam Free        (weight 3) - zero allowance burn, "model
-#     training: not used" per Go's privacy table (see opencode-go.yaml);
-#     sub-second TTFT when it serves.
-#   Hy4 Flash Free   (was weight 2) - removed 2026-11-30: OpenCode Go
-#     dropped the id from the plan list, so every request 400s "Model
-#     hy4-flash-free isn't included in OpenCode Go" while the public
-#     catalog still lists it at $0. Beam is the lane's only free rung;
-#     vision rides the paid order-2 layer (Hy4 and MiMo carry vision,
-#     LongCat does not).
-#
-# Go free-tier session gate (2026-11-14): free rungs reject requests
-# without a stable session as 400 "unknown model" - paid rungs do not.
-# LiteLLM forwards x-litellm-session-id upstream as x-opencode-session;
-# every client of this lane must send it (hermes does via
-# session_affinity_header; headerless clients silently fall back).
-# Members are picked per request by the proxy's simple-shuffle, so sessions hop
-# between them; the Go session id keeps per-conversation affinity (prompt cache)
-# on the cloud rungs. Order 2 is the paid Go last-resort rung: a cheap workhorse-pool
-# workhorse that only fires when every order-1 member is in cooldown (a free
-# rung saturated, Go free listings down/retired). Kept at
-# max_parallel_requests: 2 so this lane cannot starve workhorse-pool / implementation
-# work on the same $60 allowance.
-# Beam Free: the free rung that actually works — sub-second TTFT, zero
-# allowance burn. Since 2026-11-30 (Hy4 Flash Free removed — dropped from
-# the Go plan list) it is the lane's ONLY free rung and carries the whole
-# order-1 share; the earlier LongCat 2.5 Free rung was removed 2026-11-23
-# (no longer served upstream — absent from the /console/go free list and
-# 400ing "unknown model" live). The paid order-2 layer absorbs the load
-# once beam's 4 parallel slots saturate. No vision: image-bearing requests
-# fall through to the paid order-2 layer (Hy4 / MiMo carry vision).
+# Simple/medium lane for the auto complexity router.
+# 2026-12-02 rebuild: OpenCode deprecated beam-free (410 ModelDeprecated;
+# named replacement beam-contributor is contributor tier = trains on
+# prompts, hard-banned by the audit policy), longcat-2.0 410s the same
+# way, and hy4-flash-free was dropped from the Go plan 2026-11-30. With
+# zero $0 rungs left on Go, the cheapest possible lane is the PREPAID
+# Z.AI Coding Plan: its weekly credit windows reset and never roll
+# over, so draining them is free money, and the 2026-11-24..12-24 promo
+# halves glm-5.3-flash credit burn again (2.3/0.56/8 -> 1.15/0.28/4 per
+# 10k tokens; measured lane burn was ~1/3 of the Pro weekly window).
+#   Z.AI glm-5.3-flash (order 1, weight 3, maxpar 4) - sole order-1
+#     member: takes 100% of the lane while its 5h credit window is
+#     healthy. Vision + caching + tools, 1M ctx, 1.0-2.3s measured
+#     latency, json_schema verdicts parse clean.
+# Order 2 = paid Go Plus fallback, drawn only when the Z.AI rung 429s a
+# dried 5h window and cools 30s (the pattern zai-pool.yaml documents):
+#   mimo-v2.6-flash    (weight 2) - cheapest effective Go rung (2.0x
+#     multiplier but $0.14/$0.0028/$0.28 per 1M in/cache/out), vision.
+#   deepseek-v4.1-flash (weight 1) - 1.2x multiplier, 1M ctx, gate-
+#     tested structured output (memini 2026-11-22), effort none, ~1.5s.
+# Both floors vision-capable so image traffic never dead-ends; both kept
+# at max_parallel_requests: 2 so the fallback layer cannot starve
+# workhorse-pool / implementation work on the shared $240 Go pool.
+# Removed: beam-free + longcat-2.0 (410-deprecated upstream 2026-12-02),
+# hy4 (2.4-4.5x the survivors' cost on every axis, no unique capability).
+# Session header: paid Go rungs serve headerless and z.ai ignores it,
+# but hermes still sends x-litellm-session-id and it keeps
+# per-conversation prompt-cache affinity on the cloud rungs.
+# Data policy: Z.AI coding-endpoint training/retention terms differ from
+# OpenCode Go's no-training pool (the same caveat every in-pool Z.AI
+# rung carries); both Go fallback rungs are no-training.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-beam-free
+  name: free-pool-zai-glm-5.3-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: free-pool
   proxyRef: litellm
   params:
-    model: opencode_go/beam-free
-    apiKey: os.environ/OPENCODE_GO_API_KEY
+    model: zai/glm-5.3-flash
+    apiBase: https://api.z.ai/api/coding/paas/v4
+    apiKey: os.environ/ZAI_API_KEY
     additional:
       order: 1
       weight: 3
@@ -60,23 +52,22 @@ spec:
     maxInputTokens: 1048576
     maxOutputTokens: 131072
     supportsFunctionCalling: true
-    supportsVision: false
+    supportsVision: true
+    supportsPromptCaching: true
     extra:
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# paid-continuation layer (order 2). Fires only when EVERY order-1 member is
-# in cooldown — i.e. the free rung has saturated or
-# tripped its per-network daily cap. mimo covers beam (no paid Beam exists).
-# hy4 and longcat-2.0 have no free twin left (hy4-flash-free was removed
-# 2026-11-30 — dropped from the Go plan list; longcat-2.5-free removed
-# upstream on 2026-11-23) but stay as paid rungs: hy4 the vision carrier,
-# longcat-2.0 a cheap 1M long-context rung. They share weight 1 and
-# max_parallel_requests: 2 so the paid layer drains the shared Go Plus $240
-# pool in proportion and cannot starve the main workhorse-pool /
-# implementation lanes.
+# Paid Go Plus fallback (order 2): cheapest effective Go rung (2.0x
+# multiplier but $0.14/M in, $0.0028/M cache, $0.28/M out - the blended
+# winner at agent cache rates), vision-capable, prompt caching. Drawn
+# only when the order-1 Z.AI rung is in cooldown (dried 5h window 429s,
+# 30s cool). weight 2 biases the fallback to the cheaper rung; kept at
+# max_parallel_requests: 2 so a cooldown storm cannot starve
+# workhorse-pool / implementation work on the shared $240 Go pool.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -91,7 +82,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 2
-      weight: 1
+      weight: 2
       max_parallel_requests: 2
   info:
     mode: chat
@@ -105,75 +96,48 @@ spec:
       output_cost_per_token: 2.8e-07
       cache_read_input_token_cost: 2.8e-09
 
-
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# longcat-2.0 — paid 1M long-context rung (Meituan LongCat family; its free
-# twin longcat-2.5-free was removed on 2026-11-23 after OpenCode retired it).
-# 1M context, 131k output, no vision. $240/mo cap = 1x pool burn, the cheapest
-# 1M long-context cover in the paid layer. Order 2: only reached when every
-# order-1 member is in cooldown. China-hosted, so it needs "Global" regions
-# in the Go workspace privacy settings.
+# Paid Go Plus fallback (order 2, weight 1): 1.2x multiplier, 1M ctx,
+# vision, gate-tested JSON verdicts with reasoning_effort none (memini
+# 2026-11-22: ~1.5s, reasoning_tokens 0). Second fallback family behind
+# mimo for cooldown storms; maxpar 2 bounds it the same way. Cost fields
+# match measured plan billing ($0.30/M in, $1.20/M out, $0.006/M cache -
+# verified against usage.opencode.list_cost 2026-12-02; the public
+# catalog's $0.12/$0.48/$0.0024 "1017" repricing has NOT hit plan
+# billing, so those cheaper numbers are not used here).
+
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-longcat-2.0
+  name: free-pool-deepseek-v4.1-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: free-pool
   proxyRef: litellm
   params:
-    model: opencode_go/longcat-2.0
+    model: opencode_go/deepseek-v4.1-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 2
       weight: 1
       max_parallel_requests: 2
+      reasoning_effort: none
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1000000
     maxOutputTokens: 131072
     supportsFunctionCalling: true
-    supportsVision: false
+    supportsVision: true
     supportsPromptCaching: true
+    # 2026-11-20 fix: cache_read was 6e-09 (= $0.006/M, 10x low). The
+    # under-pricing is material because ~94% of deepseek's traffic is
+    # cache-read (94,597 of 100,757 tok on the 11-18 bench). List price
+    # is $0.06/M = 6e-08.
     extra:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-09
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# hy4 — paid Hy-family rung (its free twin hy4-flash-free was removed
-# 2026-11-30: dropped from the Go plan list). Keeps vision
-# (image in), 1M context, 65k output, reasoning-capable. $240/mo cap = 1x
-# pool burn. Order 2: only reached when the order-1 free rung (beam) has
-# 429'd its per-network daily cap, so the lane's vision traffic has a
-# same-quality paid continuation instead of degrading to the non-vision
-# longcat-2.0.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: free-pool-hy4
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: free-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/hy4
-    apiKey: os.environ/OPENCODE_GO_API_KEY
-    additional:
-      order: 2
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 65536
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 8.34e-07
-      output_cost_per_token: 2.501e-06
-      cache_read_input_token_cost: 4.2e-08
+      cache_read_input_token_cost: 6e-08

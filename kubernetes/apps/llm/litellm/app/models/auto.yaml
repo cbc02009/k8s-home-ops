@@ -1,9 +1,13 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Complexity router: one model name that picks the right lane. SIMPLE and
-# MEDIUM work share free-pool — OpenCode Go's zero-allowance free rungs
-# only (2026-11-25: the resident 27B rung left the pools outside
-# local-pool, so a SwarmUI-held GPU can no longer stall these lanes).
+# MEDIUM work share free-pool - since 2026-12-02 a PREPAID Z.AI
+# glm-5.3-flash drain rung at order 1 (the last Go $0 rung, beam-free,
+# 410-deprecated upstream 2026-12-02; weekly credit windows reset and
+# never roll over, so draining them is free money) with paid Go Plus
+# fallbacks (mimo + deepseek) at order 2. Cloud-only since 2026-11-25:
+# the resident 27B left the pools outside local-pool, so a SwarmUI-held
+# GPU can no longer stall these lanes.
 #
 # COMPLEX and REASONING are now SPLIT into two lanes (they used to share
 # reasoning-pool). Measured over 16d both tiers landed 100% in reasoning-pool,
@@ -17,11 +21,12 @@
 # $240 Go allowance's expensive rungs off bulk work.
 #
 # The classifier runs on classifier-pool rather than directly on the 27B:
-# the zero-burn Go free rungs (Hy4 Flash Free / Beam Free) do the per-ask tier
-# calls, so the classifier is no longer an always-resident 27B consumer and
-# the 4090-busy -> 27B-pinned -> 4090-busy loop is broken. The glm-5.3-flash
-# lane sits in the pool at order 2 as the floor, drawn only when both free
-# rungs are in cooldown; a 20s-timeout breaker pin (30s cooldown) and every
+# paid Go rungs do the per-ask tier calls (glm-5.3-flash order 1 since
+# 2026-12-02 - the last Go $0 rung died upstream that day - deepseek
+# floor at order 2), so the classifier is no longer an always-resident
+# 27B consumer and the 4090-busy -> 27B-pinned -> 4090-busy loop stays
+# broken. The floor is drawn only when order 1 is in cooldown; a
+# 20s-timeout breaker pin (30s cooldown) and every
 # failed verdict land on free-pool via classifier_fallback
 # (2026-11-24: moved off the bare 27B engine, so a SwarmUI-held GPU can no
 # longer stall classification). The built-in 'agentic' rubric is unchanged:
@@ -35,7 +40,7 @@
 # hop within the pool; the Go session id keeps per-conversation affinity
 # (prompt cache) on the cloud rungs. No tier lane touches the GPU (all
 # pools are cloud-only since 2026-11-25); classifier-pool's
-# order-2 floor is glm-5.3-flash and complexity_router_default_model is
+# order-2 floor is deepseek-v4.1-flash and complexity_router_default_model is
 # free-pool, so neither the classifier floor nor the unclassified-ask
 # default touches the GPU.
 apiVersion: litellm.home-operations.com/v1alpha1

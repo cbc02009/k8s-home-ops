@@ -106,7 +106,7 @@ spec:
     apiKey: "os.environ/ZAI_API_KEY"
     additional:
       order: 1
-      weight: 1
+      weight: 2
       # 2026-11-22: mp 2 -> 4 on both flash rungs (Go + Z.AI twins). While
       # the 27B parked on 2026-11-22 (swarmui preemption, 20:13-20:51Z)
       # these were the only top-rung cover in the lane and logged 28

@@ -8,7 +8,8 @@
 #      the local 27B floor — both subscriptions back each other up, and the
 #      Z.AI credits get burned in the process.
 #   2. Co-primary weighted rung, paired with the Go rungs at the same order
-#      in implementation-pool and reasoning-pool (Go weight 2 : Z.AI weight 1)
+#      in implementation-pool (Go weight 1 : ZAI weight 2 since 2026-12-02 -
+#      prepaid credits drain first) and reasoning-pool (Go 2 : ZAI 1)
 #      — so ordinary traffic steadily drains the weekly credits instead of
 #      only the deep fallback ever touching them. (Removed from
 #      free-pool on 2026-11-16: that lane rebalanced to favor the

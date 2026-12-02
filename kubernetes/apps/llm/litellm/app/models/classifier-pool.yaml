@@ -1,98 +1,50 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# classifier-pool: where the auto router's complexity classifier runs. It
-# exists to take the per-human-ask tier calls off the always-resident 27B on
-# the 4090: while the classifier itself is pinned to that GPU, a busy 4090
-# keeps re-selecting the 27B for new traffic, which is the busy-loop that
-# free-pool's 27B/Go-free mix only blunts. A zero-burn cloud classifier
-# breaks the loop. 2026-11-24: the floor and the classifier_fallback target
-# are cloud-only too (glm-5.3-flash here; free-pool via the router
-# default), so no classification path touches the GPU.
-#
-# Members. One order-1 rung (one simple-shuffle weighted draw per request)
-# plus one order-2 floor:
-#
-#   beam-free       (order 1, weight 3)  Zero burn, no training (30d
-#                                          retention). The fastest of the
-#                                          free rungs (sub-2s TTFT).
-#   glm-5.3-flash  (order 2, weight 1)   The paid Go floor (no-training
-#                                          pool, reasoning off): drawn ONLY
-#                                          when the free rung is in
-#                                          cooldown (429 / 5xx / the 20s
-#                                          timeout - e.g. a free listing
-#                                          retired or rate-limited), never
-#                                          as a coin-flip member, so the
-#                                          normal draw stays zero-burn and
-#                                          GPU-free. max_parallel_requests:
-#                                          2 bounds even a cooldown storm.
-#
-# hy4-flash-free was removed 2026-11-30: OpenCode Go dropped the id from
-# the plan list, so every draw 400s "Model hy4-flash-free isn't included
-# in OpenCode Go" (the public catalog still lists it at $0), and because
-# 400s never cool a member down the dead rung kept eating its half of the
-# draws and failing verdicts to the default-model fallback. beam-free is
-# the lane's only zero-burn rung now.
-#
-# v1.109.1 semantics (why it is shaped this way). The classifier call goes
-# out with num_retries=0 and disable_fallbacks=True, so a failed draw is
-# NOT escalated within the request - the order ladder only matters across
-# requests, once a member is in cooldown. The 20s budget in auto.yaml
-# covers the free rungs' verdict latency; the timeout-only circuit breaker
-# (30s cooldown, then classifier_fallback) is the only thing that can pin
-# traffic away from this pool. A 400 - notably what a client WITHOUT a
-# session id gets from the Go rungs (they reject missing session ids, and
-# 400s never cool a member down) - fails that one verdict, which then runs
-# on free-pool via the default-model fallback
-# (complexity_router_default_model points at the lane, not the bare 27B
-# engine). That is a strict improvement over the pre-split state, where the
-# same untagged traffic was classified BY the 27B.
-#
-# Measured 2026-11-19 (hermes key, live proxy): with a 2048/8192 output
-# budget both free rungs returned schema-clean tier verdicts 9/9
-# (SIMPLE/MEDIUM/COMPLEX/REASONING matching the 27B's calls on the same
-# four tasks), 2.9-5.8s each. At a 64-token budget they burn the whole
-# budget on reasoning content and answer with no content - the pool
-# therefore relies on the classifier's normal (unbudgeted) output ceiling,
-# and the 20s timeout is what bounds a pathological CoT, not a token cap.
-#
-# Data policy: the order-1 rung is "model training: not used" in Go's
-# privacy table (Beam 30-day retention). Free endpoints that train
-# on request data (Iceman Contributor Free, Muse Spark 1.x Contributor)
-# stay excluded, same as in workhorse-pool - whose policy the glm-5.3-flash
-# floor inherits (paid no-training Go rung).
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: classifier-pool-beam-free
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: classifier-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/beam-free
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 3
-      max_parallel_requests: 4
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: false
-    extra:
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-11-24: 27B floor replaced by glm-5.3-flash. A SwarmUI-held GPU must
-# not stall classification; this paid no-training Go rung only serves when
-# the free rung is in cooldown, keeping every classification path
-# GPU-free.
+# classifier-pool: where the auto router's complexity classifier runs -
+# a busy 4090 must never stall the per-ask tier calls, so the whole
+# path stays cloud-only (2026-11-24).
+# 2026-12-02: beam-free (order 1) 410-deprecated upstream
+# (ModelDeprecated -> beam-contributor, contributor tier = banned), so
+# the lane's only zero-burn rung died and every verdict failed over to
+# the floor or the default-model path. glm-5.3-flash is promoted to
+# order 1 and a deepseek-v4.1-flash floor joins at order 2.
+#   glm-5.3-flash       (order 1, weight 1)  Paid no-training Go rung,
+#     cheapest fresh-input effective cost (0.20/1M in at 1.33x
+#     multiplier), bench 0.952, reasoning_effort: none keeps verdicts
+#     ~1-2s, max_parallel_requests: 2.
+#   deepseek-v4.1-flash (order 2, weight 1)  Floor, drawn only when
+#     order 1 cools: schema-clean verdicts gate-tested 2026-11-22
+#     (memini lane: ~1.5s, reasoning_tokens 0, effort none), 1.2x
+#     multiplier, 1M ctx, max_parallel_requests: 2.
+# Why NO Z.AI rung (2026-12-02 max-drain push): the coding endpoint
+# accepts reasoning_effort: none but does not obey it - verdict probes
+# measured 259-611 reasoning tokens at 4.4-8.2s (vs ~1-2s here), this
+# call gates every auto user-turn behind a 20s timeout whose breaker
+# (30s cooldown) pins ALL auto traffic to the default model, and the
+# credit gain would be ~3 credits/day - rounding error next to
+# free-pool's drain lever. Speed risk wins; Z.AI burn lives in
+# free-pool and implementation-pool.
+# v1.109.1 semantics (unchanged): classifier calls go out with
+# num_retries=0 and disable_fallbacks=True, so a failed draw is NOT
+# escalated within the request - the order ladder matters only across
+# requests, once a member is in cooldown. The 20s budget covers verdict
+# latency; the timeout-only circuit breaker (30s cooldown, then
+# classifier_fallback) is the only thing that can pin traffic away from
+# this pool. A 400 - notably headerless Go traffic; 400s never cool a
+# member down - fails that one verdict to free-pool via
+# classifier_fallback (complexity_router_default_model), strictly
+# better than the pre-split state where the same traffic was classified
+# BY the 27B.
+# Measured 2026-11-19 (hermes key, live proxy, 2048/8192 budget): the
+# then-free rungs returned schema-clean tier verdicts 9/9 at 2.9-5.8s;
+# at a 64-token budget the whole budget burns on reasoning content - the
+# pool relies on the classifier's normal (unbudgeted) output ceiling,
+# and the 20s timeout bounds a pathological CoT, not a token cap.
+# Measured 2026-12-02 (this rebuild): glm-5.3-flash verdicts ~1-2s;
+# deepseek verdict probe 1.1s via memini-pool, tier+score parsed clean.
+# Data policy: both rungs are no-training Go pool ids (glm-5.3-flash
+# 0-day retention, deepseek 0 days*); free endpoints that train on
+# request data (Iceman/Muse Contributor) stay excluded.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -106,7 +58,7 @@ spec:
     model: opencode_go/glm-5.3-flash
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      order: 2
+      order: 1
       weight: 1
       max_parallel_requests: 2
       reasoning_effort: none
@@ -123,3 +75,45 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02: the floor moves off the dead beam pattern - deepseek is
+# the only Go rung with a live structured-output gate pass (1.1s
+# verdict probe via memini-pool, tier+score parsed clean, effort none,
+# reasoning_tokens 0). Drawn only when order 1 is in cooldown.
+
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: classifier-pool-deepseek-v4.1-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: classifier-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/deepseek-v4.1-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+      reasoning_effort: none
+      allowed_openai_params:
+        - reasoning_effort
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    # 2026-11-20 fix: cache_read was 6e-09 (= $0.006/M, 10x low). The
+    # under-pricing is material because ~94% of deepseek's traffic is
+    # cache-read (94,597 of 100,757 tok on the 11-18 bench). List price
+    # is $0.06/M = 6e-08.
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-08
