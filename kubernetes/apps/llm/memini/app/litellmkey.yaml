@@ -9,10 +9,9 @@ spec:
   secretName: litellm-key-memini
   secretKey: api-key
   # Exactly what the main container requests: memini-pool (the memory LLM
-  # lane; deepseek rung 1, local 27b floor rung 2), zai-pool (the documented
-  # manual-rollback lane), the 27B names (the floor of that chain, and the
-  # -chat alternative in helmrelease.yaml), plus the embed/rerank models of
-  # the memory pipeline.
+  # lane; deepseek rung 1 — the former local 27b floor left the pools
+  # 2026-12-03), zai-pool (the documented manual-rollback lane), plus the
+  # embed/rerank models of the memory pipeline.
   models:
   - memini-pool
   - zai-pool

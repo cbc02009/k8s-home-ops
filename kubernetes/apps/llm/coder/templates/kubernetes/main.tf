@@ -273,11 +273,11 @@ PY
 
     # opencode config - mirrors the cluster opencode agent with in-cluster
     # endpoints and the mounted keys. Task -> model routing: the session
-    # default is the local Qwen 27B; the explore/general subagents and the
-    # read-only reviewer run on the Go workhorse pool; /coder moves the
-    # session onto that pool, and /deep runs a generous-budget one-shot in a
-    # background child session (the coder key whitelists workhorse-pool, zai-pool
-    # and the local 27B lanes only).
+    # default is implementation-pool (the local Qwen 27B retired 2026-12-03);
+    # the explore/general subagents and the read-only reviewer run on the Go
+    # workhorse pool; /coder moves the session onto that pool, and /deep runs
+    # a generous-budget one-shot in a background child session (the coder key
+    # whitelists implementation-pool, workhorse-pool and zai-pool).
     mkdir -p "$HOME/.config/opencode"
     cat > "$HOME/.config/opencode/opencode.json" <<'JSON'
     {

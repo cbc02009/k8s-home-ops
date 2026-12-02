@@ -86,7 +86,7 @@ spec:
           value: llm
           matchType: =
         - name: pod
-          value: qwen3\.8-27b-.*
+          value: imgtagger-.*
           matchType: =~
         - name: alertname
           value: KubePodNotReady|KubePodPending|KubeContainerWaiting
