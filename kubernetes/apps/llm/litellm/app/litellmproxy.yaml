@@ -55,16 +55,6 @@ spec:
   env:
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: 'true'
-    # The headroom guardrail authenticates to the headroom proxy with the same
-    # token the headroom app's own envFrom secret carries. Without it litellm
-    # POSTs /v1/compress unauthenticated, headroom rejects with
-    # proxy_auth_rejected/missing_token, and the guardrail fails open —
-    # compression silently never runs (verified live 2026-12-02).
-    - name: HEADROOM_PROXY_TOKEN
-      valueFrom:
-        secretKeyRef:
-          name: headroom
-          key: HEADROOM_PROXY_TOKEN
     # Lens connection (see kubernetes/apps/llm/lens/): the gateway calls the
     # in-cluster Lens service directly and shows agents the public ingestion
     # URL. LITELLM_LENS_SERVICE_TOKEN / LENS_GATEWAY_SECRET arrive via the

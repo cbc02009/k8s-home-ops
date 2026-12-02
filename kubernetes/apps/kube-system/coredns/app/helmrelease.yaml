@@ -41,7 +41,7 @@ spec:
           # No autopath: serving <service>.<namespace> as top-level zones
           # shadows public domains that happen to match. The former `ai`
           # namespace was the canonical trap: `ai` is a delegated public TLD,
-          # so in-cluster services (memini, litellm, headroom, ...) shadowed
+          # so in-cluster services (memini, litellm, ...) shadowed
           # the public <name>.ai domains and hung every opencode_go lane in
           # litellm. The namespace was renamed to `llm` (not a TLD) on
           # 2026-11-13; the opencode.ai collision it masked is handled by

@@ -9,7 +9,6 @@ resources:
   - ./namespace.yaml
   - ./camofox/ks.yaml
   - ./coder/ks.yaml
-  - ./headroom/ks.yaml
   - ./hermes/ks.yaml
   - ./litellm/ks.yaml
   - ./litellm-operator/ks.yaml
