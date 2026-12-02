@@ -14,6 +14,7 @@ resources:
   - ./implementation-pool.yaml
   - ./local-pool.yaml
   - ./memini-pool.yaml
+  - ./no-training-pool.yaml
   - ./qwen3.8-27b.yaml
   - ./reasoning-pool.yaml
   - ./rerank.yaml
