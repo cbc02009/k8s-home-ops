@@ -88,6 +88,19 @@
 #   the only contributor id approved for pools so far). Eval prompts are
 #   synthetic suite material only, so nothing sensitive rides the
 #   training grant.
+#   2026-12-02 RESULT - CYCLE DEAD, NO BENCH POSSIBLE: iceman-free is
+#   NOT included in OpenCode Go. Switch-day probe through the eval lane
+#   (workspace key, privacy toggle ON): 400 "Model iceman-free isn't
+#   included in OpenCode Go" - the exact hy4-flash-free failure mode.
+#   The catalog lists it at $0 and the console plan table shows
+#   "Iceman Contributor Free / UNLIMITED", but plan inclusion is absent
+#   upstream; the id serves only the anonymous free tier (429
+#   FreeUsageLimitError), whose per-IP daily quota could not cover even
+#   one registry task, let alone a suite. No quality data exists.
+#   eval-iceman-free CR removed below; transient kustomization line
+#   dropped so flux GCs all 8 eval CRs. The console row is STALE as of
+#   this cycle - re-register only after a proxy-level probe with a Go
+#   key returns 200 for opencode_go/iceman-free.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
@@ -260,45 +273,6 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 6e-07
       cache_read_input_token_cost: 1.5e-08
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02 cycle CANDIDATE: Iceman Free (stealth; "Iceman Contributor
-# Free" in Go's docs). Contributor tier - free for a limited time in
-# exchange for permission to use prompts AND completions to improve the
-# model (Not ZDR per Go's privacy table; treat retention as
-# publisher's discretion). UNLIMITED allowance on Go and Go Plus while
-# the promo lasts; reachable only since the workspace privacy toggle
-# flip on 2026-12-01. Catalog: 262k in / 131k out, tools + reasoning
-# supported, text-only, $0/$0, prompt caching unstated (assumed off).
-# Target slot if it wins: the $0 order-1 rung in free-pool and/or
-# classifier-pool - zero burn, zero GPU. Pool promotion additionally
-# gated on an explicit user decision (contributor tier; see cycle
-# history above).
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: eval-iceman-free
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: eval-iceman-free
-  proxyRef: litellm
-  params:
-    model: opencode_go/iceman-free
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 262144
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: false
-    supportsPromptCaching: false
-    extra:
-      input_cost_per_token: 0
-      output_cost_per_token: 0
-      cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-02 cycle REFERENCE LANE (not a candidate): glm-5.3-flash as a
