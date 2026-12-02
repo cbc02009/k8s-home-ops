@@ -50,6 +50,16 @@ spec:
   parallelSlots: 4
   batchSize: 2048
   uBatchSize: 2048
+  # mayne carries the llm-workload NoSchedule taint; without this the pod
+  # matches the node selector but never schedules there (ex-27B placement).
+  tolerations:
+    - key: llm-workload
+      operator: Exists
+      effect: NoSchedule
+  resources:
+    gpu: 1
+    cpu: "2"
+    memory: 16Gi
   flashAttention: true
   jinja: true
   extraArgs:
