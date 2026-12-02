@@ -80,7 +80,7 @@ module "oauth2-forgejo" {
   source             = "./modules/oauth2_application"
   name               = "Forgejo"
   icon_url           = "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/assets/favicon.svg"
-  launch_url         = "https://git.cnas.dev"
+  launch_url         = "https://git.ctec.run"
   description        = "Git Repo"
   newtab             = true
   group              = "Infrastructure"
@@ -89,11 +89,9 @@ module "oauth2-forgejo" {
   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
   client_id          = module.secret_forgejo.fields["oidc_id"]
   client_secret      = module.secret_forgejo.fields["oidc_secret"]
-  # Both Forgejo instances sign in through this one Authentik app: the legacy
-  # git.cnas.dev (kept until it is retired) and the new k8s git.ctec.run.
-  # Adding ctec.run is additive — it does not disturb the old instance's flow.
-  redirect_uris      = [
-    "https://git.cnas.dev/user/oauth2/Authentik/callback",
+  # Forgejo (git.ctec.run — the git.cnas.dev docker instance was removed
+  # in #6255); the callback URI below is the live instance's.
+  redirect_uris = [
     "https://git.ctec.run/user/oauth2/Authentik/callback",
   ]
 }

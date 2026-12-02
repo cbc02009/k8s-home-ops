@@ -90,7 +90,7 @@ spec:
                 # the two hosts to its scp form and point git's ssh at the
                 # deploy key. The key is a read-only projection (never on
                 # the PVC, never in env); known_hosts pins github.com's
-                # published host keys and git.cnas.dev's served key
+                # published host keys and ssh.git.ctec.run's served key
                 # (StrictHostKeyChecking=yes, no accept-new path) and
                 # IdentitiesOnly stops ssh offering other local keys. A
                 # deploy key is useless against either REST API, so no
@@ -98,19 +98,19 @@ spec:
                 # through the toolhive github-mcp / forgejo-mcp servers.
                 git config --global core.sshCommand 'ssh -i /opt/data/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/data/.ssh/known_hosts -o StrictHostKeyChecking=yes'
                 git config --global url.git@github.com:.insteadOf 'https://github.com/'
-                git config --global url.git@git.cnas.dev:.insteadOf 'https://git.cnas.dev/'
-                # Host-scoped identity: repos on git.cnas.dev commit as the
-                # Forgejo mahoro-ai account (noreply address), everything else
+                git config --global url.git@ssh.git.ctec.run:.insteadOf 'https://git.ctec.run/'
+                # Host-scoped identity: repos on git.ctec.run commit as the
+                # Forgejo mahoro-ai account (nas-ops convention address), everything else
                 # keeps the GitHub sockpuppet identity above. The includeIf
                 # globs match any repo whose remote is that host — https
                 # URLs (as stored in the clone's config; insteadOf rewrites
                 # apply at transport time only), scp form, and ssh:// form;
                 # the single-quoted keys survive the shell, and git config
                 # makes the writes idempotent across restarts.
-                git config --global 'includeIf.hasconfig:remote.*.url:https://git.cnas.dev/**.path' /opt/data/.gitconfig-forgejo
-                git config --global 'includeIf.hasconfig:remote.*.url:git@git.cnas.dev:**.path' /opt/data/.gitconfig-forgejo
-                git config --global 'includeIf.hasconfig:remote.*.url:ssh://git@git.cnas.dev/**.path' /opt/data/.gitconfig-forgejo
-                printf '[user]\n\tname = mahoro-ai\n\temail = mahoro-ai@noreply.git.cnas.dev\n' > /opt/data/.gitconfig-forgejo
+                git config --global 'includeIf.hasconfig:remote.*.url:https://git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
+                git config --global 'includeIf.hasconfig:remote.*.url:git@ssh.git.ctec.run:**.path' /opt/data/.gitconfig-forgejo
+                git config --global 'includeIf.hasconfig:remote.*.url:ssh://git@ssh.git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
+                printf '[user]\n\tname = mahoro-ai\n\temail = mahoro-ai@ctec.run\n' > /opt/data/.gitconfig-forgejo
                 chown 10000:10000 /opt/data/.gitconfig 2>/dev/null || true
                 chown 10000:10000 /opt/data/.gitconfig-forgejo 2>/dev/null || true
                 # The hermes gateway overrides the pod-level HOME=/opt/data
@@ -139,7 +139,7 @@ spec:
                 fi
                 chown -R 10000:10000 /opt/data/workspace/k8s-home-ops 2>/dev/null || true
 
-                # Clone the nas-ops repo (Forgejo on git.cnas.dev) if it
+                # Clone the nas-ops repo (Forgejo on git.ctec.run) if it
                 # isn't already present. Same shape as the clone above: the
                 # insteadOf rewrite turns the https URL into the scp form,
                 # and GIT_SSH_COMMAND points at this container's own
@@ -147,7 +147,7 @@ spec:
                 # exists only in the app container).
                 if [[ ! -d /opt/data/workspace/nas-ops/.git ]]; then
                   GIT_SSH_COMMAND="ssh -i /run/hermes-git-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/hermes-git-ssh/known_hosts -o StrictHostKeyChecking=yes" \
-                    git clone --filter=blob:none https://git.cnas.dev/cbc02009/nas-ops.git /opt/data/workspace/nas-ops \
+                    git clone --filter=blob:none https://git.ctec.run/cbc02009/nas-ops.git /opt/data/workspace/nas-ops \
                       || echo "WARN: nas-ops clone failed (deploy key not registered on Forgejo yet, or no network); clone it from a session instead"
                 fi
                 chown -R 10000:10000 /opt/data/workspace/nas-ops 2>/dev/null || true

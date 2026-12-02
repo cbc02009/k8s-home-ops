@@ -7,14 +7,13 @@ metadata:
 data:
   # github.com host keys pinned from https://api.github.com/meta (fetched
   # 2026-11-23; the fingerprints are cross-checked against that document's
-  # own ssh_key_fingerprints block). The git.cnas.dev key is the ed25519
-  # host key served by its Forgejo built-in SSH server (captured
-  # 2026-11-23; fingerprint SHA256:8IUyzf3J9n1bPgsrm9Go6XdUeNHV8pak7xnjkFj1+fM,
-  # recorded in the PR for verification — Forgejo publishes no meta
-  # endpoint, so this pin is trust-on-first-use against the live server;
-  # the server serves this single key — the compose env's
-  # SSH_SERVER_HOST_KEYS now resolves, and the fallback RSA key it
-  # previously generated is no longer offered).
+  # own ssh_key_fingerprints block). The ssh.git.ctec.run key is the ed25519
+  # host key carried over from the old git.cnas.dev Forgejo instance by
+  # the Phase B data rsync (fingerprint
+  # SHA256:8IUyzf3J9n1bPgsrm9Go6XdUeNHV8pak7xnjkFj1+fM, re-verified against
+  # the live ssh.git.ctec.run server on 2026-12-01 — Forgejo publishes no
+  # meta endpoint, so this pin is trust-on-first-use against the live server;
+  # the server serves this single key).
   # The hermes pod verifies all of these with StrictHostKeyChecking=yes,
   # so there is no accept-new-key path. If a host ever rotates its keys,
   # re-pin from the same source and the pod picks them up on its next
@@ -35,7 +34,7 @@ spec:
     kind: ClusterSecretStore
     name: onepassword-connect
   # The mahoro-ai deploy key — one key serving both git hosts (github.com
-  # and git.cnas.dev) — from the 1Password item "mahoro-ai deploy key"
+  # and git.ctec.run) — from the 1Password item "mahoro-ai deploy key"
   # (an SSH key item; the field is labelled "private key" and carries the
   # key in PEM/PKCS8, which OpenSSH 10.x reads directly — no conversion
   # step anywhere). Single-field fetch: the item's field names are not
