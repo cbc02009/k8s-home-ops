@@ -1,10 +1,10 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
-# *** DORMANT - NOT DEPLOYED ***
-# This file is intentionally NOT listed in models/kustomization.yaml, so none of
-# the eval-* models below are registered on the live litellm proxy. The eval pool
-# is a transient testing fixture: it is removed when no bench is running and
-# re-created only when a bench cycle is requested.
+# *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
+# bench cycle is running (currently: headroom-compression cycle 2026-12-02).
+# This file holds the transient eval-pool fixture: the eval-* models below are
+# registered on the live litellm proxy only during an active cycle and flux
+# GCs them when the kustomization line is removed.
 #
 #   To run a bench cycle: add `- ./eval-candidates.yaml` back to
 #   kustomization.yaml (keep these individual eval-* modelNames for per-model
@@ -101,6 +101,21 @@
 #   dropped so flux GCs all 8 eval CRs. The console row is STALE as of
 #   this cycle - re-register only after a proxy-level probe with a Go
 #   key returns 200 for opencode_go/iceman-free.
+#   2026-12-02 headroom-compression cycle (user-approved): eval CRs
+#   re-registered for an A/B bench of the litellm headroom guardrail
+#   against baseline, per request (body "guardrails":
+#   ["headroom-compression"]; default_on stays false, so baseline and
+#   compressed runs ride the identical lanes). The guardrail was dead
+#   before this cycle: litellm POSTed /v1/compress with no auth ->
+#   headroom proxy_auth_rejected/missing_token -> unreachable_fallback
+#   fail_open, so compression silently never ran (live proof:
+#   proxy_auth_rejected method=POST path=/v1/compress at 2026-12-02
+#   13:28Z). The enabling PR wires HEADROOM_PROXY_TOKEN into the litellm
+#   pods (env valueFrom the existing headroom secret) and sets apiKey
+#   "os.environ/HEADROOM_PROXY_TOKEN" on the guardrail CR. Suite: the
+#   2026-11-22 registry lane (14 tasks, seed 4224) + code lane (4 tasks),
+#   one draw per task per mode per model. All 7 eval-* CRs below are
+#   deployed for this cycle.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
