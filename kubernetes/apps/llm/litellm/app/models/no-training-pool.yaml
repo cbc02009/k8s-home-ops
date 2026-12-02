@@ -1,0 +1,109 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# no-training-pool: dedicated cloud lane for image-prompt -> tag conversion
+# (prompt2tags.py on personal machines) so image-session tagging never queues
+# behind agent/coding traffic on workhorse-pool and is allow-listed to its own
+# consumer key (virtualkeys/imgtags.yaml). Cloud-only by design: the GPU lane
+# (qwen3.8-27b) is not resident while ComfyUI/SwarmUI hold the 4090 for image
+# creation - exactly when this lane gets used. All rungs sit at ONE order with
+# equal weights: LiteLLM's order field is a priority filter, so a cost ladder
+# would pin the pool to a single rung's Go allowance bucket; equal weights
+# spread load across three distinct per-model allowances (glm-5.3-flash /
+# gpt-6-luna $60, minimax-m3.1-flash $20-30) whose list rates differ by less
+# than $0.10/Mtok on this workload's ~750-in/~100-out token shape
+# (~$0.0001-0.0005 per converted paragraph). Underlying subscription: OpenCode
+# Go (see workhorse-pool.yaml header for billing mechanics).
+# DATA POLICY: Go publishes per-model training/retention terms. Everything in
+# this pool is no-training (paid endpoints that train on request data are
+# blocked by default in the workspace privacy settings). Models that train on
+# prompts in exchange for free/discounted tokens - Iceman Contributor Free,
+# Muse Spark 1.x Contributor - are deliberately EXCLUDED and must not be
+# added. Z.AI and free-pool rungs carry different training/retention terms
+# and stay out. Rung blocks are byte-spliced from workhorse-pool.yaml (same
+# subscription, same apiKey env ref).
+# Sessions: LiteLLM forwards x-litellm-session-id as x-opencode-session;
+# prompt2tags.py sends a stable per-invocation id for prompt-cache pricing.
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1: cheapest paid class; classifier-pool measured ~1-2s verdicts on this rung.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: no-training-pool-glm-5.3-flash
+spec:
+  modelName: no-training-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/glm-5.3-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1: the plan's fastest paid rung (p50 ~2s / p90 ~5s, Nov 17-21 window).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: no-training-pool-gpt-6-luna
+spec:
+  modelName: no-training-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/gpt-6-luna
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1050000
+    maxOutputTokens: 128000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 1e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1: third Go allowance bucket; thinking is always on - keep prompts short.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: no-training-pool-minimax-m3.1-flash
+spec:
+  modelName: no-training-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/minimax-m3.1-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 512000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
+      cache_read_input_token_cost: 1.5e-08

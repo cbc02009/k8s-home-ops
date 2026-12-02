@@ -1,0 +1,37 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmvirtualkey_v1alpha1.json
+# Dedicated consumer key for image-prompt tag conversion (prompt2tags.py on
+# personal machines). Scoped to no-training-pool only: a leaked laptop key
+# exposes exactly one cheap, no-training cloud lane - no agent/coding or
+# premium surface, no GPU lanes (those are busy with image generation when
+# this key is used). The key reaches the user through the PushSecret
+# 1Password property below.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: imgtags
+spec:
+  proxyRef: litellm
+  keyAlias: imgtags
+  secretName: litellm-key-imgtags
+  secretKey: api-key
+  models:
+  - no-training-pool
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: imgtags
+spec:
+  secretStoreRefs:
+  - name: onepassword-connect
+    kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-imgtags
+  data:
+  - match:
+      secretKey: api-key
+      remoteRef:
+        remoteKey: litellm
+        property: imgtags_api_key
