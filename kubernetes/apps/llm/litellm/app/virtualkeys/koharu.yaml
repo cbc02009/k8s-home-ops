@@ -10,9 +10,11 @@ spec:
   secretName: litellm-key-koharu
   secretKey: api-key
   # Koharu runs its own OCR and inpainting as local models; only the LLM
-  # translation goes through the proxy, to the local Qwen.
+  # translation goes through the proxy, now to the no-training cloud lane
+  # (the local qwen3.8-27b was decommissioned 2026-12-03; no-training policy
+  # keeps unpublished manga translations out of training corpora).
   models:
-  - qwen3.8-27b
+  - no-training-pool
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret

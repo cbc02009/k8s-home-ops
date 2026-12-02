@@ -8,11 +8,10 @@ resources:
   - ./embed.yaml
   - ./free-pool.yaml
   - ./frontier-pool.yaml
+  - ./imgtagger.yaml
   - ./implementation-pool.yaml
-  - ./local-pool.yaml
   - ./memini-pool.yaml
   - ./no-training-pool.yaml
-  - ./qwen3.8-27b.yaml
   - ./reasoning-pool.yaml
   - ./rerank.yaml
   - ./workhorse-pool.yaml

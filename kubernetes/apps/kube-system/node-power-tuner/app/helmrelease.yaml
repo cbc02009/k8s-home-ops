@@ -35,7 +35,7 @@ spec:
                 set -uo pipefail
                 SYS=/host/sys
                 log(){ printf '[%s] node-power-tuner: %s\n' "$(date -u +%FT%TZ)" "$*"; }
-                # NVIDIA vendor id: the 4090 holds the always-resident qwen3.8-27b
+                # NVIDIA vendor id: the 4090 holds the always-resident imgtagger
                 # model (a live CUDA context), so it must NOT be put into runtime
                 # PM and its busy PCIe link is left at the default ASPM.
                 NVIDIA_VENDOR=0x10de

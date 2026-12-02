@@ -9,9 +9,9 @@ spec:
     - name: swarmui.rules
       rules:
         # Session sentinel, not a page (routed to the null receiver). Scaling
-        # swarmui up preempts the llmkube pods off mayne's dGPU, so qwen3.8-27b
+        # swarmui up preempts the llmkube pods off mayne's dGPU, so imgtagger
         # being down for the length of a session is expected, not an outage.
-        # Alertmanager inhibits the 27B down-alerts while this is firing (see
+        # Alertmanager inhibits the tagger down-alerts while this is firing (see
         # kube-prometheus-stack/app/alertmanagerconfig.yaml). status_replicas
         # counts the deployment's pod as soon as it is created (Pending
         # included), so the sentinel is firing before any of the 27B down-alerts

@@ -57,11 +57,12 @@ spec:
         - name: severity
           value: warning
           matchType: =
-    # A SwarmUI session preempts qwen3.8-27b off mayne's dGPU, so its
-    # deployment/pod down-alerts are expected for the length of the session.
-    # Inhibit the 27B down-family while the SwarmUIActive sentinel is firing;
-    # when SwarmUI is parked (replicas 0) the sentinel resolves and genuine
-    # 27B outages alert normally.
+    # A SwarmUI session preempts imgtagger (the resident dGPU tagger,
+    # ex-qwen3.8-27b) off mayne's dGPU, so its deployment/pod down-alerts are
+    # expected for the length of the session. Inhibit the tagger down-family
+    # while the SwarmUIActive sentinel is firing; when SwarmUI is parked
+    # (replicas 0) the sentinel resolves and genuine tagger outages alert
+    # normally.
     - sourceMatch:
         - name: alertname
           value: SwarmUIActive
@@ -71,7 +72,7 @@ spec:
           value: llm
           matchType: =
         - name: deployment
-          value: qwen3.8-27b
+          value: imgtagger
           matchType: =
         - name: alertname
           value: KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck

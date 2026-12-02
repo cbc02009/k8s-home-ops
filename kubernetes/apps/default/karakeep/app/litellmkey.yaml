@@ -11,7 +11,7 @@ spec:
   secretName: litellm-key-karakeep
   secretKey: api-key
   models:
-  - qwen3.8-27b-chat
+  - workhorse-pool
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
 apiVersion: external-secrets.io/v1alpha1

@@ -24,7 +24,7 @@ read-only — this one needs write access to persist the settings) and targets t
 path, so it is unambiguous about touching the host, not a container-namespaced sysfs.
 
 **Deliberately skipped:** the NVIDIA 4090 (`vendor 0x10de`). It holds the
-always-resident `qwen3.8-27b` model, so a live CUDA context is present at all
+always-resident `imgtagger` model, so a live CUDA context is present at all
 times — putting it into runtime-PM could evict the model, and its PCIe link is
 continuously active, so lowering its ASPM buys nothing. The GPU is left
 entirely to the existing `nvidia-power-limit` DaemonSet (350 W cap).

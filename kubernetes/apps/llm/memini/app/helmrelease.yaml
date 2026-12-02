@@ -77,11 +77,8 @@ spec:
               # falls back to the local 27b floor (order 2) on error or
               # rate-limit. MEMINI_LLM_MAX_TOKENS must stay <= 16384 for the
               # floor rung. The zai-pool GLM flash lane remains available for
-              # manual rollback; the -chat variant (0.7/0.8/penalty 1.5, 16K
-              # out) remains the alternative if assessment calls ever need
-              # conversational sampling.
+              # manual rollback.
               MEMINI_LLM_MODEL: memini-pool
-              # MEMINI_LLM_MODEL: qwen3.8-27b-chat
               # Upstream default (4096 via maxTokensOr). 24576 let the 27B decode
               # far past the 60s async consolidation job cap (hardcoded in v0.7.39,
               # internal/service/consolidate.go:27), so the slow merges died on
