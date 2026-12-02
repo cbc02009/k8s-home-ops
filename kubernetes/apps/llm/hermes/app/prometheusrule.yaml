@@ -1,0 +1,28 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+# Working-set pressure alarm for the hermes gateway. Its memory bursts are
+# sub-scrape-interval (the 2026-12-02 OOM jumped ~3.9Gi -> >=12.9Gi inside one
+# 15s cadvisor window), so this fires the moment a scrape shows >80% of the
+# limit - giving minutes of warning before a kill instead of a post-mortem.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: hermes
+spec:
+  groups:
+    - name: hermes.rules
+      rules:
+        - alert: HermesGatewayMemoryPressure
+          expr: |-
+            container_memory_working_set_bytes{namespace="llm", pod=~"hermes-.*", container="app"}
+              /
+            on(namespace, pod, container)
+            kube_pod_container_resource_limits{namespace="llm", pod=~"hermes-.*", container="app", resource="memory", unit="byte"}
+              > 0.8
+          for: 2m
+          annotations:
+            summary: >-
+              hermes gateway app container is over 80% of its memory limit for
+              2m - OOM likely within minutes if the burst continues
+          labels:
+            severity: warning
