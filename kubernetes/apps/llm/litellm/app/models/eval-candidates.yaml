@@ -71,6 +71,23 @@
 #   (c) This suite re-confirms the 2026-11-20 minimax-m3 demotion.
 #   Eval CRs undeployed (kustomization line removed; this file stays as
 #   the cycle fixture).
+#   2026-12-02 bench cycle (user-approved): the workspace privacy toggle
+#   "Allow paid endpoints that train on request data" was flipped
+#   2026-12-01, unblocking contributor-tier endpoints. Registered
+#   eval-iceman-free - candidate: contributor tier ("Iceman Contributor
+#   Free": free for a limited time in exchange for permission to use
+#   prompts AND completions to improve the model; Not ZDR; UNLIMITED
+#   allowance on both Go tiers while the promo lasts). Bench question:
+#   is it strong enough to carry the $0 free-lane slot the 410'd
+#   beam-free vacated - i.e. displace the order-1 rungs the 2026-12-02
+#   rebuild installed (zai-glm-5.3-flash in free-pool, glm-5.3-flash in
+#   classifier-pool)? Reference lanes eval-glm-5.3-flash and
+#   eval-zai-glm-5.3-flash added so all three score on ONE suite.
+#   PROMOTION GATE: iceman is contributor tier - pool promotion needs an
+#   explicit user decision ON TOP of the bench gate (Beam Contributor is
+#   the only contributor id approved for pools so far). Eval prompts are
+#   synthetic suite material only, so nothing sensitive rides the
+#   training grant.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
@@ -243,3 +260,111 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 6e-07
       cache_read_input_token_cost: 1.5e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02 cycle CANDIDATE: Iceman Free (stealth; "Iceman Contributor
+# Free" in Go's docs). Contributor tier - free for a limited time in
+# exchange for permission to use prompts AND completions to improve the
+# model (Not ZDR per Go's privacy table; treat retention as
+# publisher's discretion). UNLIMITED allowance on Go and Go Plus while
+# the promo lasts; reachable only since the workspace privacy toggle
+# flip on 2026-12-01. Catalog: 262k in / 131k out, tools + reasoning
+# supported, text-only, $0/$0, prompt caching unstated (assumed off).
+# Target slot if it wins: the $0 order-1 rung in free-pool and/or
+# classifier-pool - zero burn, zero GPU. Pool promotion additionally
+# gated on an explicit user decision (contributor tier; see cycle
+# history above).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-iceman-free
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-iceman-free
+  proxyRef: litellm
+  params:
+    model: opencode_go/iceman-free
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 262144
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: false
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02 cycle REFERENCE LANE (not a candidate): glm-5.3-flash as a
+# pinned individual deployment - the classifier-pool order-1 incumbent
+# (sole rung since the 2026-12-02 rebuild) and the cheapest paid Go
+# comparator for the iceman bench. cap $180 Go Plus -> 1.33x burn;
+# $0.15/$0.50 per 1M list, cache read $0.03. 1M ctx, vision, caching,
+# tools. Measured on the classifier lane: json_schema verdicts parse
+# clean (free-pool/classifier-pool rebuild doc, 2026-12-02).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-glm-5.3-flash
+  proxyRef: litellm
+  params:
+    model: opencode_go/glm-5.3-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02 cycle REFERENCE LANE (not a candidate): Z.AI glm-5.3-flash
+# via the Coding Plan endpoint - the free-pool order-1 incumbent (sole
+# order-1 rung of the 2026-12-02 rebuild; promo pricing 1.15/0.28/4 per
+# 10k tokens through 2026-12-24). NOT on the shared $240 Go pool: this
+# lane drains the separate Z.AI weekly credit window, which resets and
+# never rolls over - burn here is wanted, not avoided. Same provider,
+# apiBase and env key as the pool rung (free-pool order-1 doc).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-zai-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-zai-glm-5.3-flash
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3-flash
+    apiBase: https://api.z.ai/api/coding/paas/v4
+    apiKey: "os.environ/ZAI_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
