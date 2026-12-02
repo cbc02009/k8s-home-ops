@@ -10,3 +10,4 @@ resources:
   - ./litellmkey.yaml
   - ./managed-scope.yaml
   - ./ocirepository.yaml
+  - ./prometheusrule.yaml
