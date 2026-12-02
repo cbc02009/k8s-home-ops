@@ -6,6 +6,10 @@ resources:
   - ./auto.yaml
   - ./classifier-pool.yaml
   - ./embed.yaml
+  # 2026-12-02 bench cycle (eval-iceman-free + glm-5.3-flash / zai
+  # references): TRANSIENT - remove this line when the cycle closes so
+  # flux GCs the eval CRs off the proxy (see eval-candidates.yaml header).
+  - ./eval-candidates.yaml
   - ./free-pool.yaml
   - ./frontier-pool.yaml
   - ./implementation-pool.yaml
