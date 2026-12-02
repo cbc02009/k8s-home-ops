@@ -33,9 +33,14 @@ spec:
         - name: vmcp
           resources:
             requests:
-              memory: 128Mi
-            limits:
               memory: 256Mi
+            limits:
+              # 265-268Mi peaks in the 2026-12-01 OOM crash-loop: every client
+              # session injects the full 162-tool registry in-process, and the
+              # context7 backend health flap forces repeated full capability
+              # re-aggregations. Steady state is ~35-90Mi. Matches the ops
+              # gateway, already right-sized for the same workload pattern.
+              memory: 512Mi
   sessionStorage:
     address: toolhive-config-dragonfly-db.llm.svc.cluster.local:6379
     db: 0
