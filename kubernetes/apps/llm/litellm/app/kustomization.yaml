@@ -5,7 +5,6 @@ kind: Kustomization
 resources:
   - ./externalsecret.yaml
   - ./grafanadashboard.yaml
-  - ./guardrail.yaml
   - ./litellmproxy.yaml
   - ./prometheusrule.yaml
   - ./serviceMonitor.yaml

@@ -105,17 +105,33 @@
 #   re-registered for an A/B bench of the litellm headroom guardrail
 #   against baseline, per request (body "guardrails":
 #   ["headroom-compression"]; default_on stays false, so baseline and
-#   compressed runs ride the identical lanes). The guardrail was dead
-#   before this cycle: litellm POSTed /v1/compress with no auth ->
+#   compressed runs ride the identical lanes).
+#   2026-12-02 RESULT - HEADROOM REMOVED, NO BENCH VALUE: the guardrail was
+#   dead before this cycle (litellm POSTed /v1/compress with no auth ->
 #   headroom proxy_auth_rejected/missing_token -> unreachable_fallback
-#   fail_open, so compression silently never ran (live proof:
-#   proxy_auth_rejected method=POST path=/v1/compress at 2026-12-02
-#   13:28Z). The enabling PR wires HEADROOM_PROXY_TOKEN into the litellm
-#   pods (env valueFrom the existing headroom secret) and sets apiKey
-#   "os.environ/HEADROOM_PROXY_TOKEN" on the guardrail CR. Suite: the
-#   2026-11-22 registry lane (14 tasks, seed 4224) + code lane (4 tasks),
-#   one draw per task per mode per model. All 7 eval-* CRs below are
-#   deployed for this cycle.
+#   fail_open, so compression silently never ran). The auth fix (PR #6282:
+#   apiKey os.environ/HEADROOM_PROXY_TOKEN + the env injected into the
+#   litellm pods from the headroom secret) made headroom actually answer
+#   200 with its Kompress pipeline - and the A/B measured on the live
+#   proxy showed the tool does not pay:
+#     - 6 paired long-context requests (glm-5.3-flash + claude-haiku-5-5,
+#       3 tasks each, ~14.7k / ~24k-token prompts, realistic registry
+#       prose): provider-billed prompt_tokens were BYTE-IDENTICAL with and
+#       without the guardrail (+0, 0.00%) in all 6 pairs - the router
+#       found no compressible patterns in real prose.
+#     - Repetitive-filler worst case (6.7k prompt): -82 tokens total
+#       (-1.22%) for +0.8s latency; headroom's own counter claimed 4.1%
+#       on the same shape at ~8.5s ONNX pipeline cost. A 1-4% token
+#       saving against seconds of added first-token latency is not a win,
+#       and at $0.15/1M it is ~$0.00001.
+#   Decision: removed the app (kubernetes/apps/llm/headroom), the
+#   headroom-compression LiteLLMGuardrail, and the HEADROOM_PROXY_TOKEN
+#   env wiring in this cycle-close PR. Reclaims ~2x600Mi RAM / ~5m CPU of
+#   always-idle capacity. Re-open only if a future cycle measures a real
+#   saving on >=100k-token agent transcripts - the shape this suite did
+#   NOT cover (quality-under-compression is therefore untested, not
+#   "fine"; moot while savings are ~0-4%). The eval-pool kustomization
+#   line is removed again; this file stays as the cycle record.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
