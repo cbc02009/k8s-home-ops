@@ -19,7 +19,7 @@
 # Rungs: Flash first (weight 2) — the cheap drain rung (0.4x off-peak credit
 # consumption, the largest window); GLM-5.3 (weight 1) is the stronger but
 # credit-hungry rung (1x off-peak / 3x peak, peak = Mon-Fri 14:00-18:00 SGT).
-# A dried window 429s and cools for 30s; the paired Go rung then carries the
+# A dried window 429s and cools for the router's 300s; the paired Go rung then carries the
 # request. NOTE: the coding endpoint's training/retention terms differ from
 # OpenCode Go's strict no-training pool — the same data policy caveat the
 # in-pool Z.AI rungs always carried.

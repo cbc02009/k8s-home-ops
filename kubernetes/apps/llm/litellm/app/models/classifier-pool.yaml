@@ -20,7 +20,7 @@
 # accepts reasoning_effort: none but does not obey it - verdict probes
 # measured 259-611 reasoning tokens at 4.4-8.2s (vs ~1-2s here), this
 # call gates every auto user-turn behind a 20s timeout whose breaker
-# (30s cooldown) pins ALL auto traffic to the default model, and the
+# (300s cooldown) pins ALL auto traffic to the default model, and the
 # credit gain would be ~3 credits/day - rounding error next to
 # free-pool's drain lever. Speed risk wins; Z.AI burn lives in
 # free-pool and implementation-pool.
@@ -28,7 +28,7 @@
 # num_retries=0 and disable_fallbacks=True, so a failed draw is NOT
 # escalated within the request - the order ladder matters only across
 # requests, once a member is in cooldown. The 20s budget covers verdict
-# latency; the timeout-only circuit breaker (30s cooldown, then
+# latency; the timeout-only circuit breaker (300s cooldown, then
 # classifier_fallback) is the only thing that can pin traffic away from
 # this pool. A 400 - notably headerless Go traffic; 400s never cool a
 # member down - fails that one verdict to free-pool via

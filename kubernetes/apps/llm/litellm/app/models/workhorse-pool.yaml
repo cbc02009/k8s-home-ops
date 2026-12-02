@@ -81,7 +81,7 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-11-21: fast lane - the plan's fastest paid rung (p50 ~2s / p90
-# ~5s). 4.0x burn (cap 60); the $12 5h window and the 30s cooldown on a
+# ~5s). 4.0x burn (cap 60); the $12 5h window and the 300s cooldown on a
 # window 429 bound it. Its 5x price tier only starts above 272k
 # context, which the lanes' typical requests do not reach.
 # 2026-11-22: promoted to order 2 in the trimmed 4-rung ladder.

@@ -14,7 +14,7 @@
 #     healthy. Vision + caching + tools, 1M ctx, 1.0-2.3s measured
 #     latency, json_schema verdicts parse clean.
 # Order 2 = paid Go Plus fallback, drawn only when the Z.AI rung 429s a
-# dried 5h window and cools 30s (the pattern zai-pool.yaml documents):
+# dried 5h window and cools for the router's 300s cooldown (the pattern zai-pool.yaml documents):
 #   mimo-v2.6-flash    (weight 2) - cheapest effective Go rung (2.0x
 #     multiplier but $0.14/$0.0028/$0.28 per 1M in/cache/out), vision.
 #   deepseek-v4.1-flash (weight 1) - 1.2x multiplier, 1M ctx, gate-
@@ -65,7 +65,7 @@ spec:
 # multiplier but $0.14/M in, $0.0028/M cache, $0.28/M out - the blended
 # winner at agent cache rates), vision-capable, prompt caching. Drawn
 # only when the order-1 Z.AI rung is in cooldown (dried 5h window 429s,
-# 30s cool). weight 2 biases the fallback to the cheaper rung; kept at
+# 300s cool). weight 2 biases the fallback to the cheaper rung; kept at
 # max_parallel_requests: 2 so a cooldown storm cannot starve
 # workhorse-pool / implementation work on the shared $240 Go pool.
 apiVersion: litellm.home-operations.com/v1alpha1
