@@ -65,6 +65,18 @@ spec:
               FORGEJO__server__SSH_SERVER_HOST_KEYS: ssh/ssh_host_ed25519_key
               # lfs
               FORGEJO__lfs__PATH: /lfs
+              # cache/session/queue — the per-app dragonfly instance deployed by
+              # the components/dragonfly kustomize component (CR + service
+              # forgejo-dragonfly-db in this namespace). Key names per the
+              # app.example.ini of this image tag (v17.0.2): [cache] ADAPTER+HOST,
+              # [session] PROVIDER+PROVIDER_CONFIG, [queue] TYPE+CONN_STR.
+              # pool_size/idle_timeout are the docs' stock redis-client params.
+              FORGEJO__cache__ADAPTER: redis
+              FORGEJO__cache__HOST: redis://forgejo-dragonfly-db:6379/0?pool_size=100&idle_timeout=180s
+              FORGEJO__session__PROVIDER: redis
+              FORGEJO__session__PROVIDER_CONFIG: redis://forgejo-dragonfly-db:6379/0?pool_size=100&idle_timeout=180s
+              FORGEJO__queue__TYPE: redis
+              FORGEJO__queue__CONN_STR: redis://forgejo-dragonfly-db:6379/0
               # parity with the old docker/truenas/03-forgejo compose stack —
               # these were set there and must match when the DB is restored in
               # the Phase B cutover (repo units, issue indexer, org creation).
