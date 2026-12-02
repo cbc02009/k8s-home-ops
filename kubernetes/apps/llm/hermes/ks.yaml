@@ -14,7 +14,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      PVC_CAPACITY: 20Gi
+      PVC_CAPACITY: 40Gi
       APP_UID: "10000"
       APP_GID: "10000"
   wait: false
