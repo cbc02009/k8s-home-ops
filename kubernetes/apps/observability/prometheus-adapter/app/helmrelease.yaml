@@ -11,6 +11,11 @@ spec:
   interval: 30m
   timeout: 15m
   values:
+    # request logging ("HTTP" verb=... LIST lines from k8s.io/apiserver
+    # httplog) emits at klog V(3); the chart default logLevel 4 turns it on
+    # and logs every HPA metrics poll (~240k lines/day). V(2) silences the
+    # per-request logs while keeping warnings and errors.
+    logLevel: 2
     prometheus:
       url: http://prometheus-operated.observability.svc.cluster.local
       port: 9090
