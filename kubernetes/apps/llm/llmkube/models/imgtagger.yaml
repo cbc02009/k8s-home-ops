@@ -1,22 +1,28 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-# The image-prompt tagger: an abliterated Qwen3-14B GGUF served by llama.cpp
-# on the dGPU. Replaces the retired qwen3.8-27b vLLM deployment as the nvidia
-# ModelPool's sole GPU member (same gpu-preemptible slot: a SwarmUI/Comfy
-# session preempts it; it reloads when the GPU frees — minutes, not the 27B's
-# cold reload).
-# Primary: huihui-ai/Qwen3-14B-abliterated (classic directional abliteration),
-# bartowski imatrix quant at Q6_K (~12GB — the whole-GPU budget buys
-# quantization headroom rather than more parameters).
-# A/B fallback (same base, Heretic-process de-censoring — swap the source
-# line if the primary thins explicit tags or breaks tag formatting):
-#   https://huggingface.co/mradermacher/raw-uncensored-qwen3-14b-heretic-GGUF/resolve/main/raw-uncensored-qwen3-14b-heretic.Q6_K.gguf
+# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp on
+# the dGPU. Qwen3-VL-8B is the vision-capable sibling of the retired
+# Qwen3-14B-abliterated text model — same huihui abliteration lineage plus a
+# ViT projector, so prompt2tags can ground tags/paragraphs in a sample image.
+# llama-server stages it via --mmproj; `jinja: true` below is required for
+# the Qwen3-VL chat template.
+# Budget on mayne's 24 GB whole GPU: Q6_K weights 6.7 GB + mmproj-Q8_0
+# 0.8 GB + KV 4.6 GB (8192 ctx x 4 slots at 144 KB/token) ~= 13 GB — more
+# headroom than the 14B text-only model it replaces (12.1 GB + 5.2 GB KV).
+# Primary: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (directional
+# abliteration of the text stack; the vision encoder carries no refusals).
+# Fallback (no Heretic-process VL exists — abliteration is text-only, so the
+# fallback lane is a different base family instead: abliterated Qwen2.5-VL-7B
+# with its own mmproj — swap source and mmproj together):
+#   https://huggingface.co/mradermacher/Qwen2.5-VL-7B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-abliterated.Q6_K.gguf
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
   name: imgtagger
 spec:
-  source: https://huggingface.co/bartowski/huihui-ai_Qwen3-14B-abliterated-GGUF/resolve/main/huihui-ai_Qwen3-14B-abliterated-Q6_K.gguf
+  source: https://huggingface.co/mradermacher/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-8B-Instruct-abliterated.Q6_K.gguf
+  # Vision/multimodal projector staged from the same repo; enables image input.
+  mmproj: Huihui-Qwen3-VL-8B-Instruct-abliterated.mmproj-Q8_0.gguf
   format: gguf
   quantization: Q6_K
   hardware:
