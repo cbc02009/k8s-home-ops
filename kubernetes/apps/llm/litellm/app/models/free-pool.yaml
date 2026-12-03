@@ -2,9 +2,11 @@
 # Simple/medium lane for the auto complexity router.
 # 2026-12-02 rebuild: OpenCode deprecated beam-free (410 ModelDeprecated;
 # named replacement beam-contributor is contributor tier = trains on
-# prompts, hard-banned by the audit policy), longcat-2.0 410s the same
+# prompts, audit-policy hard ban; LIFTED for this rung 2026-12-03 by
+# explicit user approval, see order 2 below), longcat-2.0 410s the same
 # way, and hy4-flash-free was dropped from the Go plan 2026-11-30. With
-# zero $0 rungs left on Go, the cheapest possible lane is the PREPAID
+# zero $0 rungs left on Go (beam-contributor restores one at order 2 on
+# 2026-12-03), the cheapest possible lane is the PREPAID
 # Z.AI Coding Plan: its weekly credit windows reset and never roll
 # over, so draining them is free money, and the 2026-11-24..12-24 promo
 # halves glm-5.3-flash credit burn again (2.3/0.56/8 -> 1.15/0.28/4 per
@@ -19,9 +21,22 @@
 #     multiplier but $0.14/$0.0028/$0.28 per 1M in/cache/out), vision.
 #   deepseek-v4.1-flash (weight 1) - 1.2x multiplier, 1M ctx, gate-
 #     tested structured output (memini 2026-11-22), effort none, ~1.5s.
-# Both floors vision-capable so image traffic never dead-ends; both kept
-# at max_parallel_requests: 2 so the fallback layer cannot starve
-# workhorse-pool / implementation work on the shared $240 Go pool.
+#   beam-contributor   (weight 1) - $0 contributor rung added 2026-12-03
+#     (user-approved; named replacement for the 410'd beam-free, so this
+#     lane has a $0 rung again). Bench 2026-12-03 (seed 4224, harness in
+#     idea-forge/llm-bench): registry quality TIED the glm-5.3-flash
+#     incumbent (0.357) but p50 84.8s on 50k-token contexts - fixed
+#     effort (effort_updates false, effort params inert) burns 18-33k
+#     reasoning tokens/task, and a warm-up retest 90 min later measured
+#     the same 58-101s, so the latency is the model's character, not a
+#     cold start. Small-context draws ~11s; 5/14 heavy tasks hit the 32k
+#     output cap. weight 1 = ~25% of drought-window fallback traffic
+#     lands on $0 instead of paid Go Plus; text-only, so image draws
+#     skip it (same capability routing beam-free relied on).
+# mimo/deepseek remain the vision-capable floor so image traffic never
+# dead-ends; all three kept at max_parallel_requests: 2 so the fallback
+# layer cannot starve workhorse-pool / implementation work on the shared
+# $240 Go pool.
 # Removed: beam-free + longcat-2.0 (410-deprecated upstream 2026-12-02),
 # hy4 (2.4-4.5x the survivors' cost on every axis, no unique capability).
 # Session header: paid Go rungs serve headerless and z.ai ignores it,
@@ -29,7 +44,11 @@
 # per-conversation prompt-cache affinity on the cloud rungs.
 # Data policy: Z.AI coding-endpoint training/retention terms differ from
 # OpenCode Go's no-training pool (the same caveat every in-pool Z.AI
-# rung carries); both Go fallback rungs are no-training.
+# rung carries); mimo + deepseek are no-training Go ids. beam-contributor
+# is contributor tier (trains on prompts, user-approved 2026-12-03) -
+# this lane carries auto-router SIMPLE/MEDIUM work and classifier
+# fallback, never the coder/no-training lanes (those keep no-training
+# ids only).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -141,3 +160,53 @@ spec:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# $0 contributor rung (order 2, weight 1): beam-contributor, the named
+# replacement for the 410'd beam-free (release 2026-12-01; catalog
+# reflection/beam-1.0-501b, 1M ctx / 131K out, text-only, tools,
+# monthly_usage null = no Go Plus cap, $0 burn at any volume).
+# CONTRIBUTOR TIER: OpenCode serves it free in exchange for training on
+# prompts/completions (training=true, zdr=false; audit-policy ban lifted
+# by explicit user approval 2026-12-03). Bench 2026-12-03 (seed 4224,
+# harness in idea-forge/llm-bench): registry quality TIED the
+# glm-5.3-flash incumbent (0.357), code 0.75 vs 1.00, but p50 84.8s on
+# 50k-token contexts - fixed-effort reasoning (effort_updates false,
+# effort params inert) burns 18-33k tokens/task, and a warm-up retest
+# 90 min later measured the same 58-101s, so the latency is the model's
+# character, not a cold start. Small-context draws ~11s; 5/14 heavy
+# tasks hit the 32k output cap. Placement: weight 1 at order 2 = ~25%
+# of drought-window fallback traffic lands on $0 instead of paid Go
+# Plus, bounded at maxpar 2 so it cannot starve workhorse-pool /
+# implementation work. Session-gated like every Go rung (litellm
+# forwards x-litellm-session-id). Rejected for classifier-pool: fixed
+# effort + 57-101s draws would blow the 20s verdict budget, and verdict
+# prompts must not ride the training grant.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: free-pool-beam-contributor
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: free-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/beam-contributor
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: false
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
