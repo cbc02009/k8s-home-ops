@@ -167,25 +167,48 @@ spec:
       # on the non-vision beam-contributor and continue to zai-pool,
       # whose GLM-5.3 rung is vision-capable — either way vision
       # workloads still survive a Go outage.
+      # 2026-12-02: deepseek-pool is appended LAST to every chain below. It
+      # is the only NON-WINDOWED floor in the stack - a prepaid DeepSeek
+      # direct-API balance with no 5h/weekly/monthly quota - so it is what
+      # answers when both the Go allowance and the Z.AI credit windows are
+      # unavailable (that combination currently ends in a 503). Last
+      # position is deliberate: the windowed credits drain first and the
+      # $20 is insurance, not the default route. Pricing, the
+      # NOT-no-training data-policy caveat and the post-merge probe gate
+      # are documented in models/deepseek-pool.yaml.
+      # deepseek-pool deliberately gets NO floor of its own: it is reached
+      # only after free-pool and zai-pool have already failed, so pointing
+      # it back at them would just build a fallback loop.
       - workhorse-pool:
           - free-pool
           - zai-pool
+          - deepseek-pool
       - frontier-pool:
           - workhorse-pool
           - free-pool
           - zai-pool
+          - deepseek-pool
       - reasoning-pool:
           - free-pool
           - zai-pool
+          - deepseek-pool
       - implementation-pool:
           - free-pool
           - zai-pool
+          - deepseek-pool
       # The complexity router's own floor: the pooled lane first (its Z.AI
       # co-primary rungs only fire when the lane's local primary cools), then
       # the plain local pool.
       - auto:
           - implementation-pool
           - free-pool
+      # free-pool IS a leaf in litellm's own graph (the tier that resolves to
+      # it has no lower lane), and its order-1 rung is the Z.AI Coding Plan -
+      # so a free-pool failure means the weekly credit windows are already
+      # dry. Routing it to zai-pool would re-ask the same dried windows, so
+      # it goes straight to the non-windowed prepaid floor instead.
+      - free-pool:
+          - deepseek-pool
       # The Z.AI lane is itself a fallback target, so it needs its own floor:
       # when the Coding Plan's window is dry too, the free rungs catch it.
       - zai-pool:
