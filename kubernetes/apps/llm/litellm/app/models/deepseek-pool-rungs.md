@@ -18,4 +18,4 @@
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `deepseek-flash` | `deepseek/deepseek-flash` | 1M | 384K | 1 | 2 | 0.300 | 1.20 | 0.0600 |
+| 1 | `deepseek-flash` | `deepseek/deepseek-flash` | 1M | 384K | 1 | 2 | 0.300 | 1.20 | 0.0060 |
