@@ -11,26 +11,35 @@
 # headroom than the 14B text-only model it replaces (12.1 GB + 5.2 GB KV).
 # Primary: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (directional
 # abliteration of the text stack; the vision encoder carries no refusals).
-# Source is the noctrex GGUF repo, NOT mradermacher's same-content repo:
-# the llmkube Model validation rejects filenames with an internal dot
-# ("invalid huggingface.co URL" / InvalidFileSet on
-# ...abliterated.Q6_K.gguf); noctrex's single-dot hyphen naming parses.
+# Source: noctrex's GGUF mirror in the hf://<org>/<repo> REPO form. With
+# spec.mmproj set, llmkube switches the Model to multi-file staging, which
+# requires a REPO source plus spec.files naming the primary model — a
+# single-file .../resolve/main/<file>.gguf URL fails the file-set validator
+# with "invalid huggingface.co URL" (InvalidFileSet). That is what bit
+# #6302/#6303: the "internal dot in the filename" theory was wrong — the
+# operator never parses the filename, it rejects file-URL sources once
+# mmproj forces the file-set path. filenames are exact from the repo's
+# file list; the operator does not fuzzy-match names.
 # noctrex ships mmproj as F16 only (no Q8_0) — the 0.45 GB delta is why
 # mmproj-F16 sits in the budget above.
 # Fallback (no Heretic-process VL exists — abliteration is text-only, so the
 # fallback lane is a different base family instead: abliterated Qwen2.5-VL-7B
-# with its own mmproj — swap source and mmproj together). CAVEAT: known
-# Qwen2.5-VL-7B-abliterated repos with an mmproj all use mradermacher's
-# dot-in-filename naming that this llmkube build rejects — if you take this
-# lane, re-check filenames or wait for an operator fix:
-#   https://huggingface.co/mradermacher/Qwen2.5-VL-7B-Instruct-abliterated-GGUF/resolve/main/Qwen2.5-VL-7B-Instruct-abliterated.Q6_K.gguf
+# with its own mmproj — swap source, files, and mmproj together, same
+# hf:// repo + spec.files form; copy the exact filenames from that repo's
+# file list before merging).
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
   name: imgtagger
 spec:
-  source: https://huggingface.co/noctrex/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF/resolve/main/Huihui-Qwen3-VL-8B-Instruct-abliterated-Q6_K.gguf
-  # Vision/multimodal projector staged from the same repo; enables image input.
+  # REPO source (multi-file staging) — required because spec.mmproj is set.
+  source: hf://noctrex/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF
+  # Primary model file: files[0] is what llama-server gets as --model,
+  # staged from the source repo by exact relative path.
+  files:
+    - Huihui-Qwen3-VL-8B-Instruct-abliterated-Q6_K.gguf
+  # Vision/multimodal projector staged from the same repo; enables image
+  # input. Setting mmproj is what forces the repo-source + spec.files form.
   mmproj: mmproj-F16.gguf
   format: gguf
   quantization: Q6_K
