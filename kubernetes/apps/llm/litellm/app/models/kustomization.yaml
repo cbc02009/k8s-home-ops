@@ -8,7 +8,6 @@ resources:
   - ./deepseek-pool.yaml
   - ./deepseek-v4-pro.yaml
   - ./embed.yaml
-  - ./eval-candidates.yaml
   - ./free-pool.yaml
   - ./frontier-pool.yaml
   - ./imgtagger-pool.yaml
