@@ -18,8 +18,10 @@ spec:
   secretKey: api-key
   models:
   - no-training-pool
-  # Local abliterated Qwen3-14B tagger on the dGPU (ex-27B slot).
-  - imgtagger
+  # Local abliterated Qwen3-VL-8B tagger on the dGPU (ex-27B slot); the
+  # router group is imgtagger-pool (renamed 2026-12-03, PR: pool/fallback
+  # isolation), the llama-server alias stays imgtagger.
+  - imgtagger-pool
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret
