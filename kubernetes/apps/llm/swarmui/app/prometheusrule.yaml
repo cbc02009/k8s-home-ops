@@ -14,7 +14,7 @@ spec:
         # Alertmanager inhibits the tagger down-alerts while this is firing (see
         # kube-prometheus-stack/app/alertmanagerconfig.yaml). status_replicas
         # counts the deployment's pod as soon as it is created (Pending
-        # included), so the sentinel is firing before any of the 27B down-alerts
+        # included), so the sentinel is firing before any of the tagger down-alerts
         # can trip their `for:` windows, and resolves once the deployment is
         # scaled back to 0.
         - alert: SwarmUIActive

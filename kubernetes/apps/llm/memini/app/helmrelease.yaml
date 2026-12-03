@@ -74,12 +74,12 @@ spec:
               # memini-pool: deepseek-v4.1-flash (opencode_go) with
               # reasoning_effort none, gate-tested 2026-11-22 (~1.5 s at
               # max_tokens 4096, reasoning_tokens 0, session-id agnostic);
-              # falls back to the local 27b floor (order 2) on error or
-              # rate-limit. MEMINI_LLM_MAX_TOKENS must stay <= 16384 for the
-              # floor rung. The zai-pool GLM flash lane remains available for
+              # (the former local 27b floor rung left the pools 2026-12-03;
+              # the lane is cloud-only now). MEMINI_LLM_MAX_TOKENS must stay
+              # <= 16384. The zai-pool GLM flash lane remains available for
               # manual rollback.
               MEMINI_LLM_MODEL: memini-pool
-              # Upstream default (4096 via maxTokensOr). 24576 let the 27B decode
+              # Upstream default (4096 via maxTokensOr). 24576 once let the 27B decode
               # far past the 60s async consolidation job cap (hardcoded in v0.7.39,
               # internal/service/consolidate.go:27), so the slow merges died on
               # "context deadline exceeded" (14-15/hour in the
