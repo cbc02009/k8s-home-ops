@@ -1,0 +1,69 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1alpha1.json
+# Same kubectl-mcp-server image as the local `kubectl` server, but pointed at
+# the nas cluster (k8s-nas.internal) via a kubeconfig Secret instead of the
+# in-cluster provider. The credentials are a dedicated read-only ServiceAccount
+# on nas (nas-ops flux-system/mcp-readonly) -- same restrictions as the local
+# server's RBAC: read verbs only, Secrets excluded, no exec/proxy.
+apiVersion: toolhive.stacklok.dev/v1alpha1
+kind: MCPServer
+metadata:
+  name: kubectl-nas
+spec:
+  image: docker.io/rohitghumare64/kubectl-mcp-server:2.0.0@sha256:f1f57aa5d4952f3c49e4d9bb8071a143d0812bdc8253922d51eeca8a2615ea29
+  transport: streamable-http
+  proxyMode: streamable-http
+  proxyPort: 8080
+  mcpPort: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 1.25Gi
+    limits:
+      cpu: 500m
+      memory: 1.5Gi
+  podTemplateSpec:
+    spec:
+      volumes:
+        # Writable emptyDir for the hardened container's HOME/dotfile lookups
+        # (see the kubectl MCPServer for the full story).
+        - name: tmp
+          emptyDir: {}
+        # Kubeconfig assembled by the toolhive-kubectl-nas ExternalSecret from
+        # 1Password (hermes item: nas_kube_ca, nas_kube_token). Mounted
+        # read-only; MCP_K8S_KUBECONFIG points the server at it.
+        - name: kubeconfig
+          secret:
+            secretName: toolhive-kubectl-nas
+      containers:
+        - name: mcp
+          workingDir: /tmp
+          args:
+            - --transport
+            - streamable-http
+            - --host
+            - 0.0.0.0
+            - --port
+            - "8000"
+            - --read-only
+            - --allow-unauthenticated
+          env:
+            # kubeconfig provider (default when MCP_K8S_PROVIDER is unset) --
+            # set explicitly so a future image default change can't silently
+            # flip this pod to in-cluster.
+            - name: MCP_K8S_PROVIDER
+              value: kubeconfig
+            - name: MCP_K8S_KUBECONFIG
+              value: /config/kubeconfig
+            - name: PYTHONUNBUFFERED
+              value: "1"
+            - name: HOME
+              value: /tmp
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: kubeconfig
+              mountPath: /config
+              readOnly: true
+  groupRef:
+    name: mcp-tools-ops
