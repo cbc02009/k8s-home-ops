@@ -1,5 +1,5 @@
 ---
-# yaml-language-server: $schema=https://k8s-schemas.pages.dev/v1/ConfigMap.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/ConfigMap.json
 # "Run external program on torrent completion" hook for the companion-sidecar
 # workflow: keeps metadata sidecar files written next to a .torrent paired with
 # the torrent's payload after download completes.

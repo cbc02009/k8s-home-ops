@@ -1,0 +1,44 @@
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres-restore
+  namespace: databases
+  labels:
+    app.kubernetes.io/name: postgres-restore
+spec:
+  restartPolicy: Never
+  securityContext:
+    runAsUser: 2000
+    runAsGroup: 2000
+    runAsNonRoot: true
+    fsGroup: 2000
+  containers:
+    - name: restore
+      # Match the cluster's PG major; same image the cluster runs
+      image: ghcr.io/cloudnative-pg/postgresql:18.7-standard-trixie@sha256:23719505c7cc417b043ffd9998b44ab8d57fec1d92f0bf11b231a1754a5962f2
+      command: ["sleep", "infinity"]
+      env:
+        - name: PGHOST
+          value: postgres-rw.databases.svc.cluster.local
+        - name: PGPORT
+          value: "5432"
+        - name: PGUSER
+          valueFrom:
+            secretKeyRef:
+              name: cloudnative-pg
+              key: username
+        - name: PGPASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: cloudnative-pg
+              key: password
+      volumeMounts:
+        - name: backups
+          mountPath: /backups
+  volumes:
+    - name: backups
+      nfs:
+        server: shana.ctec.internal
+        path: /mnt/tank/k8s/postgres-backup
+Commands:
