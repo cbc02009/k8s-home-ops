@@ -1,0 +1,96 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# DeepSeek DIRECT API lane (https://api.deepseek.com). Key: DEEPSEEK_API_KEY,
+# pulled from the `deepseek` 1Password item (field `api_key`) by the litellm
+# ExternalSecret; balance is a one-off $20 prepaid top-up, NOT a subscription
+# and NOT a windowed plan.
+#
+# WHY IT EXISTS - it is the only NON-WINDOWED cloud floor in the stack.
+# Every other fallback rung is rationed: free-pool's order-1 rung and all of
+# zai-pool are the Z.AI Coding Plan's weekly credit windows (they dry and
+# 429), and the paid rungs are the shared $240 Go Plus allowance (5h / weekly
+# / monthly windows). When the primary lane AND the Z.AI windows are both
+# unavailable the chain currently ends in a 503. This lane is prepaid,
+# quota-window-free and a different provider + network path, so it is the
+# floor that cannot be exhausted by a window. It is appended LAST to every
+# global fallback chain in litellmproxy.yaml so the windowed credits drain
+# first - the $20 is insurance, not the default route.
+#
+# ECONOMICS - DeepSeek bills peak/off-peak. Peak = Mon-Fri 01:00-04:00 and
+# 06:00-10:00 UTC (~27% of the week); off-peak is exactly half. The cost
+# fields below carry the PEAK rates (conservative, the same convention the
+# opencode_go/deepseek-v4.1-flash rung uses - plan billing charged it at
+# peak-equivalent list); off-peak real spend is half of what the dashboards
+# will show.
+#   deepseek-flash    $0.30 in / $1.20 out / $0.006 cache-read per 1M (peak)
+#                     $0.15 / $0.60 / $0.003 per 1M (off-peak)
+#   vs the pooled opencode_go/deepseek-v4.1-flash rung at $0.30/$1.20/$0.006
+#   LIST x 1.20 burn = $0.36/$1.44/$0.072 effective: the direct flash rung
+#   is 1.2-2.4x cheaper on input/output and 12-24x cheaper on cache reads -
+#   and cache reads dominate deepseek traffic (~94% of tokens on the 11-18
+#   bench) - while drawing on its own balance instead of the shared Go pool.
+#   At the lane's measured traffic the $20 is months of runway, not days:
+#   this balance is not meant to be drained on purpose.
+#
+# DATA POLICY - NOT NO-TRAINING. DeepSeek's published privacy policy
+# (cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) uses
+# submitted Personal Data "to improve and develop the Services and to train
+# and improve our technology, such as our machine learning models and
+# algorithms" and offers an opt-out right; there is no API-side no-training
+# commitment. So: do NOT move this rung into no-training-pool, the
+# classifier slot, memini-pool, or any lane documented as no-training. Every
+# chain it is appended to already passes through training-permitted Z.AI
+# rungs (free-pool order 1, zai-pool), so no chain gains a data-policy
+# crossing it did not already have - but this lane itself must stay out of
+# the no-train lanes.
+#
+# STATUS - REGISTERED, NOT YET PROBED. The key lives only in 1Password and
+# cannot be read from the agent pod, so no request has yet been sent to
+# api.deepseek.com with it. What IS verified: the model ids and every price
+# above come from the official pricing page
+# (api-docs.deepseek.com/quick_start/pricing/), and both endpoint shapes
+# were confirmed to exist with a dummy key (HTTP 401 auth, not 404) -
+# https://api.deepseek.com/chat/completions and .../v1/chat/completions.
+# POST-MERGE GATE (do before trusting the floor): probe `deepseek-pool`
+# through the proxy as the consumer key, confirm a 200 with real content,
+# and remove any rung that 400/401s rather than leaving it to eat a hop in
+# every chain. The sibling file deepseek-v4-pro.yaml is the same
+# situation, one step further: it is unbenched as well as unprobed, so it
+# is registered as a directly addressable individual deployment only -
+# never pool it without a deterministic bench first.
+#
+# THINKING - the direct API has thinking ENABLED BY DEFAULT (effort high).
+# The Go rung's `reasoning_effort: none` is deliberately NOT carried over:
+# on the OpenAI wire DeepSeek accepts low/high/max for reasoning_effort and
+# only disables thinking via `thinking: {"type": "disabled"}`, so `none`
+# would be a provider 400 (drop_params would not save it - reasoning_effort
+# is a supported param, only the value is wrong). Ship no extra params until
+# a live probe confirms what litellm actually forwards.
+---
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: deepseek-pool-deepseek-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: deepseek-pool
+  proxyRef: litellm
+  params:
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 384000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-08
