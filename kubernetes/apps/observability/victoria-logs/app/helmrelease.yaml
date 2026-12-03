@@ -23,7 +23,10 @@ spec:
         enabled: true
         storageClassName: ceph-block
         size: 50Gi
-      retentionPeriod: 90d
+      # 90d never engaged in practice: the disk fills long before data ages
+      # out (ingest ~1.2GB/day on-disk vs 50Gi capacity). 30d is the largest
+      # window this PVC can hold with headroom.
+      retentionPeriod: 30d
       route:
         enabled: true
         hostnames:
@@ -73,7 +76,7 @@ spec:
           vlogs:
             type: elasticsearch
             inputs:
-              - parser
+              - prune_noise
               - audit_parser
               - talos_service_logs_xform
               - talos_kernel_logs_xform
@@ -132,6 +135,41 @@ spec:
             source: |
               .log = parse_json(.message) ?? .message
               del(.message)
+              # static-per-pod kubernetes metadata is pure volume: node labels,
+              # pod annotations and image digests add ~2KB to every log line
+              # while never being queried
+              del(.kubernetes.node_labels)
+              del(.kubernetes.pod_annotations)
+              del(.kubernetes.namespace_labels)
+              del(.kubernetes.namespace_annotations)
+              del(.kubernetes.container_id)
+              del(.kubernetes.container_image_id)
+          # drop the highest-volume noise before it reaches VL storage:
+          # - raw MCP JSON-RPC traffic: toolhive stdio servers tee their
+          #   protocol stream to container stdout, so every request/response
+          #   payload (up to ~29KB/line for github-mcp tool results) lands in
+          #   the log file; such entries have no msg/level/time fields
+          # - rook-ceph debug/info chatter (mgr module INFO, cluster-log DBG);
+          #   WRN/ERR module lines and [INF] health lines still pass
+          # - kguardian-broker per-second "Inserted 0 new events" no-op lines
+          #   (the chart has no log-level env passthrough; real "Inserted N"
+          #   lines with N>0 are kept)
+          prune_noise:
+            type: filter
+            inputs:
+              - parser
+            # keep-condition: drop when ANY noise rule matches; folded scalar
+            # (`>-`) because VRL conditions must be a single physical line,
+            # and to_string()/?? coercions because the type checker sees .log
+            # as any (string or parsed object)
+            condition: >-
+              !( (is_object(.log) && !exists(.log.msg) && !exists(.log.time) && !exists(.log.level)
+              && (exists(.log.result) || exists(.log.method) || exists(.log.params) || exists(.log.error)))
+              || (.kubernetes.pod_namespace == "rook-ceph"
+              && (contains(to_string(.log) ?? "", "[DBG]") || contains(to_string(.log) ?? "", " INFO ")
+              || contains(to_string(.log) ?? "", " DEBUG ")))
+              || (starts_with(to_string(.kubernetes.pod_name) ?? "", "kguardian-broker")
+              && contains(to_string(.log) ?? "", "Inserted 0 new")) )
           audit_parser:
             type: remap
             inputs:

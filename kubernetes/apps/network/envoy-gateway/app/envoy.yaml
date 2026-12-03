@@ -27,6 +27,18 @@ spec:
   shutdown:
     drainTimeout: 180s
   telemetry:
+    # the default JSON access log ships ~30 fields per request (~3.5KB/line,
+    # ~550k requests/day) and was a top-3 log-volume source; the slim text
+    # format keeps method, path, status, duration, upstream and byte counts
+    accessLog:
+      settings:
+        - sinks:
+            - type: File
+              file:
+                path: /dev/stdout
+          format:
+            type: Text
+            text: '%REQ(:METHOD)% %REQ(X-ENVOY-ORIGINAL-PATH?:PATH)% %RESPONSE_CODE% %DURATION%ms %UPSTREAM_HOST% %BYTES_RECEIVED%/%BYTES_SENT%'
     metrics:
       prometheus:
         compression:
