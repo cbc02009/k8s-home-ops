@@ -162,9 +162,11 @@ spec:
       # the floor) — the bare local-pool lane has no consumers.
       # workhorse-pool is the cloud lane and (since it absorbed the go-chat lane)
       # the vision lane: when the Go window dries, text traffic lands on
-      # the free pool first; image-bearing requests 4xx on the non-vision
-      # Beam Free and continue to zai-pool, whose GLM-5.3 rung is
-      # vision-capable — so vision workloads still survive a Go outage.
+      # the free pool first. Image-bearing requests either draw one of
+      # free-pool's vision-capable order-2 rungs (mimo/deepseek) or 4xx
+      # on the non-vision beam-contributor and continue to zai-pool,
+      # whose GLM-5.3 rung is vision-capable — either way vision
+      # workloads still survive a Go outage.
       # 2026-12-02: deepseek-pool is appended LAST to every chain below. It
       # is the only NON-WINDOWED floor in the stack - a prepaid DeepSeek
       # direct-API balance with no 5h/weekly/monthly quota - so it is what
