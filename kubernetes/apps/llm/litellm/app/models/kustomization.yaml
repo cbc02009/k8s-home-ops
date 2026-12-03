@@ -11,7 +11,7 @@ resources:
   - ./eval-candidates.yaml
   - ./free-pool.yaml
   - ./frontier-pool.yaml
-  - ./imgtagger.yaml
+  - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml
   - ./memini-pool.yaml
   - ./no-training-pool.yaml

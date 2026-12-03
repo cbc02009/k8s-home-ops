@@ -179,6 +179,12 @@ spec:
       # deepseek-pool deliberately gets NO floor of its own: it is reached
       # only after free-pool and zai-pool have already failed, so pointing
       # it back at them would just build a fallback loop.
+      # imgtagger-pool is deliberately NOT keyed in this map (it is the one
+      # lane that must FAIL, never fall back to an external model — it is
+      # prompt2tags' uncensored local rung). Belt and braces: its deployment
+      # also sets disable_fallbacks + num_retries: 0
+      # (models/imgtagger-pool.yaml), so even a future default_fallbacks
+      # cannot route it out.
       - workhorse-pool:
           - free-pool
           - zai-pool
