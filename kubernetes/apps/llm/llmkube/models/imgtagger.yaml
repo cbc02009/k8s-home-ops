@@ -7,7 +7,7 @@
 # llama-server stages it via --mmproj; `jinja: true` below is required for
 # the Qwen3-VL chat template.
 # Budget on mayne's 24 GB whole GPU: Q6_K weights 6.7 GB + mmproj-F16
-# 1.2 GB + KV 4.6 GB (8192 ctx x 4 slots at 144 KB/token) ~= 13 GB — more
+# 1.2 GB + KV 2.4 GB (16384 total ctx at 144 KB/token) ~= 10.3 GB — more
 # headroom than the 14B text-only model it replaces (12.1 GB + 5.2 GB KV).
 # Primary: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (directional
 # abliteration of the text stack; the vision encoder carries no refusals).
@@ -70,8 +70,17 @@ spec:
   runtimeClassName: nvidia
   nodeSelector:
     topology.kubernetes.io: dgpu
-  contextSize: 8192
-  parallelSlots: 4
+  # llama.cpp splits --ctx-size across --parallel slots: per-slot context is
+  # contextSize / parallelSlots, and each slot must hold image tokens (the
+  # VL rung grounds on >= 1024 image tokens) + the story prompt + up to
+  # 2048 output tokens ~= 4138. The old 8192 ctx x 4 slots gave 2048 per
+  # slot and llama-server rejected the 2090-token vision request outright
+  # ("request (2090 tokens) exceeds the available context size (2048
+  # tokens)"). 16384 total across 2 slots gives 8192 per slot; the tagger
+  # is a single-consumer lane, so halving slots is the cheaper dial than
+  # doubling per-slot KV.
+  contextSize: 16384
+  parallelSlots: 2
   batchSize: 2048
   uBatchSize: 2048
   # mayne carries the llm-workload NoSchedule taint; without this the pod
