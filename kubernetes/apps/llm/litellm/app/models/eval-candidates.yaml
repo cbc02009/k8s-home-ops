@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
 # *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (currently: beam-contributor cycle 2026-12-02).
+# bench cycle is running (none currently; last: beam-contributor, closed
+# 2026-12-03 - result in cycle history below).
 # This file holds the transient eval-pool fixture: the eval-* models below are
 # registered on the live litellm proxy only during an active cycle and flux
 # GCs them when the kustomization line is removed.
@@ -150,6 +151,36 @@
 #   free-pool, glm-5.3-flash in classifier-pool)? Reference lanes
 #   eval-glm-5.3-flash + eval-zai-glm-5.3-flash stay registered so all
 #   three score on ONE suite.
+#   2026-12-03 RESULT - CYCLE CLOSED: benched on one suite (seed 4224,
+#   14 registry tasks at ~50k shared context + 4 sandbox-scored code
+#   tasks; harness and JSON results in idea-forge/llm-bench).
+#   eval-beam-contributor avg 0.444: registry 0.357 = TIED the
+#   glm-5.3-flash Go incumbent, code 0.75 vs 1.00, p50 84.8s /
+#   p90 135.9s, 5/14 registry tasks hit the 32k output cap
+#   mid-reasoning (cap artifacts, not comprehension misses - the tied
+#   registry score holds). Latency cause: fixed effort (catalog
+#   effort_updates false; reasoning_effort params measured inert)
+#   burns 18-33k reasoning tokens/task; a warm-up retest 90 min later
+#   measured the same 58-101s, so the latency is the model's
+#   character, not a cold start. Small-context draws ~11s.
+#   eval-glm-5.3-flash 0.500: registry 0.357, code 1.00, p50 6.4s,
+#   0 caps. eval-zai-glm-5.3-flash 0.361: registry 0.179 with 7/14
+#   caps at 16k, but uncapped tasks score 2.5/7 ~ 0.36 - matching the
+#   field; the Z.AI coding endpoint ignores effort controls so
+#   large-context draws reason past the cap (corroborates the
+#   classifier-pool no-Z.AI decision); code 1.00, p50 76.7s. First zai
+#   attempt voided (lite-plan window 429'd mid-lane at 95% consumed);
+#   clean rerun post-reset.
+#   VERDICT: beam NOT promoted to an interactive free-lane slot - an
+#   85s p50 fails seconds-class narration/classifier work regardless
+#   of score. User approved contributor-tier insertion at free-pool
+#   ORDER 2 weight 1 maxpar 2 (~25% of drought-window fallback traffic
+#   on $0) - merged as PR #6298 (2026-12-03T17:10:19Z) after a review
+#   HOLD corrected the data-policy scope: free-pool is every paid
+#   lane's first fallback and the training grant was re-confirmed
+#   against that real scope; the unused qwencode key was removed in
+#   the same PR. Cycle closed: kustomization line removed in this
+#   commit, flux GCs the eight eval CRs.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
