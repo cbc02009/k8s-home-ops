@@ -1,7 +1,7 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
 # *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (currently: headroom-compression cycle 2026-12-02).
+# bench cycle is running (currently: beam-contributor cycle 2026-12-02).
 # This file holds the transient eval-pool fixture: the eval-* models below are
 # registered on the live litellm proxy only during an active cycle and flux
 # GCs them when the kustomization line is removed.
@@ -132,6 +132,24 @@
 #   NOT cover (quality-under-compression is therefore untested, not
 #   "fine"; moot while savings are ~0-4%). The eval-pool kustomization
 #   line is removed again; this file stays as the cycle record.
+#   2026-12-02 beam-contributor cycle (user-approved in chat): register
+#   eval-beam-contributor - the named replacement for 410-deprecated
+#   beam-free (free-pool rebuild, 2026-12-02). Contributor tier: free
+#   in exchange for permission to use prompts and completions to
+#   improve the model (training=true, zdr=false, limited_regions=true
+#   per live catalog 2026-12-02); monthly_usage null (no Go Plus cap ->
+#   $0 burn regardless of volume while the promo lasts). Beam
+#   contributor is the only contributor id user-approved for pools so
+#   far (iceman-cycle gate). Eval prompts are synthetic suite material
+#   only - nothing sensitive rides the training grant. PROBE-FIRST
+#   (iceman lesson): the bench runs only after the eval lane returns
+#   200 for eval-beam-contributor through the proxy; a 400 "isn't
+#   included in OpenCode Go" kills the cycle exactly like iceman's.
+#   Bench question: is it strong enough to carry the vacated $0
+#   free-lane slot vs the rebuild's order-1 rungs (zai glm-5.3-flash in
+#   free-pool, glm-5.3-flash in classifier-pool)? Reference lanes
+#   eval-glm-5.3-flash + eval-zai-glm-5.3-flash stay registered so all
+#   three score on ONE suite.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
@@ -373,3 +391,40 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02 beam-contributor cycle CANDIDATE: the named replacement for
+# 410-deprecated beam-free, contributor tier - free in exchange for
+# permission to train on prompts/completions (training=true, zdr=false,
+# limited_regions=true per live catalog 2026-12-02). No Go Plus cap
+# (monthly_usage null): $0 burn regardless of volume while the promo
+# lasts. Same envelope as the beam-free rung it replaces: 1M ctx /
+# 131k out, text-only (no vision), tools + reasoning + structured
+# output, chat-completions API. Probe-first rule applies (see cycle
+# history): iceman-free looked identical in the catalog and 400'd on
+# plan inclusion, so the bench is gated on the eval lane returning 200.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-beam-contributor
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-beam-contributor
+  proxyRef: litellm
+  params:
+    model: opencode_go/beam-contributor
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: false
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
