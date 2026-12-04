@@ -1,24 +1,25 @@
-# free-pool — pool rung graph
+# cheap-pool — pool rung graph
 
-> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/free-pool.yaml` — do not hand-edit.
+> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/cheap-pool.yaml` — do not hand-edit.
 > Regenerate after any change to the pool YAML:
 >
 > ```bash
-> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/free-pool.yaml
+> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/cheap-pool.yaml
 > ```
 >
 > Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.
 > **This file must be regenerated whenever the pool YAML changes.** Do not hand-edit; re-run the command above and re-validate (pre-commit + flate).
 
-## Pool: `free-pool`  (4 rungs)
+## Pool: `cheap-pool`  (5 rungs)
 
 ```
-1 zai-glm-5.3-flash(w3) → 2 beam-contributor(w1) · deepseek-v4.1-flash(w1) · mimo-v2.6-flash(w2)
+1 zai-glm-5.3-flash(w3) → 2 beam-contributor(w1) · deepseek-paygo-flash(w3) → 3 deepseek-v4.1-flash(w1) · mimo-v2.6-flash(w2)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `zai-glm-5.3-flash` | `zai/glm-5.3-flash` | 1.05M | 131K | 3 | 4 | 0.150 | 0.500 | 0.0300 |
 | 2 | `beam-contributor` | `opencode_go/beam-contributor` | 1.05M | 131K | 1 | 2 | 0.00 | 0.00 | 0.00 |
-| 2 | `deepseek-v4.1-flash` | `opencode_go/deepseek-v4.1-flash` | 1M | 131K | 1 | 2 | 0.300 | 1.20 | 0.0600 |
-| 2 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 2 | 2 | 0.140 | 0.280 | 0.0028 |
+| 2 | `deepseek-paygo-flash` | `deepseek/deepseek-flash` | 1M | 131K | 3 | 2 | 0.300 | 1.20 | 0.0060 |
+| 3 | `deepseek-v4.1-flash` | `opencode_go/deepseek-v4.1-flash` | 1M | 131K | 1 | 2 | 0.300 | 1.20 | 0.0600 |
+| 3 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 2 | 2 | 0.140 | 0.280 | 0.0028 |

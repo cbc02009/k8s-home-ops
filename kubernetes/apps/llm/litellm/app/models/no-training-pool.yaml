@@ -20,9 +20,9 @@
 # blocked by default in the workspace privacy settings). Models that train on
 # prompts in exchange for free/discounted tokens - Iceman Contributor Free,
 # Muse Spark 1.x Contributor - are deliberately EXCLUDED and must not be
-# added. Z.AI and free-pool rungs carry different training/retention terms
+# added. Z.AI and cheap-pool rungs carry different training/retention terms
 # and stay out. Rung blocks are byte-spliced from workhorse-pool.yaml
-# (glm-5.3-flash, gpt-6-luna) and free-pool.yaml (mimo-v2.6-flash) - same
+# (glm-5.3-flash, gpt-6-luna) and cheap-pool.yaml (mimo-v2.6-flash) - same
 # subscription, same apiKey env ref.
 # Sessions: LiteLLM forwards x-litellm-session-id as x-opencode-session;
 # prompt2tags.py sends a stable per-invocation id for prompt-cache pricing.

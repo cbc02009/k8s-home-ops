@@ -48,6 +48,23 @@
 #             2026-11-21 Go Plus usage report: the report's other findings
 #             (gemini's 2x off-peak multiplier, deepseek's off-peak pricing)
 #             stay documented landmines for this pool — no change made.
+#   Order 3 — zai/glm-5.3 via the NORMAL z.ai API (w1, added 2026-12-03):
+#             glm-5.3 NON-flash on the user's prepaid usage-bundle wallet
+#             (1P zai/paygo_api_key -> env zai_paygo_api_key; NOT the
+#             coding-plan endpoint, NOT the plan quota, NOT the Go pool).
+#             Fills the previously SKIPPED order-3 level: overflow now
+#             lands on flagship glm-5.3 (bundle blended ~$1.0/M) instead
+#             of jumping straight to the 4x order-4 rungs. maxpar 1 -
+#             the wallet is finite; burning it is wanted, it is prepaid
+#             and expires. WALLET SIZE (user-confirmed 2026-12-03): Trial
+#             Pack, 20M tokens blended / $19.90, 3-month validity - at
+#             maxpar 1 overflow this is weeks of capacity, and after
+#             exhaustion the rung 402s -> cooldown -> order 4 resumes
+#             (self-limiting). MERGE GATE: do not merge before the
+#             paygo_api_key field exists in the zai 1Password item
+#             (user confirmed added 2026-12-03; the env lands on the
+#             next ESO refresh cycle, <= 12h, and Reloader rolls
+#             litellm on the secret change).
 #   Order 4 — gemini-4-argon: 2.00x burn but the only 1M-class deep rung, with
 #             a 95% cached-input discount on a 94%-cached lane. Last-resort
 #             long-context rung alongside kimi; fires only in total cooldown.
@@ -56,6 +73,11 @@
 #   Order 4 — kimi-k2.7-code: last resort. It burned ~55% of this lane's Go
 #             spend for ~18% of requests; parking it at the bottom rung
 #             stops one rung from dominating the shared allowance.
+#             2026-12-03 live-catalog check: kimi-k2.7-code no longer
+#             carries a Go Plus cap (monthly_usage null - same shape as
+#             beam-contributor's $0 promo), so its pool burn is $0 until
+#             the catalog says otherwise; the "cap 180 -> 1.33x" line
+#             above is STALE as of this date.
 # A 429 puts a rung in 300s cooldown and the next eligible level carries the
 # request. Every rung after the order-1 primaries must be cheap enough that a
 # mid-conversation failover does not silently become the session's model.
@@ -436,3 +458,52 @@ spec:
       input_cost_per_token: 1.4e-07
       output_cost_per_token: 5.8e-07
       cache_read_input_token_cost: 5.8e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 3 (2026-12-03): glm-5.3 NON-flash via the NORMAL z.ai API
+# (https://api.z.ai/api/paas/v4) - NOT the coding-plan endpoint, NOT the
+# plan quota, NOT the Go pool. Draws the user's prepaid GLM-5.3
+# usage-bundle wallet (1Password item zai, field paygo_api_key,
+# auto-surfaced as pod env zai_paygo_api_key by the externalsecret
+# dataFrom zai_* rewrite). Fills the previously SKIPPED order-3 level:
+# reasoning overflow now lands on flagship glm-5.3 instead of jumping
+# from order 2 straight to the 4x order-4 rungs (argon effective $0.80/M
+# cache, kimi-k2.7-code $5.33/M out) - same flagship weights the Go rung
+# at order 2 serves, paid from a non-windowed wallet instead of the
+# shared allowance. Blended bundle cost ~$1.0/M total tokens vs Go
+# effective ~$0.23/M on the cached agent mix, so this is NEVER a primary
+# - overflow only. maxpar 1 (wallet is finite). MERGE GATE: do not merge
+# before the paygo_api_key field exists in the zai 1Password item - a
+# missing env var breaks this deployment's init. Same model id as the
+# production-proven opencode_go/glm-5.3 rung (bench reg 0.929, seed
+# 4224), so no bench is required for placement; the eval lane
+# eval-zai-paygo-glm-5.3 (eval-candidates.yaml, cycle open) is the
+# billing probe.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: reasoning-pool-zai-paygo-glm-5.3
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: reasoning-pool
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3
+    apiBase: https://api.z.ai/api/paas/v4
+    apiKey: "os.environ/zai_paygo_api_key"
+    additional:
+      order: 3
+      weight: 1
+      max_parallel_requests: 1
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-06
+      output_cost_per_token: 4.4e-06
+      cache_read_input_token_cost: 2.6e-07

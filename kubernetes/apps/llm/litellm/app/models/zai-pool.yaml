@@ -12,7 +12,7 @@
 #      prepaid credits drain first) and reasoning-pool (Go 2 : ZAI 1)
 #      — so ordinary traffic steadily drains the weekly credits instead of
 #      only the deep fallback ever touching them. (Removed from
-#      free-pool on 2026-11-16: that lane rebalanced to favor the
+#      cheap-pool on 2026-11-16: that lane rebalanced to favor the
 #      resident 27B.)
 #   3. Vision fallback for workhorse-pool's vision traffic: both GLM rungs are
 #      vision-capable.

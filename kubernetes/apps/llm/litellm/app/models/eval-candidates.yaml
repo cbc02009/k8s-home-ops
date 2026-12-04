@@ -182,6 +182,10 @@
 #   against that real scope; the unused qwencode key was removed in
 #   the same PR. Cycle closed: kustomization line removed in this
 #   commit, flux GCs the eight eval CRs.
+#   2026-12-03 RENAME: the simple/medium lane was renamed free-pool ->
+#   cheap-pool in PR #6317 (only one of its rungs is actually $0 now).
+#   Dated cycle entries above keep 'free-pool' as written when they
+#   happened.
 #   2026-12-03 muse-spark cycle (user-approved in chat): registered
 #   eval-muse-spark-1.2 + eval-muse-spark-1.3 - contributor tier
 #   (training=true; the workspace privacy toggle was flipped
@@ -203,7 +207,7 @@
 #   limits - drought fallback only, never interactive primaries, never
 #   the classifier lane); (b) latency class on agent-sized contexts;
 #   (c) quality vs the rungs they target - implementation-pool order
-#   2/3 (mimo w2, minimax-m3.1-flash) and free-pool order-2 spill.
+#   2/3 (mimo w2, minimax-m3.1-flash) and cheap-pool order-2 spill.
 #   Reference lanes added this cycle: eval-mimo-v2.6-flash (the order-2
 #   incumbent) and eval-zai-paygo-glm-5.3 - glm-5.3 NON-flash via the
 #   NORMAL z.ai API (https://api.z.ai/api/paas/v4, endpoint
@@ -396,7 +400,7 @@ spec:
 # comparator for the iceman bench. cap $180 Go Plus -> 1.33x burn;
 # $0.15/$0.50 per 1M list, cache read $0.03. 1M ctx, vision, caching,
 # tools. Measured on the classifier lane: json_schema verdicts parse
-# clean (free-pool/classifier-pool rebuild doc, 2026-12-02).
+# clean (cheap-pool/classifier-pool rebuild doc, 2026-12-02).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -425,12 +429,12 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-02 cycle REFERENCE LANE (not a candidate): Z.AI glm-5.3-flash
-# via the Coding Plan endpoint - the free-pool order-1 incumbent (sole
+# via the Coding Plan endpoint - the cheap-pool order-1 incumbent (sole
 # order-1 rung of the 2026-12-02 rebuild; promo pricing 1.15/0.28/4 per
 # 10k tokens through 2026-12-24). NOT on the shared $240 Go pool: this
 # lane drains the separate Z.AI weekly credit window, which resets and
 # never rolls over - burn here is wanted, not avoided. Same provider,
-# apiBase and env key as the pool rung (free-pool order-1 doc).
+# apiBase and env key as the pool rung (cheap-pool order-1 doc).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -568,7 +572,7 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-03 muse-spark cycle REFERENCE LANE (not a candidate):
-# mimo-v2.6-flash - the implementation-pool order-2 (w2) and free-pool
+# mimo-v2.6-flash - the implementation-pool order-2 (w2) and cheap-pool
 # order-2 (w2) incumbent the sparks would displace, scored on the same
 # suite. cap 120 -> 2.0x burn; $0.14/$0.0028/$0.28 per 1M list ->
 # effective $0.28/$0.0056/$0.56 - the blended winner of the paid Go

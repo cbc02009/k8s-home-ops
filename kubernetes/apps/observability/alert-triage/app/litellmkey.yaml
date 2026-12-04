@@ -14,7 +14,7 @@ spec:
   # allowance burn). The PR-write arm is not enabled (no GITHUB_TOKEN),
   # so no coding-pool models are needed here.
   models:
-    - free-pool
+    - cheap-pool
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json
