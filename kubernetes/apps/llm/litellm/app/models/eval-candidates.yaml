@@ -1,8 +1,9 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
 # *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (none currently; last: beam-contributor, closed
-# 2026-12-03 - result in cycle history below).
+# bench cycle is running (ACTIVE: muse-spark 1.2/1.3 cycle, opened
+# 2026-12-03 - see cycle history below; prior: beam-contributor, closed
+# 2026-12-03).
 # This file holds the transient eval-pool fixture: the eval-* models below are
 # registered on the live litellm proxy only during an active cycle and flux
 # GCs them when the kustomization line is removed.
@@ -181,6 +182,40 @@
 #   against that real scope; the unused qwencode key was removed in
 #   the same PR. Cycle closed: kustomization line removed in this
 #   commit, flux GCs the eight eval CRs.
+#   2026-12-03 muse-spark cycle (user-approved in chat): registered
+#   eval-muse-spark-1.2 + eval-muse-spark-1.3 - contributor tier
+#   (training=true; the workspace privacy toggle was flipped
+#   2026-12-01, and live beam-contributor requests confirm the gate is
+#   open). USER APPROVAL COVERS EVAL REGISTRATION ONLY - pool
+#   promotion still needs an explicit post-bench decision (contributor
+#   gate; beam-contributor is the only contributor id approved for
+#   pools so far). Eval prompts are synthetic suite material only.
+#   Catalog envelope (live 2026-12-03): both are multimodal
+#   (text/image/video/pdf/audio in), 1M ctx / 131k out, tools +
+#   structured output + a REAL reasoning ladder (minimal..xhigh,
+#   effort_updates null - unlike the free contributors' hard false).
+#   cap 120 -> 2.0x burn; $0.10/$0.20 list, cache read $0.002 ->
+#   EFFECTIVE $0.20 in / $0.004 cache / $0.40 out at the 2.0x
+#   multiplier - 10x cheaper than glm-5.3-flash on the cache axis that
+#   dominates agent traffic.
+#   Bench questions: (a) is the effort ladder LIVE (if the params are
+#   inert they inherit the free contributors' fixed-effort placement
+#   limits - drought fallback only, never interactive primaries, never
+#   the classifier lane); (b) latency class on agent-sized contexts;
+#   (c) quality vs the rungs they target - implementation-pool order
+#   2/3 (mimo w2, minimax-m3.1-flash) and free-pool order-2 spill.
+#   Reference lanes added this cycle: eval-mimo-v2.6-flash (the order-2
+#   incumbent) and eval-zai-paygo-glm-5.3 - glm-5.3 NON-flash via the
+#   NORMAL z.ai API (https://api.z.ai/api/paas/v4, endpoint
+#   401-verified 2026-12-03) on the user's prepaid usage-bundle wallet:
+#   separate 1Password field zai/paygo_api_key, auto-surfaced as pod env
+#   zai_paygo_api_key by the externalsecret dataFrom zai_* rewrite (NO
+#   secret-manifest change needed). NOT the coding-plan endpoint and
+#   NOT the shared plan quota - the wallet is non-windowed prepaid
+#   capacity. Serves as the flagship comparator for the muse bench AND
+#   the probe lane for bundle billing (this lane 401s harmlessly until
+#   the 1Password field lands). PROBE-FIRST applies to all four lanes:
+#   bench gated on proxy-level 200s after flux converges.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
@@ -459,3 +494,146 @@ spec:
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-03 muse-spark cycle CANDIDATE: muse-spark-1.2-contributor -
+# coding-focused update (code generation, complex debugging, codebase
+# understanding, end-to-end developer workflows), multimodal
+# (text/image/video/pdf/audio in), 1M ctx / 131k out, tools + structured
+# output + reasoning ladder minimal..xhigh (effort_updates null: ladder
+# liveness is bench question (a) in the cycle history). Contributor tier
+# (training=true): EVAL ONLY - pool promotion needs an explicit user
+# decision post-bench. cap 120 -> 2.0x burn; $0.10 in / $0.002 cache /
+# $0.20 out list -> effective $0.20/$0.004/$0.40 per 1M.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-muse-spark-1.2
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-muse-spark-1.2
+  proxyRef: litellm
+  params:
+    model: opencode_go/muse-spark-1.2-contributor
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2e-07
+      cache_read_input_token_cost: 2e-09
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-03 muse-spark cycle CANDIDATE: muse-spark-1.3-contributor -
+# multimodal reasoning model (text/image/video/pdf/audio in), 1M ctx /
+# 131k out, tools + structured output + reasoning ladder
+# minimal..xhigh (effort_updates null: ladder liveness is bench
+# question (a) in the cycle history). Contributor tier (training=true):
+# EVAL ONLY - pool promotion needs an explicit user decision post-bench.
+# cap 120 -> 2.0x burn; $0.10 in / $0.002 cache / $0.20 out list ->
+# effective $0.20/$0.004/$0.40 per 1M.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-muse-spark-1.3
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-muse-spark-1.3
+  proxyRef: litellm
+  params:
+    model: opencode_go/muse-spark-1.3-contributor
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2e-07
+      cache_read_input_token_cost: 2e-09
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-03 muse-spark cycle REFERENCE LANE (not a candidate):
+# mimo-v2.6-flash - the implementation-pool order-2 (w2) and free-pool
+# order-2 (w2) incumbent the sparks would displace, scored on the same
+# suite. cap 120 -> 2.0x burn; $0.14/$0.0028/$0.28 per 1M list ->
+# effective $0.28/$0.0056/$0.56 - the blended winner of the paid Go
+# rungs at agent cache rates. Vision + caching + tools, 1M ctx.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-mimo-v2.6-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-mimo-v2.6-flash
+  proxyRef: litellm
+  params:
+    model: opencode_go/mimo-v2.6-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-07
+      output_cost_per_token: 2.8e-07
+      cache_read_input_token_cost: 2.8e-09
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-03 muse-spark cycle REFERENCE LANE: glm-5.3 NON-flash via the
+# NORMAL z.ai API (https://api.z.ai/api/paas/v4) - NOT the coding-plan
+# endpoint. This lane draws the user's prepaid GLM-5.3 usage-bundle
+# wallet (separate key: 1Password item zai, field paygo_api_key,
+# auto-surfaced as pod env zai_paygo_api_key by the externalsecret
+# dataFrom zai_* rewrite - no secret-manifest change). Non-windowed
+# prepaid capacity: the lane 401s harmlessly until that field lands;
+# the bench simply skips it until it 200s. Role: flagship comparator
+# for the muse bench + the live probe that bundle billing works through
+# this endpoint, and the registered lane the post-bench reasoning-pool
+# overflow placement (order 3) would promote from.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-zai-paygo-glm-5.3
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-zai-paygo-glm-5.3
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3
+    apiBase: https://api.z.ai/api/paas/v4
+    apiKey: "os.environ/zai_paygo_api_key"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-06
+      output_cost_per_token: 4.4e-06
+      cache_read_input_token_cost: 2.6e-07
