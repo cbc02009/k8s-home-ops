@@ -11,35 +11,26 @@ data:
   config.yaml: |
     model:
       # Complexity router: simple/medium traffic shares the hybrid
-      # cheap-pool (resident 27B as ~43% primary via weight, plus Go's
-      # zero-allowance free rungs); only complex/reasoning turns burn the
-      # shared Go allowance (reasoning-pool). Sessions re-classify per user
-      # turn (no hour-long freeze) but replay the held decision across an
-      # agent loop's tool continuations, so a long loop neither re-classifies
-      # per step nor switches tiers mid-loop.
+      # cheap-pool; only complex/reasoning turns burn the shared Go
+      # allowance (reasoning-pool). Sessions re-classify per user turn but
+      # replay the held decision across an agent loop's tool continuations,
+      # so a long loop neither re-classifies per step nor switches tiers
+      # mid-loop.
       default: auto
       provider: litellm
-      # The router's window isn't discoverable via /v1/models, so without this
-      # hermes assumes 256k and computes a 192k compression trigger.
-      # 2026-11-24: pinned at 524288 (trigger = 0.50 x pin = ~256k, residual
-      # ~256k). 524288 is the smallest pin above the compressor's 512k
+      # The router's window isn't discoverable via /v1/models. Pinned at
+      # 524288 (trigger ~256k): the smallest pin above the compressor's 512k
       # _SMALL_CTX_WINDOW_LIMIT, so the configured 0.50 threshold actually
-      # governs — below 512k the code floors the trigger at 75% regardless
-      # of compression.threshold. Measured live working set is ~100-120k
-      # tokens, so a ~256k trigger gives ~2x headroom: compaction fires
-      # only on genuinely large sessions while average prefill stays
-      # roughly half of what a 1M pin (trigger ~500k) costs per turn.
+      # governs (below 512k the code floors the trigger at 75%). Measured
+      # live working set ~100-120k tokens, so a ~256k trigger gives ~2x
+      # headroom while average prefill stays ~half of a 1M pin's cost.
       context_length: 524288
     fallback_providers:
       # Last resort if the whole pool chain fails: the free pool first
-      # (Go's zero-allowance free rungs — no cost while healthy; the
-      # 27B rung left the pools 2026-11-25), then the Z.AI
-      # Coding Plan lane (the mutual fallback for the Go pool — its weekly
+      # (zero cost while healthy), then the Z.AI Coding Plan lane (weekly
       # credits do not roll over), then workhorse-pool as the cloud
       # overflow. The bare qwen3.8-27b rung was dropped as the first hop:
-      # it waits on the same preemptible pod the pool already contains,
-      # so listing it first only re-introduced the long wait on a down
-      # 27B that the pool lanes were built to avoid.
+      # it waits on the same preemptible pod the pool already contains.
       - provider: litellm
         model: cheap-pool
       - provider: litellm
@@ -50,18 +41,15 @@ data:
       litellm:
         base_url: http://litellm.llm:4000/v1
         api_key: $${LITELLM_API_KEY}
-        # OpenCode Go (the workhorse-pool / reasoning-pool / frontier rungs) rejects
-        # requests without a session id (400 MissingSessionID): LiteLLM
-        # forwards x-litellm-session-id as x-opencode-session but never
-        # invents one. Opt in per provider entry so hermes sends its stable
-        # per-conversation key on every request through this relay — fixes
-        # the 400s and keeps each conversation pinned to one Go backend
-        # (warm prompt cache).
+        # OpenCode Go rejects requests without a session id (400
+        # MissingSessionID): LiteLLM forwards x-litellm-session-id as
+        # x-opencode-session but never invents one. Opting in fixes the
+        # 400s and pins each conversation to one Go backend (warm prompt
+        # cache).
         session_affinity_header: x-litellm-session-id
-        # Explicit API timeouts: non-streaming is forced (streaming.enabled
-        # false), so a turn is bounded by request_timeout_seconds; the stale
-        # detector aborts a relay that accepts but goes silent instead of
-        # burning the full request window before retrying.
+        # Non-streaming is forced, so a turn is bounded by
+        # request_timeout_seconds; the stale detector aborts a relay that
+        # accepts but goes silent instead of burning the full window.
         request_timeout_seconds: 1800
         stale_timeout_seconds: 600
     toolsets:
@@ -75,10 +63,9 @@ data:
     memory:
       provider: memini
       auto_migrate: true
-      # 2026-11-24: doubled from stock (2200/1375). Pod logs showed the built-in
-      # MEMORY.md/USER.md stores pinned at 93%/92% with writes rejected at the
-      # cap; memini recall is unaffected by these limits and stays the long-term
-      # store. Cost is ~1300 extra prompt tokens/session on a 262k context.
+      # Doubled from stock (2200/1375) 2026-11-24: the built-in stores
+      # pinned at 93%/92% with writes rejected; memini recall is unaffected
+      # and stays the long-term store. Cost ~1300 prompt tokens/session.
       memory_char_limit: 4400
       user_char_limit: 2750
     compression:
@@ -89,12 +76,10 @@ data:
     agent:
       max_turns: 90
       gateway_timeout: 1800
-      # 2026-12-01: default "auto" scopes the intent-ack stall guard to the
-      # codex_responses wire only; the litellm provider serves api_mode=chat,
-      # so model replies that announce an action ("Let me look at a
-      # known-good one.") end the turn without any tool call and with no
-      # error. "true" runs the ack detector on all api_modes (re-prompts up
-      # to 2x/turn; questions and completed answers stay final).
+      # "true" runs the intent-ack stall detector on all api_modes: the
+      # litellm provider serves api_mode=chat, so action-announcing replies
+      # ended the turn with no tool call and no error (re-prompts up to
+      # 2x/turn; questions and completed answers stay final).
       intent_ack_continuation: true
       local_stream_stale_timeout: 900
       restart_drain_timeout: 60
@@ -115,9 +100,7 @@ data:
           provider: litellm
           model: workhorse-pool
           max_concurrent_children: 4
-        # Free cloud lane: Go's zero-allowance free rungs (2026-11-25: the
-        # 27B rung left this pool; point it at imgtagger if a local lane is
-        # wanted again).
+        # Free cloud lane: Go's zero-allowance free rungs.
         agentic-local:
           provider: litellm
           model: cheap-pool
@@ -133,42 +116,33 @@ data:
           provider: litellm
           model: frontier-pool
           max_concurrent_children: 1
-        # Cheap always-on cloud vision (no-training Go lane) — replaces the
-        # decommissioned strata local engine.
+        # Cheap always-on cloud vision (no-training Go lane).
         vision-cloud:
           provider: litellm
           model: workhorse-pool
           max_concurrent_children: 1
       max_iterations: 250
     gateway:
-      # One gateway process serves every profile (routed turns). The
-      # per-profile s6 slots under /run/hermes-service are created at boot
-      # but stay down; only the default slot's gateway runs. This tracks the
-      # live pod, which has served all profiles this way; flipping it to
-      # false would stop every non-default profile's bot from being served
-      # on the next deploy. Per-profile isolation comes from the framework's
-      # routed-turn machinery (secret scopes, the memini namespace pins in
-      # the HelmRelease env), not from per-profile gateway processes.
+      # One gateway process serves every profile (routed turns); per-profile
+      # isolation comes from the framework's routed-turn machinery (secret
+      # scopes, the memini namespace pins), not per-profile gateway
+      # processes. Flipping this to false stops every non-default profile's
+      # bot on the next deploy.
       multiplex_profiles: true
     webapp:
-      # The browser-hosted Desktop workspace (v0.23.0+), served by the
-      # gateway's own HTTP listener. Enabling it moves that listener from
-      # the API-server port (8642) to webapp.port (9120).
+      # The browser-hosted Desktop workspace, served by the gateway's own
+      # HTTP listener (moves it from the API port 8642 to webapp.port).
       enabled: true
       # A wildcard bind engages the sign-in gate; the provider is the
-      # dashboard's OIDC config (HERMES_DASHBOARD_OIDC_* in the app
-      # container). public_url is the address the reverse proxy serves
-      # the Webapp at, and it fixes the OIDC callback origin:
-      # https://hermes.ctec.run/auth/callback.
+      # dashboard's OIDC config. public_url fixes the OIDC callback origin.
       host: 0.0.0.0
       port: 9120
       public_url: https://hermes.ctec.run
-    # Sign-in gate. issuer/client_id/client_secret come from env
-    # (HERMES_DASHBOARD_OIDC_*); only the scope list lives here because it
+    # Sign-in gate. issuer/client_id/secret come from env; the scope list
     # is static. offline_access is REQUIRED for refresh tokens: Authentik
-    # mints a refresh token only when the authorization request carries
-    # that scope, and rejects a refresh without it (invalid_scope). Without
-    # it every session is access-token-only and dies with the 1h AT.
+    # mints a refresh token only when the request carries that scope and
+    # rejects a refresh without it - every session would otherwise die with
+    # the 1h access token.
     dashboard:
       oauth:
         self_hosted:
@@ -180,22 +154,17 @@ data:
     platform_toolsets:
       cli:
         - hermes-cli
-        # Opt-in: the built-in multi-profile kanban board is OFF by default
-        # (hermes `tools` default-off list). Enabling it here turns on the
-        # kanban_* tools for every profile (the base config is the parent that
-        # each profile home is created from), so all agents can create/read/
-        # move cards and request review on the shared board.
+        # Opt-in: turns on the kanban_* tools for every profile (the base
+        # config is the parent each profile home is created from).
         - kanban
       discord:
         - hermes-discord
         - kanban
     mcp_servers:
       # connect_timeout must exceed the gateways' cold tools/list: vMCP
-      # cold-connects each backend on a new session, and the slowest one
-      # (wikindie app ~5s first-answer, context7 ~5.5s public round-trip)
-      # pushed a cold listing past the default discovery timeout — Hermes
-      # silently dropped those backends from the session catalog (the
-      # 2026-11-30 wikindie tool outage: 133 of 162 tools indexed).
+      # cold-connects each backend per session and the slowest ones pushed
+      # a cold listing past the default discovery timeout, silently
+      # dropping backends from the session catalog (2026-11-30 outage).
       toolhive-ops:
         url: http://vmcp-mcp-gateway-ops.llm.svc.cluster.local:4483/mcp
         connect_timeout: 90
@@ -207,14 +176,12 @@ data:
       vision:
         provider: litellm
         model: workhorse-pool
-      # Cloud aux lanes (2026-11-24): primaries moved off qwen3.8-27b-chat —
-      # the gpu-preemptible engine goes Pending when SwarmUI holds the GPU,
-      # and each lane then burned its whole timeout on a dead primary before
-      # the chain kicked in (approval exhausted 60s + all fallbacks on
-      # 2026-11-24). workhorse-pool is the shared Go lane (1M window, ~1s
-      # answers). The fallback chains keep cheap-pool: when the
-      # resident 27B is up, its free rung covers outages of the paid lane
-      # at no extra cost.
+      # Primaries moved off qwen3.8-27b-chat: the gpu-preemptible engine
+      # goes Pending when SwarmUI holds the GPU and each lane burned its
+      # whole timeout on a dead primary before the chain kicked in.
+      # workhorse-pool is the shared Go lane (1M window, ~1s answers); the
+      # chains keep cheap-pool, whose free rung covers paid-lane outages at
+      # no extra cost.
       compression:
         provider: litellm
         model: zai-pool
