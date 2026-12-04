@@ -48,7 +48,7 @@ spec:
         fsGroup: 2000
       containers:
         - name: rsync
-          image: alpine:3.24
+          image: alpine:3.25
           command: ["/bin/sh", "-c"]
           args:
             - |
