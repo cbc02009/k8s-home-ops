@@ -13,24 +13,18 @@ spec:
     creationPolicy: Owner
     template:
       data:
-        # The managed-scope .env (HERMES_MANAGED_DIR points the gateway at the
-        # projected /etc/hermes-managed volume below). Hermes applies this file
-        # LAST with override to EVERY profile's secret scope — launch profile and
-        # each routed profile alike — which per-profile .env files can never
-        # guarantee (coder/image-generation never had the camofox entries, and a
-        # new profile would start without them). The values are all
-        # cluster-internal service addresses plus the camofox/swarmui server
-        # keys; the URLs live here (next to the keys) because a projected
-        # volume cannot merge a configMap and a Secret into one file, and
-        # splitting URL env from key env buys nothing (the pair only ever
-        # travels together). SWARMUI_URL points at the parked-by-default
-        # swarmui Deployment (GPU pre-emption, see apps/llm/swarmui/README.md):
-        # it only answers during an image-generation session, so clients must
-        # treat connection-refused as "bring swarmui up", not as misconfig.
-        # ONE `.env` key: the projected volume mounts exactly this key as the
-        # /etc/hermes-managed/.env file, so the block must be a single
-        # multi-line KEY=value entry — three separate data keys would never
-        # produce the file (the mount would silently skip the absent key).
+        # The managed-scope .env (HERMES_MANAGED_DIR -> the projected
+        # /etc/hermes-managed volume below): applied LAST with override to
+        # EVERY profile's secret scope, which per-profile .env files can
+        # never guarantee (coder/image-generation lacked the camofox
+        # entries; a new profile would start without them). Values are
+        # cluster-internal addresses plus the camofox/swarmui keys; URLs
+        # live next to the keys because a projected volume cannot merge a
+        # ConfigMap and a Secret into one file. SWARMUI_URL points at the
+        # parked-by-default swarmui Deployment - clients must treat
+        # connection-refused as "bring swarmui up", not misconfig. ONE
+        # `.env` key: the projected volume mounts exactly this key as the
+        # file, so the block must be a single multi-line KEY=value entry.
         .env: |
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
@@ -44,10 +38,9 @@ spec:
         - regexp:
             source: "(.*)"
             target: "camofox_$1"
-    # The swarmui agent account's API token (1Password item "swarmui", field
-    # "agent_api_key" — an exception to the usual api_key field name). Scoped
-    # on the SwarmUI side to a generate-only role; consumed by agent profiles
-    # (e.g. image-generation) via the managed scope above.
+    # The swarmui agent account's API token (1Password item "swarmui",
+    # field "agent_api_key" - an exception to the usual api_key name),
+    # scoped on the SwarmUI side to a generate-only role.
     - extract:
         key: swarmui
       rewrite:
@@ -64,13 +57,11 @@ metadata:
   labels:
     app.kubernetes.io/part-of: hermes
 data:
-  # The managed-scope config overlay: deep-merged over every profile's own
+  # The managed-scope config overlay: deep-merged over every profile's
   # config.yaml, managed values winning at the leaf. Search goes to the
-  # in-cluster SearXNG (the searxng plugin needs SEARXNG_URL, delivered by the
-  # hermes-managed-env Secret); extract stays keyless on the keenable free
-  # tier — SearXNG is search-only, and without an explicit extract backend
-  # every web_extract call hard-errors ("search-only backend") instead of
-  # falling back to the keyless ring.
+  # in-cluster SearXNG; extract stays keyless on the keenable free tier -
+  # without an explicit extract backend every web_extract call hard-errors
+  # ("search-only backend") instead of falling back to the keyless ring.
   config.yaml: |
     web:
       search_backend: searxng
