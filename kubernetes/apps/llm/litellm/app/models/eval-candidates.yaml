@@ -186,6 +186,29 @@
 #   cheap-pool in PR #6317 (only one of its rungs is actually $0 now).
 #   Dated cycle entries above keep 'free-pool' as written when they
 #   happened.
+#   CYCLE CLOSED 2026-12-04 (results; promotion in the same-PR:
+#   cheap-pool gains muse-spark-1.3-contributor order 2 w2). Bench
+#   evalmuse-2026-12-04, 23-task suite, 32k budget, lane-economics
+#   mode, 182 draws / 0 errors / 0 fallbacks / 0 caps, burn $0.45:
+#   - muse-1.3: math 0.875, code 0.847 raw / 1.000 corrected, tools
+#     0.917, longctx 1.000; p50 1.7-2.5s across families; ladder LIVE
+#     (rt 77->456 across minimal->high). PROMOTED (user decision in
+#     chat 2026-12-04).
+#   - muse-1.2: math 0.625 (one task missed consistently), rest ties
+#     muse-1.3. NOT promoted; bench-documented alternate.
+#   - eval-mimo (incumbent ref): math 0.875, corrected code 1.000,
+#     tools 0.917, longctx 1.000; p50 4.1-10.1s. Stays order 3.
+#   - eval-zai-paygo-glm-5.3 (flagship comp): corrected code 1.000 -
+#     the historical 0.75 was a pure 16k cap artifact (re-confirmed at
+#     32k); code p90 ~52s keeps it non-interactive; bundle billing
+#     verified 200 through the wallet ($0.36 bench draw). Reasoning
+#     order-3 overflow role (PR #6317) validated.
+#   - SUITE GOLD AUDIT (pre-flight 2026-12-04): 3 provably-wrong golds
+#     (code1 example inconsistent with its own other examples; code4
+#     366->365; code5 84->60). Raw column kept for cross-cycle
+#     comparability; corrected column in graded_eval_muse.jsonl. Suite
+#     file untouched mid-cycle; fix queued for the NEXT cycle's suite
+#     rebuild (would break cross-cycle comparability to change now).
 #   2026-12-03 muse-spark cycle (user-approved in chat): registered
 #   eval-muse-spark-1.2 + eval-muse-spark-1.3 - contributor tier
 #   (training=true; the workspace privacy toggle was flipped

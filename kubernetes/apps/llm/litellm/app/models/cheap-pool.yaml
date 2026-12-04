@@ -30,19 +30,50 @@
 #             probe-verified 2026-12-03 through the live deepseek-pool
 #             lane: 200 @ 0.53s with zero reasoning tokens; the endpoint
 #             otherwise defaults thinking HIGH) + beam-contributor (w1,
-#             $0 - approved 25% drought share unchanged).
+#             $0 - drought share ~17% after the 2026-12-04 muse
+#             promotion; weights 3+2+1).
 #   Order 3 - mimo-v2.6-flash (w2) + deepseek-v4.1-flash (w1): prepaid
 #             Go spill, now third in line so drought traffic stops
 #             burning the 1.2-2.0x Go mults while the direct rail is
 #             healthy. max_parallel_requests stays 2 on every fallback
 #             rung so a cooldown storm cannot starve workhorse-pool /
 #             implementation work on the shared $240 Go pool.
+# 2026-12-04 muse-spark-1.3 promotion (user-approved in chat after the
+# bench cycle; eval registered in PR #6316, promoted from the eval
+# fixture into this lane):
+#   Order 2 - muse-spark-1.3-contributor (w2) joins deepseek-direct (w3)
+#             + beam-contributor (w1): order-2 weights now 3+2+1, so
+#             beam's drought share drops ~25% -> ~17% (still ~$0) and
+#             the muse rung takes ~33% of drought-window fallback
+#             traffic.
+#   Bench 2026-12-04 (evalmuse-2026-12-04, 23-task suite seed sha
+#   008c4c5e, 32k output budget, lane-economics mode): quality TIED the
+#   mimo incumbent on every family (math 0.875, corrected code 1.000,
+#   tools 0.917, longctx 1.000) at 4-6x the speed (code p50 2.5s vs
+#   mimo 10.1s; overall p50 1.7-2.5s vs 4.1-10.1s). Ladder LIVE:
+#   reasoning_effort minimal..xhigh modulates reasoning spend
+#   (77 -> 456 rt on short tasks) - unlike beam's inert fixed effort.
+#   ~80% reasoning share by default (~2x mimo's output tokens) at a
+#   cheaper effective out price ($0.40/M vs $0.56/M). 78-80% prompt
+#   cache hit on tool prompts. NOTE: the suite's raw golds carry three
+#   provably-wrong entries (code1/4/5, found in the 2026-12-04
+#   pre-flight gold audit) - corrected code column is the honest
+#   number; suite untouched mid-cycle for comparability (documented in
+#   litellm-stack references/eval-candidate-go-bench.md). Muse-1.2 NOT
+#   promoted: math 0.625 (one task missed consistently); retained as
+#   the bench-documented alternate. glm-5.3 paygo reference lane
+#   confirmed full code recovery at 32k (its old 0.75 was a pure 16k
+#   cap artifact); code p90 ~52s keeps it out of interactive lanes -
+#   the reasoning-pool order-3 overflow role stands.
 # Order 2/3 fallbacks fire when the Z.AI rung 429s a dried 5h window and
 # cools for the router's 300s cooldown (the pattern zai-pool.yaml documents):
 #   mimo-v2.6-flash    (weight 2) - cheapest effective Go rung (2.0x
 #     multiplier but $0.14/$0.0028/$0.28 per 1M in/cache/out), vision.
 #   deepseek-v4.1-flash (weight 1) - 1.2x multiplier, 1M ctx, gate-
 #     tested structured output (memini 2026-11-22), effort none, ~1.5s.
+#   muse-spark-1.3-contributor (weight 2) - contributor rung promoted
+#     2026-12-04 (see the promotion block above for the bench): quality
+#     tied the mimo incumbent, 4-6x faster, live effort ladder.
 #   beam-contributor   (weight 1) - $0 contributor rung added 2026-12-03
 #     (user-approved; named replacement for the 410'd beam-free, so this
 #     lane has a $0 rung again). Bench 2026-12-03 (seed 4224, harness in
@@ -67,10 +98,15 @@
 # Data policy: Z.AI coding-endpoint training/retention terms differ from
 # OpenCode Go's no-training pool (the same caveat every in-pool Z.AI
 # rung carries); mimo + deepseek are no-training Go ids. beam-contributor
-# is contributor tier (trains on prompts). deepseek/deepseek-flash
+# is contributor tier (trains on prompts). muse-spark-1.3-contributor
+# (order 2, added 2026-12-04) is contributor tier the same way -
+# training grant user-approved 2026-12-04 after the bench cycle
+# (eval-only approval 2026-12-03 in PR #6316; prompts on that rung stay
+# synthetic-only per the eval data policy). deepseek/deepseek-flash
 # (DIRECT, order 2, added 2026-12-03) trains per DeepSeek's published
 # privacy policy (see models/deepseek-pool.yaml) - it joins the
-# training-terms rungs this lane already carries (Z.AI order 1, beam);
+# training-terms rungs this lane already carries (Z.AI order 1, beam,
+# muse);
 # the true-isolation claim is unchanged and re-verified 2026-12-03: the
 # no-training keys (imgtags, koharu) stay scoped to
 # no-training-pool/imgtagger with no fallback entry, and no other
@@ -269,9 +305,9 @@ spec:
 # effort params inert) burns 18-33k tokens/task, and a warm-up retest
 # 90 min later measured the same 58-101s, so the latency is the model's
 # character, not a cold start. Small-context draws ~11s; 5/14 heavy
-# tasks hit the 32k output cap. Placement: weight 1 at order 2 = ~25%
+# tasks hit the 32k output cap. Placement: weight 1 at order 2 = ~17%
 # of drought-window fallback traffic lands on $0 instead of paid Go
-# Plus, bounded at maxpar 2 so it cannot starve workhorse-pool /
+# Plus (weights 3+2+1 since the 2026-12-04 muse promotion), bounded at maxpar 2 so it cannot starve workhorse-pool /
 # implementation work. Session-gated like every Go rung (litellm
 # forwards x-litellm-session-id). Rejected for classifier-pool: fixed
 # effort + 57-101s draws would blow the 20s verdict budget, and verdict
@@ -303,3 +339,45 @@ spec:
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Contributor rung (order 2, weight 2): muse-spark-1.3-contributor,
+# promoted 2026-12-04 after the eval cycle (PR #6316 registered the
+# eval lanes; bench evalmuse-2026-12-04 = quality tie with the mimo
+# incumbent on every family at 4-6x the speed, live effort ladder,
+# multimodal (vision true), 1M ctx / 131k out. CONTRIBUTOR TIER:
+# trains on prompts/completions (training=true) - same grant shape as
+# beam; user-approved for this lane 2026-12-04 against the real
+# routing scope (cheap-pool is every paid lane's first fallback and is
+# keyed directly by alert-triage/mealie - see the header data-policy
+# paragraph). Costs are Go list for the contributor id ($0.10/$0.002/
+# $0.20 per 1M) - the contributor catalog prices, same convention as
+# the Go rungs above.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: cheap-pool-muse-spark-1.3-contributor
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: cheap-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/muse-spark-1.3-contributor
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      order: 2
+      weight: 2
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2e-07
+      cache_read_input_token_cost: 2e-09
