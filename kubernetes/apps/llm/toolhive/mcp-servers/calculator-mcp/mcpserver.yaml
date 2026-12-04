@@ -1,0 +1,41 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1alpha1.json
+apiVersion: toolhive.stacklok.dev/v1alpha1
+kind: MCPServer
+metadata:
+  name: calculator
+spec:
+  image: docker.io/library/python:3.12-slim
+  transport: stdio
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    # readOnlyRootFilesystem (operator-enforced): pip install --target and any
+    # cache writes must land on the writable emptyDir mounted at /tmp.
+    - name: HOME
+      value: /tmp
+  resources:
+    requests:
+      cpu: 30m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  podTemplateSpec:
+    spec:
+      containers:
+        - name: mcp
+          image: docker.io/library/python:3.12-slim
+          command:
+            - /bin/sh
+            - -c
+            # pip stdout is redirected to stderr so the JSON-RPC stdio stream
+            # stays clean; exec keeps the server as PID holder.
+            - pip install --no-cache-dir --quiet --target /tmp/deps mcp-server-calculator==0.2.1 1>&2 && exec env PYTHONPATH=/tmp/deps python -m mcp_server_calculator
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  groupRef:
+    name: mcp-tools-dev
