@@ -133,9 +133,9 @@ spec:
 # $1.20 out / $0.006 cache peak, off-peak exactly half) instead of 3.0x
 # Go burn, 12x cheaper on the cache axis that dominates this lane's
 # input, drawing its own prepaid balance instead of the shared $240
-# pool. Same model the free-pool order-2 rung serves (V4.1-Flash-1017);
+# pool. Same model the cheap-pool order-2 rung serves (V4.1-Flash-1017);
 # keeps DEFAULT thinking (endpoint default, effort high) because
-# implementation overflow wants the reasoning, unlike the free-pool
+# implementation overflow wants the reasoning, unlike the cheap-pool
 # lane. The m3.1-flash rung remains in reasoning-pool order 2. The
 # 50/50 tier-2 split with the Z.AI GLM-5.3 rung (w1 each) is unchanged.
 # DATA POLICY: trains per DeepSeek's published policy

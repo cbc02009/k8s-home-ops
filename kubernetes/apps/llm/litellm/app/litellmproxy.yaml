@@ -17,7 +17,7 @@ spec:
   # per-message `reasoning`/`reasoning_content` fields: OpenCode Go 400s
   # (unsupported_parameter: messages[N].reasoning) on unmapped
   # /v1/chat/completions rungs (e.g. beam-free) replaying Anthropic wire
-  # turns, which tanked free-pool. Drop the overlay once
+  # turns, which tanked cheap-pool. Drop the overlay once
   # https://github.com/BerriAI/litellm/issues/51666 ships in a release;
   # Renovate tracks the base version in container-images and proposes the
   # :rolling digest bump here on rebuild.
@@ -157,13 +157,13 @@ spec:
       # first (Go's zero-allowance free rungs) and keeps zai-pool
       # as the last-resort rung, so the Z.AI credits only burn when the
       # local floor is itself saturated. Since 2026-11-22 the floor is
-      # free-pool, and since 2026-11-25 it is Go's free rungs only (the
+      # cheap-pool, and since 2026-11-25 it is Go's free rungs only (the
       # 27B rung left the pools; a SwarmUI-held GPU can no longer stall
       # the floor) — the bare local-pool lane has no consumers.
       # workhorse-pool is the cloud lane and (since it absorbed the go-chat lane)
       # the vision lane: when the Go window dries, text traffic lands on
       # the free pool first. Image-bearing requests either draw one of
-      # free-pool's vision-capable order-2 rungs (mimo/deepseek) or 4xx
+      # cheap-pool's vision-capable order-2 rungs (mimo/deepseek) or 4xx
       # on the non-vision beam-contributor and continue to zai-pool,
       # whose GLM-5.3 rung is vision-capable — either way vision
       # workloads still survive a Go outage.
@@ -177,7 +177,7 @@ spec:
       # NOT-no-training data-policy caveat and the post-merge probe gate
       # are documented in models/deepseek-pool.yaml.
       # deepseek-pool deliberately gets NO floor of its own: it is reached
-      # only after free-pool and zai-pool have already failed, so pointing
+      # only after cheap-pool and zai-pool have already failed, so pointing
       # it back at them would just build a fallback loop.
       # imgtagger-pool is deliberately NOT keyed in this map (it is the one
       # lane that must FAIL, never fall back to an external model — it is
@@ -186,20 +186,20 @@ spec:
       # (models/imgtagger-pool.yaml), so even a future default_fallbacks
       # cannot route it out.
       - workhorse-pool:
-          - free-pool
+          - cheap-pool
           - zai-pool
           - deepseek-pool
       - frontier-pool:
           - workhorse-pool
-          - free-pool
+          - cheap-pool
           - zai-pool
           - deepseek-pool
       - reasoning-pool:
-          - free-pool
+          - cheap-pool
           - zai-pool
           - deepseek-pool
       - implementation-pool:
-          - free-pool
+          - cheap-pool
           - zai-pool
           - deepseek-pool
       # The complexity router's own floor: the pooled lane first (its Z.AI
@@ -207,18 +207,18 @@ spec:
       # the plain local pool.
       - auto:
           - implementation-pool
-          - free-pool
-      # free-pool IS a leaf in litellm's own graph (the tier that resolves to
+          - cheap-pool
+      # cheap-pool IS a leaf in litellm's own graph (the tier that resolves to
       # it has no lower lane), and its order-1 rung is the Z.AI Coding Plan -
-      # so a free-pool failure means the weekly credit windows are already
+      # so a cheap-pool failure means the weekly credit windows are already
       # dry. Routing it to zai-pool would re-ask the same dried windows, so
       # it goes straight to the non-windowed prepaid floor instead.
-      - free-pool:
+      - cheap-pool:
           - deepseek-pool
       # The Z.AI lane is itself a fallback target, so it needs its own floor:
       # when the Coding Plan's window is dry too, the free rungs catch it.
       - zai-pool:
-          - free-pool
+          - cheap-pool
   litellmSettings:
     success_callback:
       - prometheus

@@ -5,7 +5,7 @@
 # and NOT a windowed plan.
 #
 # WHY IT EXISTS - it is the only NON-WINDOWED cloud floor in the stack.
-# Every other fallback rung is rationed: free-pool's order-1 rung and all of
+# Every other fallback rung is rationed: cheap-pool's order-1 rung and all of
 # zai-pool are the Z.AI Coding Plan's weekly credit windows (they dry and
 # 429), and the paid rungs are the shared $240 Go Plus allowance (5h / weekly
 # / monthly windows). When the primary lane AND the Z.AI windows are both
@@ -39,7 +39,7 @@
 # commitment. So: do NOT move this rung into no-training-pool, the
 # classifier slot, memini-pool, or any lane documented as no-training. Every
 # chain it is appended to already passes through training-permitted Z.AI
-# rungs (free-pool order 1, zai-pool), so no chain gains a data-policy
+# rungs (cheap-pool order 1, zai-pool), so no chain gains a data-policy
 # crossing it did not already have - but this lane itself must stay out of
 # the no-train lanes.
 #

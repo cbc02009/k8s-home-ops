@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Complexity router: one model name that picks the right lane. SIMPLE and
-# MEDIUM work share free-pool - since 2026-12-02 a PREPAID Z.AI
+# MEDIUM work share cheap-pool - since 2026-12-02 a PREPAID Z.AI
 # glm-5.3-flash drain rung at order 1 (the last Go $0 rung, beam-free,
 # 410-deprecated upstream 2026-12-02; weekly credit windows reset and
 # never roll over, so draining them is free money) with paid Go Plus
@@ -27,7 +27,7 @@
 # 27B consumer and the 4090-busy -> 27B-pinned -> 4090-busy loop stays
 # broken. The floor is drawn only when order 1 is in cooldown; a
 # 20s-timeout breaker pin (300s cooldown) and every
-# failed verdict land on free-pool via classifier_fallback
+# failed verdict land on cheap-pool via classifier_fallback
 # (2026-11-24: moved off the bare 27B engine, so a SwarmUI-held GPU can no
 # longer stall classification). The built-in 'agentic' rubric is unchanged:
 # routine installs, builds, multi-file edits and standard debugging anchor at
@@ -41,7 +41,7 @@
 # (prompt cache) on the cloud rungs. No tier lane touches the GPU (all
 # pools are cloud-only since 2026-11-25); classifier-pool's
 # order-2 floor is deepseek-v4.1-flash and complexity_router_default_model is
-# free-pool, so neither the classifier floor nor the unclassified-ask
+# cheap-pool, so neither the classifier floor nor the unclassified-ask
 # default touches the GPU.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
@@ -55,11 +55,11 @@ spec:
   params:
     model: auto_router/complexity_router
     additional:
-      complexity_router_default_model: free-pool
+      complexity_router_default_model: cheap-pool
       complexity_router_config:
         tiers:
-          SIMPLE: free-pool
-          MEDIUM: free-pool
+          SIMPLE: cheap-pool
+          MEDIUM: cheap-pool
           COMPLEX: implementation-pool
           REASONING: reasoning-pool
         classifier_type: llm

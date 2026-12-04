@@ -1,16 +1,16 @@
-# free-pool — pool rung graph
+# cheap-pool — pool rung graph
 
-> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/free-pool.yaml` — do not hand-edit.
+> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/cheap-pool.yaml` — do not hand-edit.
 > Regenerate after any change to the pool YAML:
 >
 > ```bash
-> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/free-pool.yaml
+> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/cheap-pool.yaml
 > ```
 >
 > Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.
 > **This file must be regenerated whenever the pool YAML changes.** Do not hand-edit; re-run the command above and re-validate (pre-commit + flate).
 
-## Pool: `free-pool`  (5 rungs)
+## Pool: `cheap-pool`  (5 rungs)
 
 ```
 1 zai-glm-5.3-flash(w3) → 2 beam-contributor(w1) · deepseek-paygo-flash(w3) → 3 deepseek-v4.1-flash(w1) · mimo-v2.6-flash(w2)

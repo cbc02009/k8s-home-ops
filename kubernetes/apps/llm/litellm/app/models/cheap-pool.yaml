@@ -1,4 +1,12 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-03 RENAME: free-pool -> cheap-pool (this PR). Only one rung in
+# this lane is actually $0 (beam-contributor); the rest is plan-quota
+# (Z.AI), prepaid cash (deepseek direct), or paid Go Plus - the old name
+# promised a price profile the lane no longer has. CR metadata names
+# changed with it, so flux recreates the 5 CRs at apply. Consumers
+# updated in the same commit: auto router tiers, every global fallback
+# chain, hermes configmap, mealie + alert-triage keys, economics
+# dashboard matchers.
 # Simple/medium lane for the auto complexity router.
 # 2026-12-02 rebuild: OpenCode deprecated beam-free (410 ModelDeprecated;
 # named replacement beam-contributor is contributor tier = trains on
@@ -68,7 +76,7 @@
 # no-training-pool/imgtagger with no fallback entry, and no other
 # lane's pool carries a contributor id. The grant was user-approved
 # 2026-12-03 against the lane's REAL routing scope, re-confirmed after
-# review caught the original (wrong) isolation claim: free-pool is the
+# review caught the original (wrong) isolation claim: cheap-pool is the
 # first fallback of every paid lane (litellmproxy.yaml: workhorse/
 # frontier/reasoning/implementation all fall here before zai/deepseek -
 # which is how coder traffic reaches this lane on cooldowns) and is
@@ -80,11 +88,11 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-zai-glm-5.3-flash
+  name: cheap-pool-zai-glm-5.3-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: free-pool
+  modelName: cheap-pool
   proxyRef: litellm
   params:
     model: zai/glm-5.3-flash
@@ -125,16 +133,16 @@ spec:
 # never dead-end. DATA POLICY: trains per DeepSeek's published policy
 # (deepseek-pool.yaml) - acceptable here, the lane already carries
 # Z.AI + beam training-terms rungs. maxpar 2 bounds it like its
-# siblings. Post-merge gate: probe free-pool during a cooldown window
+# siblings. Post-merge gate: probe cheap-pool during a cooldown window
 # and confirm this rung serves before trusting it.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-deepseek-paygo-flash
+  name: cheap-pool-deepseek-paygo-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: free-pool
+  modelName: cheap-pool
   proxyRef: litellm
   params:
     model: deepseek/deepseek-flash
@@ -171,11 +179,11 @@ spec:
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-mimo-v2.6-flash
+  name: cheap-pool-mimo-v2.6-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: free-pool
+  modelName: cheap-pool
   proxyRef: litellm
   params:
     model: opencode_go/mimo-v2.6-flash
@@ -211,11 +219,11 @@ spec:
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-deepseek-v4.1-flash
+  name: cheap-pool-deepseek-v4.1-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: free-pool
+  modelName: cheap-pool
   proxyRef: litellm
   params:
     model: opencode_go/deepseek-v4.1-flash
@@ -253,7 +261,7 @@ spec:
 # prompts/completions (training=true, zdr=false; audit-policy ban lifted
 # by explicit user approval 2026-12-03, re-confirmed against the real
 # routing scope - see the data-policy paragraph in this file's header:
-# every paid lane falls to free-pool first, and alert-triage/mealie key
+# every paid lane falls to cheap-pool first, and alert-triage/mealie key
 # it directly). Bench 2026-12-03 (seed 4224,
 # harness in idea-forge/llm-bench): registry quality TIED the
 # glm-5.3-flash incumbent (0.357), code 0.75 vs 1.00, but p50 84.8s on
@@ -271,11 +279,11 @@ spec:
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: free-pool-beam-contributor
+  name: cheap-pool-beam-contributor
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: free-pool
+  modelName: cheap-pool
   proxyRef: litellm
   params:
     model: opencode_go/beam-contributor
