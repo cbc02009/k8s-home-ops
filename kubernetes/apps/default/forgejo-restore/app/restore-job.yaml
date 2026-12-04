@@ -1,20 +1,9 @@
 ---
-# One-time Phase B cutover: restore the pg_dump taken from the old TrueNAS
-# forgejo stack into the forgejo-postgres CNPG cluster. The dump lives on the
-# existing LFS NFS share (smoltank/apps/forgejo-lfs), so the Job just mounts
-# that PVC and runs pg_restore with --clean --if-exists.
-#
-# This Job lives in its own forgejo-restore Kustomization (ks.yaml next to
-# this dir) so the forgejo app can be suspended / scaled to 0 for the cutover
-# without blocking this Job's sync from git.
-#
-# Run order:
-#   1. suspend the forgejo Kustomization (flux suspend ks forgejo) and scale
-#      the deployment to 0 (kubectl scale deploy/forgejo --replicas=0)
-#   2. merge the PR carrying this manifest; Flux applies the Job
-#   3. inspect logs: pg_restore should report CREATE/ALTER, no FATAL/ERROR
-#   4. scale forgejo back up / unsuspend, verify login + repos + 2FA decrypt
-#   5. post-cutover cleanup PR: delete this forgejo-restore app dir
+# One-time Phase B cutover: pg_restore the old TrueNAS forgejo dump (NFS:
+# smoltank/apps/forgejo-lfs) into forgejo-postgres with --clean --if-exists.
+# Own Kustomization so forgejo can be suspended/scaled to 0 during the run.
+# Run: suspend + scale forgejo to 0 -> merge -> check pg_restore logs ->
+# scale forgejo back up and verify login/repos/2FA -> delete this dir.
 apiVersion: batch/v1
 kind: Job
 metadata:
@@ -55,11 +44,8 @@ spec:
                 secretKeyRef:
                   name: forgejo
                   key: INIT_POSTGRES_SUPER_PASS
-          # Superuser credentials come from the `forgejo` secret's
-          # INIT_POSTGRES_SUPER_USER / INIT_POSTGRES_SUPER_PASS keys (the
-          # postgres 1P item projected into `default`); the app role comes from
-          # the same secret's FORGEJO__database__USER. The CNPG `cloudnative-pg`
-          # superuser secret only exists in `databases` and is unreachable here.
+          # Superuser creds from the `forgejo` secret (INIT_POSTGRES_SUPER_*,
+          # postgres 1P item); app role from FORGEJO__database__USER.
           command: ["/bin/sh", "-c"]
           args:
             - |
@@ -68,12 +54,8 @@ spec:
               psql -At -c "SELECT 'tables', count(*) FROM information_schema.tables WHERE table_schema='public';" || true
               psql -At -c "SELECT 'repositories', count(*) FROM public.repository;" || true
               psql -At -c "SELECT 'users', count(*) FROM public.\"user\";" || true
-              # Run-once guard: a successful restore leaves the old stack's
-              # repositories behind. A freshly bootstrapped forgejo DB carries
-              # the full self-migrated schema but ZERO repositories, so
-              # public.repository is a real restored marker — unlike
-              # public.version, which is non-empty on any bootstrapped forgejo
-              # and caused a false-positive skip in the first run.
+              # Run-once guard: public.repository is only non-empty after a
+              # real restore (a bootstrapped DB has schema but zero repos).
               if [ "$(psql -At -c 'SELECT count(*) FROM public.repository;' 2>/dev/null || echo 0)" -ge 1 ]; then
                 echo "== restore already applied (public.repository non-empty) — skipping =="
                 exit 0
@@ -84,11 +66,8 @@ spec:
                 -d "$PGDATABASE" /dump/forgejo-db.dump
               rc=$?
               set -e
-              # Reassign all restored objects to the app's non-superuser role
-              # so forgejo (which connects as FORGEJO__database__USER) can
-              # actually read/write its own schema after cutover. Run as the
-              # CNPG superuser. Run before exit $rc so a role-name mismatch
-              # can't leave postgres-owned objects behind a green guard pass.
+              # Reassign restored objects to the app role so forgejo can use
+              # its schema; before exit so a mismatch can't hide behind the guard.
               psql -d "$PGDATABASE" -c "REASSIGN OWNED BY \"$PGUSER\" TO \"$APP_ROLE\";" || true
               echo "== verify tables =="
               psql -c "SELECT count(*) AS n FROM information_schema.tables WHERE table_schema='public';"

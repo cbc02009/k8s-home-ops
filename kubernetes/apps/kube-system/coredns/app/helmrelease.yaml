@@ -39,14 +39,9 @@ spec:
               pods verified
               fallthrough in-addr.arpa ip6.arpa
           # No autopath: serving <service>.<namespace> as top-level zones
-          # shadows public domains that happen to match. The former `ai`
-          # namespace was the canonical trap: `ai` is a delegated public TLD,
-          # so in-cluster services (memini, litellm, ...) shadowed
-          # the public <name>.ai domains and hung every opencode_go lane in
-          # litellm. The namespace was renamed to `llm` (not a TLD) on
-          # 2026-11-13; the opencode.ai collision it masked is handled by
-          # forceRename: opencode-svc on that Service. In-cluster clients use
-          # full <svc>.<ns>.svc.cluster.local names.
+          # shadows public domains that match (the old `ai` namespace was a
+          # delegated public TLD — renamed to `llm` 2026-11-13; the residual
+          # opencode.ai collision is handled by forceRename: opencode-svc).
           - name: forward
             parameters: . /etc/resolv.conf
           - name: cache

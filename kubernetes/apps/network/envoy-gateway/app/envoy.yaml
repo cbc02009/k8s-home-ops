@@ -27,9 +27,8 @@ spec:
   shutdown:
     drainTimeout: 180s
   telemetry:
-    # the default JSON access log ships ~30 fields per request (~3.5KB/line,
-    # ~550k requests/day) and was a top-3 log-volume source; the slim text
-    # format keeps method, path, status, duration, upstream and byte counts
+    # Slim text access log: the default JSON ships ~30 fields per request
+    # (~3.5KB/line, ~550k/day) — a top-3 log-volume source.
     accessLog:
       settings:
         - sinks:

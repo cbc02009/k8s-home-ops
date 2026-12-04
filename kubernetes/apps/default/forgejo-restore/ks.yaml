@@ -9,12 +9,10 @@ spec:
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
-  # No dependsOn: forgejo here. The forgejo secret (PG superuser + app role
-  # creds) is synced by its own ExternalSecret, which Flux reconciles
-  # independently of the forgejo Kustomization. Depending on forgejo would
-  # block this Job during the cutover — precisely when forgejo is suspended /
-  # scaled to 0 and the restore must still run. The Job's run-once guard makes
-  # ordering with the forgejo app harmless.
+  # No dependsOn: forgejo — that would block this Job exactly when forgejo is
+  # suspended/scaled to 0 for the cutover. The forgejo secret syncs via its
+  # own ExternalSecret, independent of the forgejo Kustomization; the Job's
+  # run-once guard makes ordering with the app harmless.
   interval: 30m
   path: ./kubernetes/apps/default/forgejo-restore/app
   postBuild:

@@ -17,9 +17,7 @@ data "authentik_service_connection_kubernetes" "local" {
   name = "Local Kubernetes Cluster"
 }
 
-## Since the external outpost uses only shm session store and not DB backed store, use embedded
-## with the following settings
-## Reconsider once external outsposts do DB-backed session stores
+## External outposts use shm-only sessions -> embedded store; revisit if that changes.
 #
 # log_level: warning
 # authentik_host: https://auth.ctec.run
@@ -73,11 +71,9 @@ data "authentik_service_connection_kubernetes" "local" {
 #   })
 # }
 
-# `authentik_system_settings` is intentionally unmanaged here.
-# Provider v2026.5.0 fails to read `/api/v3/admin/settings/` against this
-# Authentik deployment because the API omits `flags.core_default_app_access`.
-#
-# Uncomment once the provider/API mismatch is fixed.
+# `authentik_system_settings` intentionally unmanaged: provider v2026.5.0 can't
+# read /api/v3/admin/settings/ here (API omits flags.core_default_app_access).
+# Uncomment once that mismatch is fixed.
 # resource "authentik_system_settings" "settings" {
 #   avatars                   = "attributes.avatar, initials"
 #   default_user_change_email = true

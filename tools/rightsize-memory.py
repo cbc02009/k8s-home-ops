@@ -219,10 +219,9 @@ def aggregate(data: dict, window: str) -> list:
                 dead_oom[(ns, stripped, container)].add(pod)
                 break
 
-    # Fold PEAKS from dead pods onto the live workload. A rolling update (or a
-    # reschedule) leaves old pods in metrics history without kube_pod_owner
-    # records; their memory spikes are real and must size the limit. p95 stays
-    # steady-state (live pods only), so this cannot inflate the request.
+    # Fold PEAKS from dead pods (rolling-update leftovers without
+    # kube_pod_owner records) onto the live workload — their spikes must size
+    # the limit; p95 stays live-pod-only so requests are unaffected.
     dead_peaks = defaultdict(float)  # (ns, wl, container) -> max bytes
     for (ns, pod, container), v in data["usage_max"].items():
         if live(ns, pod):

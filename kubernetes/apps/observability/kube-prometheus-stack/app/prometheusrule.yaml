@@ -35,11 +35,9 @@ spec:
             severity: critical
     - name: hpa
       rules:
-        # Replacement for the chart's KubeHpaMaxedOut (disabled via
-        # defaultRules.disabled in helmrelease.yaml): identical, except HPAs with
-        # maxReplicas <= 1 are excluded. Such HPAs are zeroscaler availability
-        # gates (scale NFS-dependent apps to zero when the NAS probe fails) and
-        # run at max replicas by design whenever the NAS is healthy.
+        # Like the chart's KubeHpaMaxedOut (disabled via defaultRules.disabled)
+        # but excludes maxReplicas <= 1 HPAs: zeroscaler gates run at max by
+        # design while the NAS is healthy.
         - alert: KubeHpaMaxedOut
           annotations:
             description: HPA {{ $labels.namespace }}/{{ $labels.horizontalpodautoscaler }} has been running at max replicas for longer than 15 minutes on cluster {{ $labels.cluster }}.

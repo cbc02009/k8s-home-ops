@@ -1,22 +1,12 @@
 #!/usr/bin/env bash
 # pg-quiesce.sh — scale all main-postgres consumers down/up for a maintenance window.
-#
-# Targets verified live 2026-11-25: apps whose env/config points at the CNPG
-# `postgres` cluster (postgres-rw.databases.svc / postgres.ctec.run).
-# NOT included (different clusters, verified): immich -> postgres-immich,
-# litellm/memini/open-webui/coder -> postgres-ai. Everything else in
-# default/home (plex, qbittorrent, seerr, karakeep, frigate, ...) has no postgres.
-#
+# Targets: apps pointing at the CNPG `postgres` cluster (live-verified); other
+# clusters (postgres-immich, postgres-ai) and non-postgres apps are excluded.
 # Usage: ./pg-quiesce.sh down|up|status
-#
-# Mechanism:
-#   down: suspend the app's Flux Kustomization + HelmRelease (so nothing
-#         re-applies replicas mid-window), delete the zeroscaler HPA if one
-#         exists (kubectl scale does not stick against a live HPA), record
-#         current replicas, scale deployments to 0, suspend the backup cronjob.
-#   up:   scale back to recorded replicas, unsuspend cronjob, resume Flux.
-#         Flux reconcile then re-creates the HPAs (min=0/max=1, by design).
-#
+#   down: suspend the app's Flux Kustomization + HelmRelease, delete zeroscaler
+#         HPAs (kubectl scale doesn't stick against a live HPA), record replicas,
+#         scale deployments to 0, suspend the backup cronjob.
+#   up:   scale back, unsuspend cronjob, resume Flux (HPAs re-created min=0/max=1).
 # Requires: kubectl, flux, a kubeconfig with cluster-admin.
 set -euo pipefail
 STATE_FILE="${PG_STATE_FILE:-${TMPDIR:-/tmp}/pg-quiesce-state.tsv}"

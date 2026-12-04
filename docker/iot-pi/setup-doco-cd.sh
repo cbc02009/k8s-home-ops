@@ -1,17 +1,8 @@
 #!/bin/sh
 # setup-doco-cd.sh -- second bring-up step for the iot-pi doco-cd host.
-#
-# Target OS: Raspberry Pi OS Lite 64-bit (Debian, arm64). Run ON the Pi as root,
-# after first boot. First step is flashing the card with Raspberry Pi Imager and
-# its OS-customization settings (hostname, timezone, user, SSH) -- see
-# docker/AGENTS.md.
-#
-#   1. installs Docker CE + the compose plugin from Docker's official apt repo
-#      for Debian arm64 (skipped when already present and healthy);
-#   2. locates this repo (the script's own checkout, ~/k8s-home-ops, or a fresh
-#      shallow clone) and deploys this instance's doco-cd container from
-#      docker/iot-pi/00-doco-cd/docker-compose.app.yaml.
-#
+# Run ON the Pi as root after first boot (flash + OS customization first --
+# see docker/AGENTS.md). Installs Docker CE + compose plugin (Debian arm64),
+# then deploys doco-cd from docker/iot-pi/00-doco-cd/docker-compose.app.yaml.
 # Idempotent: safe to re-run; `docker compose up -d` reconciles in place.
 
 set -eu
@@ -76,11 +67,9 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
 fi
 
 # --- 1Password service-account token ----------------------------------------
-# doco-cd resolves the instance's external_secrets (.doco-cd.yaml - the
-# Cloudflare DNS token 01-traefik uses for its Let's Encrypt DNS-01 challenge)
-# with a 1Password service-account token file, mounted by
-# .doco-cd/docker-compose.app.yaml from the path below. Same service account as
-# the truenas instance (/mnt/smoltank/apps/doco-cd/secrets/1pw_token).
+# doco-cd resolves the instance's external_secrets (.doco-cd.yaml) via a
+# 1Password service-account token file mounted from the path below (same
+# service account as the truenas instance).
 TOKEN_FILE=/root/.config/doco-cd/1pw_token
 if [ ! -s "$TOKEN_FILE" ]; then
     echo "missing or empty $TOKEN_FILE -- copy the 1Password service-account" >&2
@@ -104,9 +93,7 @@ fi
 COMPOSE_FILE="$APP_DIR/00-doco-cd/docker-compose.app.yaml"
 echo "Deploying doco-cd from $COMPOSE_FILE"
 
-# DEPLOY_CONFIG_BASE_DIR in the compose file is relative to doco-cd's own clone
-# of the repo inside its container -- the host checkout is only needed for this
-# compose file itself.
+# DEPLOY_CONFIG_BASE_DIR is relative to doco-cd's own in-container repo clone.
 docker compose -f "$COMPOSE_FILE" up -d
 
 # --- wait for the container healthcheck ------------------------------------

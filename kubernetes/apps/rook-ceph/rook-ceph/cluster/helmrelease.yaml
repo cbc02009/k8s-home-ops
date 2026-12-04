@@ -192,10 +192,8 @@ spec:
       prometheusRuleOverrides:
         CephNodeInconsistentMTU:
           disabled: true
-        # predict_linear over node_filesystem_free_bytes[2d] extrapolated 5d fires
-        # during image-pull/GC bursts even at ~70% free (no `for:` clause in the
-        # default rule) — flaps on every burst on all 4 nodes. 30m dampens the
-        # flap; real 5-day exhaustion still fires.
+        # predict_linear + 30m hold dampens the stock rule's flapping on
+        # image-pull/GC bursts; real 5-day exhaustion still fires.
         CephNodeDiskspaceWarning:
           for: 30m
     route:

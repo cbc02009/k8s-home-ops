@@ -33,12 +33,9 @@ spec:
               args:
                 metricsUtilization:
                   source: KubernetesMetrics
-                # Pods-only, on purpose: every node idles at 26-39% memory
-                # (rook-ceph floor), so any memory threshold below that
-                # disqualifies every node from being "underutilized" and the
-                # strategy never acts. The actual skew in this cluster is
-                # pod-count (toolhive fleet bin-packed onto uiharu by
-                # LeastRequestedPriority), and cpu/mem requests are balanced
+                # Pods-only, on purpose: node memory idles at 26-39% (rook-ceph
+                # floor), so memory thresholds never qualify a node; the real skew
+                # is pod-count (toolhive fleet bin-packed onto uiharu).
                 # -- only the pods dimension is meaningful.
                 # 65/95: miri+sakura (~55-62% pods) qualify as destinations,
                 # only uiharu at the 110-pod kubelet cap is a source.

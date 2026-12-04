@@ -10,11 +10,8 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    # 0.11+ uses only the v1 group snapshot API (upstream BREAKING CHANGE in
-    # 0.11.0; requires external-snapshotter >= 8.6). Verified in-cluster
-    # 2026-11-30: snapshot-controller (chart 5.4.1) runs v8.7.1 and serves
-    # groupsnapshot.storage.k8s.io/v1; the rook-ceph CSI csi-snapshotter
-    # sidecars are v8.6.0. Install ordering is enforced by the kopiur
-    # Kustomization's dependsOn (../ks.yaml).
+    # 0.11+ needs the v1 group snapshot API (upstream BREAKING CHANGE,
+    # external-snapshotter >= 8.6 — verified in-cluster 2026-11-30); install
+    # ordering is enforced by the kopiur Kustomization's dependsOn.
     tag: 0.11.2
   url: oci://ghcr.io/home-operations/charts/kopiur
