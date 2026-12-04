@@ -12,6 +12,7 @@ spec:
     substitute:
       APP: *app
       PVC_CAPACITY: 2Gi
+      HOSTNAME: wiki.ctec.run
   prune: true
   sourceRef:
     kind: GitRepository

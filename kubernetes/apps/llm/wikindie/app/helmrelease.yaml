@@ -50,7 +50,7 @@ spec:
               # for browsers and the in-cluster service hostname for agents
               # hitting the /mcp endpoint directly.
               - name: WIKINDIE_ALLOWED_HOSTS
-                value: wikindie.ctec.run,wikindie.llm.svc.cluster.local
+                value: wiki.ctec.run,wikindie.llm.svc.cluster.local
               # Test build of the per-page public sharing PR (idea-forge/wikindie#1)
               # plus its public-page meta-editor checkbox (commit 8def16f).
               # The wikindie repo is public now and its container package inherited
@@ -113,7 +113,7 @@ spec:
     route:
       wikindie:
         hostnames:
-          - wikindie.ctec.run
+          - ${HOSTNAME}
         parentRefs:
           - name: envoy-internal
             namespace: network
