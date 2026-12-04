@@ -15,8 +15,22 @@
 #     member: takes 100% of the lane while its 5h credit window is
 #     healthy. Vision + caching + tools, 1M ctx, 1.0-2.3s measured
 #     latency, json_schema verdicts parse clean.
-# Order 2 = paid Go Plus fallback, drawn only when the Z.AI rung 429s a
-# dried 5h window and cools for the router's 300s cooldown (the pattern zai-pool.yaml documents):
+# 2026-12-03 deepseek-direct insertion (user-directed: move the cheap rungs
+# off the shared Go allowance - cash at list beats the Go flash mults):
+#   Order 1 - zai/glm-5.3-flash (w3): plan quota, drains by design.
+#   Order 2 - deepseek/deepseek-flash DIRECT (w3, thinking disabled -
+#             probe-verified 2026-12-03 through the live deepseek-pool
+#             lane: 200 @ 0.53s with zero reasoning tokens; the endpoint
+#             otherwise defaults thinking HIGH) + beam-contributor (w1,
+#             $0 - approved 25% drought share unchanged).
+#   Order 3 - mimo-v2.6-flash (w2) + deepseek-v4.1-flash (w1): prepaid
+#             Go spill, now third in line so drought traffic stops
+#             burning the 1.2-2.0x Go mults while the direct rail is
+#             healthy. max_parallel_requests stays 2 on every fallback
+#             rung so a cooldown storm cannot starve workhorse-pool /
+#             implementation work on the shared $240 Go pool.
+# Order 2/3 fallbacks fire when the Z.AI rung 429s a dried 5h window and
+# cools for the router's 300s cooldown (the pattern zai-pool.yaml documents):
 #   mimo-v2.6-flash    (weight 2) - cheapest effective Go rung (2.0x
 #     multiplier but $0.14/$0.0028/$0.28 per 1M in/cache/out), vision.
 #   deepseek-v4.1-flash (weight 1) - 1.2x multiplier, 1M ctx, gate-
@@ -45,7 +59,14 @@
 # Data policy: Z.AI coding-endpoint training/retention terms differ from
 # OpenCode Go's no-training pool (the same caveat every in-pool Z.AI
 # rung carries); mimo + deepseek are no-training Go ids. beam-contributor
-# is contributor tier (trains on prompts). The grant was user-approved
+# is contributor tier (trains on prompts). deepseek/deepseek-flash
+# (DIRECT, order 2, added 2026-12-03) trains per DeepSeek's published
+# privacy policy (see models/deepseek-pool.yaml) - it joins the
+# training-terms rungs this lane already carries (Z.AI order 1, beam);
+# the true-isolation claim is unchanged and re-verified 2026-12-03: the
+# no-training keys (imgtags, koharu) stay scoped to
+# no-training-pool/imgtagger with no fallback entry, and no other
+# lane's pool carries a contributor id. The grant was user-approved
 # 2026-12-03 against the lane's REAL routing scope, re-confirmed after
 # review caught the original (wrong) isolation claim: free-pool is the
 # first fallback of every paid lane (litellmproxy.yaml: workhorse/
@@ -87,11 +108,64 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 2): cheapest effective Go rung (2.0x
+# Order-2 fallback (2026-12-03, w3): deepseek/deepseek-flash via the
+# DIRECT API (https://api.deepseek.com, prepaid balance - NOT a
+# subscription, NOT the Go pool). The same model family the Go rung
+# serves at order 3, but at LIST price instead of the 1.2x Go mult:
+# identical model (DeepSeek serves `deepseek-flash` with
+# V4.1-Flash-1017), 17% cheaper per token on every axis and 12x
+# cheaper on cache reads ($0.006/M peak vs $0.072/M Go-effective) -
+# the axis ~94% of deepseek traffic rides (11-18 bench). Cost fields
+# carry PEAK rates (off-peak is exactly half; peak windows 01:00-04:00
+# + 06:00-10:00 UTC). Thinking DISABLED at the deployment level -
+# probe-verified 2026-12-03 through the deepseek-pool lane (litellm
+# forwards the `thinking` param; 200 @ 0.53s, zero reasoning tokens)
+# because the endpoint otherwise defaults effort HIGH, wrong for a
+# seconds-class simple/medium lane. Vision-capable so image draws
+# never dead-end. DATA POLICY: trains per DeepSeek's published policy
+# (deepseek-pool.yaml) - acceptable here, the lane already carries
+# Z.AI + beam training-terms rungs. maxpar 2 bounds it like its
+# siblings. Post-merge gate: probe free-pool during a cooldown window
+# and confirm this rung serves before trusting it.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: free-pool-deepseek-paygo-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: free-pool
+  proxyRef: litellm
+  params:
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
+    additional:
+      order: 2
+      weight: 3
+      max_parallel_requests: 2
+      thinking:
+        type: disabled
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-09
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Paid Go Plus fallback (order 3 as of 2026-12-03 - third in line
+# behind the direct rail and the $0 contributor): cheapest effective Go rung (2.0x
 # multiplier but $0.14/M in, $0.0028/M cache, $0.28/M out - the blended
 # winner at agent cache rates), vision-capable, prompt caching. Drawn
-# only when the order-1 Z.AI rung is in cooldown (dried 5h window 429s,
-# 300s cool). weight 2 biases the fallback to the cheaper rung; kept at
+# only when the order-1 Z.AI rung AND the order-2 direct/contributor
+# rungs are in cooldown. weight 2 biases the order-3 mix to the cheaper
+# rung; kept at
 # max_parallel_requests: 2 so a cooldown storm cannot starve
 # workhorse-pool / implementation work on the shared $240 Go pool.
 apiVersion: litellm.home-operations.com/v1alpha1
@@ -107,7 +181,7 @@ spec:
     model: opencode_go/mimo-v2.6-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 2
+      order: 3
       weight: 2
       max_parallel_requests: 2
   info:
@@ -124,7 +198,8 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 2, weight 1): 1.2x multiplier, 1M ctx,
+# Paid Go Plus fallback (order 3, weight 1; demoted 2026-12-03 behind
+# the direct rail): 1.2x multiplier, 1M ctx,
 # vision, gate-tested JSON verdicts with reasoning_effort none (memini
 # 2026-11-22: ~1.5s, reasoning_tokens 0). Second fallback family behind
 # mimo for cooldown storms; maxpar 2 bounds it the same way. Cost fields
@@ -146,7 +221,7 @@ spec:
     model: opencode_go/deepseek-v4.1-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 2
+      order: 3
       weight: 1
       max_parallel_requests: 2
       reasoning_effort: none

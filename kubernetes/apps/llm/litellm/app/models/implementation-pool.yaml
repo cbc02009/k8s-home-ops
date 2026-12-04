@@ -127,23 +127,33 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Tier 2 (Go half): $20-30 Go mid window, 3.0x burn (cap 80) — expensive per
-# token on the shared pool, so it stays a tier-2 failover rather than a
-# primary. Weight cut 2->1 on the 2026-11-18 burn audit (heaviest single draw
-# of the $9.24 heavy day at ~1.4x its tier partner's effective cost), so
-# tier 2 is now a 50/50 Go-m3.1 / Z.AI-GLM-5.3 mix instead of 67/33 Go.
+# Tier 2 (Go half -> DIRECT, 2026-12-03): the 3.0x-burn Go m3.1-flash
+# rung (cap 80, effective $0.45/$1.80/$0.045 per 1M) is REPLACED by
+# deepseek/deepseek-flash via the DIRECT API - cash at list ($0.30 in /
+# $1.20 out / $0.006 cache peak, off-peak exactly half) instead of 3.0x
+# Go burn, 12x cheaper on the cache axis that dominates this lane's
+# input, drawing its own prepaid balance instead of the shared $240
+# pool. Same model the free-pool order-2 rung serves (V4.1-Flash-1017);
+# keeps DEFAULT thinking (endpoint default, effort high) because
+# implementation overflow wants the reasoning, unlike the free-pool
+# lane. The m3.1-flash rung remains in reasoning-pool order 2. The
+# 50/50 tier-2 split with the Z.AI GLM-5.3 rung (w1 each) is unchanged.
+# DATA POLICY: trains per DeepSeek's published policy
+# (deepseek-pool.yaml) - acceptable here, the lane already carries
+# Z.AI training-terms rungs at orders 1 and 3.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: implementation-pool-minimax-m3.1-flash
+  name: implementation-pool-deepseek-paygo-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: implementation-pool
   proxyRef: litellm
   params:
-    model: opencode_go/minimax-m3.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
     additional:
       order: 3
       weight: 1
@@ -151,14 +161,14 @@ spec:
   info:
     mode: chat
     maxInputTokens: 1000000
-    maxOutputTokens: 512000
+    maxOutputTokens: 131072
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 1.5e-07
-      output_cost_per_token: 6e-07
-      cache_read_input_token_cost: 1.5e-08
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Tier 2 (Z.AI half): GLM-5.3 — the stronger but credit-hungry rung (1x off-peak
