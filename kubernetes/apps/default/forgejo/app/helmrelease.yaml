@@ -26,15 +26,9 @@ spec:
             fsGroup: 2000
             fsGroupChangePolicy: OnRootMismatch
 
-        # Provisioning (postgres backend): the 01-init-db init container
-        # (ghcr.io/home-operations/postgres-init — the same pattern as
-        # memini's / open-webui's / coder's / authentik's) runs as the
-        # forgejo-postgres cluster superuser (INIT_POSTGRES_SUPER_* in the
-        # `forgejo` secret, from the `postgres` 1Password item) and
-        # idempotently creates the `forgejo` role + database from the `forgejo`
-        # item's pg_user/pg_pass before the app container starts; the app
-        # itself then connects as that regular (non-superuser) user. No
-        # /initdb/*.sql script is needed (forgejo creates its own schema).
+        # 01-init-db: idempotently creates the `forgejo` role + database as
+        # the forgejo-postgres superuser before app start; the app connects
+        # as that regular user (no /initdb/*.sql needed).
         initContainers:
           01-init-db:
             image:
@@ -52,8 +46,7 @@ spec:
             env:
               TZ: ${CONFIG_TZ}
               UMASK: "002"
-              # database — FORGEJO__database__USER/PASSWORD come straight from
-              # the `forgejo` secret via envFrom below (no $(...) indirection).
+              # database — user/password come from the `forgejo` secret via envFrom.
               FORGEJO__database__HOST: forgejo-postgres-rw.databases.svc.cluster.local:5432
               FORGEJO__database__NAME: forgejo
               # server
@@ -65,33 +58,22 @@ spec:
               FORGEJO__server__SSH_SERVER_HOST_KEYS: ssh/ssh_host_ed25519_key
               # lfs
               FORGEJO__lfs__PATH: /lfs
-              # parity with the old docker/truenas/03-forgejo compose stack —
-              # these were set there and must match when the DB is restored in
-              # the Phase B cutover (repo units, issue indexer, org creation).
-              # (The old stack's REPO_INDXER_ENABLED had a typo in the key name,
-              # so it never took effect — actual old behavior = repo indexer
-              # off = forgejo default; not carried.)
+              # Parity with the old compose stack — must match for the DB
+              # restore cutover (repo units, issue indexer, org creation).
               FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION: "true"
               FORGEJO__indexer__ISSUE_INDEXER_TYPE: bleve
               FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code,repo.releases,repo.issues,repo.pulls,repo.actions
               FORGEJO__repository__DISABLED_REPO_UNITS: repo.ext_wiki,repo.ext_issues
-              # mailer — the old compose stack's restored custom/conf/app.ini
-              # (Phase B data-PVC rsync) carries SMTP settings for the old
-              # relay (SMTP_PORT=456 + upstream user/passwd). Env beats
-              # app.ini, so point the mailer at the cluster relay the same
-              # way authentik's EMAIL config does: plain SMTP on port 25,
-              # unauthenticated — relay→upstream auth lives inside the relay.
+              # Mailer: env beats the restored app.ini's old relay settings;
+              # cluster smtp-relay, plain SMTP :25, unauthenticated.
               FORGEJO__mailer__SMTP_ADDR: smtp-relay.network.svc.cluster.local
               FORGEJO__mailer__SMTP_PORT: "25"
               FORGEJO__mailer__PROTOCOL: smtp
               FORGEJO__mailer__USER: ""
               FORGEJO__mailer__PASSWD: ""
               FORGEJO__mailer__FROM: Forgejo <noreply@ctec.run>
-              # SECURITY__SECRET_KEY / SECURITY__INTERNAL_TOKEN come from the
-              # forgejo secret via envFrom below (1Password) — the restored DB
-              # is encrypted with the OLD stack's SECRET_KEY (2FA secrets,
-              # PATs), so the same values must be present at startup or the
-              # restored rows cannot be decrypted.
+              # SECRET_KEY/INTERNAL_TOKEN come from the `forgejo` secret —
+              # the restored DB rows are encrypted with these exact values.
             envFrom:
               - secretRef:
                   name: *app

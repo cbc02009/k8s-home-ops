@@ -3,12 +3,9 @@
 
 # Bootstraps cluster-wide Custom Resource Definitions (CRDs) by extracting them
 # from upstream Helm charts and applying them directly with kubectl. The releases
-# below are never reconciled with helmfile apply or helmfile sync — only their
-# CRDs are rendered (via --include-crds) and piped to the cluster.
-#
-# Installing CRDs out-of-band ensures they exist before Flux begins reconciling
-# workloads that reference them, avoiding the need for dependsOn chains on nearly
-# every Kustomization that consumes a CRD-backed resource.
+# CRDs only (rendered via --include-crds, never reconciled as releases):
+# installed out-of-band so they exist before Flux reconciles CRD-backed
+# workloads, avoiding dependsOn chains on every consumer.
 
 helmDefaults:
   args:

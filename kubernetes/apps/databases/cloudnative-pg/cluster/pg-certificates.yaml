@@ -1,19 +1,11 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# User-provided certificates for the CNPG clusters (CNPG "Certificates" docs,
-# cert-manager mode). Two internal CAs live in the cert-manager namespace and
-# are exposed as ClusterIssuers:
-#   pg-ca        — signs server certificates (pg-root-ca root)
-#   pg-client-ca — signs client certificates: app roles via
-#                  components/certificates/pg-client, and the
-#                  streaming_replica replication certificate below
-# Each Cluster's spec.certificates points serverCASecret at its own server
-# leaf secret and clientCASecret at its replication leaf secret: cert-manager
-# stores the issuing CA chain in every issued secret's ca.crt key, which is
-# the only key CNPG reads from those two fields.
-# Clients migrate to certificate auth per-app in follow-up PRs; until then
-# the trailing `host all all all scram-sha-256` default pg_hba rule keeps
-# password clients working (CNPG orders pg_hba: fixed, user rules, default).
+# User-provided CNPG certificates (cert-manager mode). ClusterIssuers in the
+# cert-manager ns: pg-ca (server certs, pg-root-ca root) and pg-client-ca
+# (client certs: components/certificates/pg-client + the replication certs
+# below). serverCASecret/clientCASecret hold leaf secrets whose ca.crt is the
+# CA chain CNPG reads. Password auth keeps working (default pg_hba rule)
+# until per-app certificate migration lands.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -45,9 +37,8 @@ spec:
     group: cert-manager.io
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# postgres: replication client certificate (CN must equal the streaming_replica
-# role so the fixed pg_hba cert rules + cnpg_streaming_replica pg_ident map
-# keep matching). Its ca.crt doubles as the cluster's client CA.
+# Replication client cert — CN must equal the streaming_replica role
+# (pg_hba cert rules + pg_ident map); its ca.crt is the cluster's client CA.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

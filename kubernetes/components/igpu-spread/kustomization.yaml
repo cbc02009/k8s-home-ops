@@ -2,22 +2,11 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-# Adds the `igpu-workload` label + a soft topology spread (one-per-node,
-# ScheduleAnyway) to an app-template HelmRelease's defaultPodOptions, so Intel
-# iGPU workloads distribute across the iGPU nodes instead of bin-packing onto
-# one. Include alongside components/gpu on bjw-s app-template GPU workloads.
-#
-# Requires a bjw-s app-template HR (patches spec.values.defaultPodOptions, which
-# must already exist — it does on any workload requesting the iGPU resourceClaim).
-#
-# Workloads that CANNOT use this component and keep a MANUAL implementation:
-#   - kyoo: uses the zoriya/helm-charts/kyoo chart (not app-template) — flat
-#     pod-spec keys under the controller, no defaultPodOptions. The label +
-#     topologySpreadConstraints live on controllers.transcoder directly.
-#   - memini-embed / memini-rerank / memini-summary / toolhive-embed: LLMKube
-#     Model/InferenceService CRDs, not HelmReleases — a HR-targeted patch can't
-#     reach them. They set podLabels on the CRD; topologySpreadConstraints is
-#     pending defilantech/LLMKube#794 landing in a released chart.
+# Adds the `igpu-workload` label + a soft one-per-node topology spread
+# (ScheduleAnyway) to an app-template HelmRelease's defaultPodOptions, so
+# Intel iGPU workloads distribute across iGPU nodes. Requires app-template
+# (patches spec.values.defaultPodOptions). Non-app-template charts (kyoo)
+# and LLMKube CR workloads keep manual implementations instead.
 patches:
   - target:
       group: helm.toolkit.fluxcd.io

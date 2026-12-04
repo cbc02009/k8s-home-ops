@@ -1,10 +1,9 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
-# Zigbee controller on the Pi. Until the stick is attached and the TODO by-id path below is
-# filled in (from `ls -l /dev/serial/by-id/` on the Pi) the stack fails to deploy - expected.
-# Never use /dev/ttyUSBx-style paths, they drift between boots.
-# MQTT broker is the in-cluster mosquitto LoadBalancer (kubernetes/apps/home/mosquitto,
-# 10.6.0.16:1883, allow_anonymous); Home Assistant autodiscovers over the same broker.
+# Zigbee controller on the Pi. Until the by-id device path below is filled in
+# (`ls -l /dev/serial/by-id/`) the stack fails to deploy - expected. Never use
+# /dev/ttyUSBx-style paths, they drift between boots. MQTT broker is the
+# in-cluster mosquitto LB (10.6.0.16:1883); HA autodiscovers over it.
 services:
   zigbee2mqtt:
     container_name: zigbee2mqtt
@@ -22,13 +21,10 @@ services:
       ZIGBEE2MQTT_CONFIG_FRONTEND_ENABLED: "true"
       ZIGBEE2MQTT_CONFIG_PERMIT_JOIN: "false"
     networks:
-      # Shared network created by 01-traefik (declared external below);
-      # traefik's docker provider watches it, so the zigbee.cnas.dev router
-      # reaches this container by name.
+      # Shared network from 01-traefik; traefik reaches this container by name.
       app:
     labels:
-      # Served as https://zigbee.cnas.dev by 01-traefik (8080 below stays
-      # published for direct LAN access).
+      # Served as https://zigbee.cnas.dev by 01-traefik (8080 kept for direct LAN).
       traefik.enable: "true"
       traefik.http.services.zigbee.loadbalancer.server.port: "8080"
       traefik.http.routers.zigbee.entrypoints: https

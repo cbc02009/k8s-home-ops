@@ -1,18 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/ConfigMap.json
 # "Run external program on torrent completion" hook for the companion-sidecar
-# workflow: keeps metadata sidecar files written next to a .torrent paired with
-# the torrent's payload after download completes.
-#
-# Canonical script lives in a private tooling repo; THIS copy differs from it in
-# exactly one mechanical way: every dollar sign in the script body is doubled
-# because this Kustomization has postBuild.substitute, and Flux runs strict-mode
-# envsubst over every manifest — bare shell expansions in the manifest would
-# fail the build. The pod never sees the doubling: envsubst emits a literal
-# dollar, so the script mounted at /scripts is the plain canonical script.
-# Mounted read-only at /scripts by helmrelease.yaml — ConfigMap files are
-# non-executable, which is why the qBittorrent setting must invoke it via
-# `/bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"`.
+# workflow: pairs metadata sidecar JSON files with their torrent's payload
+# after download completes. Canonical script lives in a private tooling repo;
+# this copy differs only in doubled dollar signs, which postBuild envsubst
+# requires (and un-doubles). Mounted read-only at /scripts; invoke via
+# `/bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"` (ConfigMap files are
+# non-executable).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -22,32 +16,19 @@ metadata:
 data:
   companion-hook.sh: |
     #!/bin/sh
-    # companion-hook.sh — qBittorrent "Run external program on torrent completion" hook.
-    #
-    # Keeps companion sidecar files paired with their torrents: when companion
-    # files for a torrent exist in the watch folder (metadata JSON written next
-    # to the .torrent by a browser userscript), move the finished payload and
-    # those companions into a dedicated subfolder so they don't get lost among
-    # the other downloads. Torrents without companion files are left untouched.
-    #
-    # qBittorrent command (no exec bit needed on ConfigMap mounts):
+    # companion-hook.sh — qBittorrent "Run external program on torrent
+    # completion" hook: moves a finished payload plus its companion sidecar
+    # files (matched as "<name>.json" / "<name>.<suffix>.json", stem fallback)
+    # into a dedicated subfolder; torrents without companions are untouched.
+    # qBittorrent command (no exec bit on ConfigMap mounts):
     #   /bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"
-    #     %N = torrent name; companions are matched as "<name>.json" and
-    #          "<name>.<suffix>.json". Single-file torrents carry the payload
-    #          extension in %N, so the extension-stripped stem is tried as a
-    #          fallback (only when no exact-name companions exist, so torrents
-    #          sharing a stem can't steal each other's files).
-    #     %D = save path
-    #     %I = info hash v1 (only needed for HOOK_REMOVE_TORRENT=1)
-    #
     # Env overrides (set on the qbittorrent container):
-    #   HOOK_WATCH_DIR      watch folder holding .torrent + companions (default /torrents)
-    #   HOOK_DEST_DIR       where payloads + companions land (default /media/downloads/bittorrent/companions)
-    #   HOOK_CLEAN_TORRENT  1 = delete the ingested .torrent from the watch folder (default 0)
-    #   HOOK_REMOVE_TORRENT 1 = also remove the torrent from qbt via the local WebUI API.
-    #                         Requires "Bypass authentication for clients on localhost"
-    #                         enabled in the WebUI. (default 0)
-    #   HOOK_QBT_PORT       qbt WebUI port for the API call (default 8080)
+    #   HOOK_WATCH_DIR      watch folder (default /torrents)
+    #   HOOK_DEST_DIR       destination (default /media/downloads/bittorrent/companions)
+    #   HOOK_CLEAN_TORRENT  1 = delete the ingested .torrent (default 0)
+    #   HOOK_REMOVE_TORRENT 1 = also remove the torrent via local WebUI API
+    #                         (needs WebUI localhost auth bypass; default 0)
+    #   HOOK_QBT_PORT       WebUI port for the API call (default 8080)
 
     set -u
 
@@ -63,9 +44,7 @@ data:
     [ -n "$$NAME" ] && [ -n "$$SAVE" ] || { log "missing args (need name and save path)"; exit 0; }
 
     # --- collect companion files for this torrent ------------------------------
-    # Iterate the watch folder and match on the file stem with case patterns so
-    # torrent names containing glob metacharacters ("[Group] ...") are compared
-    # literally (quoted $$1 in a case pattern is literal, not a character class).
+    # Case-pattern matching keeps glob metacharacters in torrent names literal.
     COMPANIONS=""
     collect() {
         for f in "$$WATCH"/*.json; do

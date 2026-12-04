@@ -23,13 +23,8 @@ spec:
     - name: certificates
       rules:
         - alert: CertManagerCertExpirySoon
-          # Deviates from the upstream mixin, which hardcodes a 21d threshold.
-          # letsencrypt-production uses the `shortlived` ACME profile, which issues
-          # 160h certs, so a fixed 21d window can never be satisfied and the alert
-          # is permanently firing. Scale the threshold to the certificate's actual
-          # validity period instead: 25% of it, which is ~22.5d for the 90d certs
-          # (matching upstream) and ~40h for the 160h ones. cert-manager renews at
-          # 2/3 of the duration, so 25% is never reached by a healthy certificate.
+          # 25%-of-validity threshold (upstream mixin hardcodes 21d, which never
+          # satisfies the shortlived-profile 160h certs and fires permanently).
           expr: |
             avg by (exported_namespace, namespace, name) (
             certmanager_certificate_expiration_timestamp_seconds - time())

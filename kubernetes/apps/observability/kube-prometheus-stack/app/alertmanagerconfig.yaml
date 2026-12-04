@@ -30,10 +30,8 @@ spec:
           - name: alertname
             value: SwarmUIActive
             matchType: =
-      # Mirror every alert into the LLM triage pipeline; it buffers and
-      # correlates the burst itself. continue: true keeps the Discord path
-      # unchanged. (After triage is verified end-to-end, this can be narrowed
-      # by label or severity.)
+      # Mirror every alert into the LLM triage pipeline (continue: true keeps
+      # the Discord path unchanged).
       - receiver: triage
         continue: true
         groupWait: 0s
@@ -57,12 +55,9 @@ spec:
         - name: severity
           value: warning
           matchType: =
-    # A SwarmUI session preempts imgtagger (the resident dGPU tagger,
-    # ex-qwen3.8-27b) off mayne's dGPU, so its deployment/pod down-alerts are
-    # expected for the length of the session. Inhibit the tagger down-family
-    # while the SwarmUIActive sentinel is firing; when SwarmUI is parked
-    # (replicas 0) the sentinel resolves and genuine tagger outages alert
-    # normally.
+    # A SwarmUI session preempts imgtagger off the dGPU (its down-alerts are
+    # expected for the session) — inhibit the tagger down-family while
+    # SwarmUIActive fires; it resolves when SwarmUI parks (replicas 0).
     - sourceMatch:
         - name: alertname
           value: SwarmUIActive

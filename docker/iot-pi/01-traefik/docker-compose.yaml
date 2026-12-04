@@ -1,15 +1,11 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
-# Shared reverse proxy for this instance. The 00- prefix makes doco-cd deploy it
-# first: it creates the `app` network that the other stacks join (external: true),
-# which is how traefik's docker provider reaches the workloads and how
-# zigbee.cnas.dev / zwave.cnas.dev resolve to them. It deploys as its own compose
-# project (doco-cd projects are per-directory, so the 01-/02- stacks keep their
-# names and volumes).
-# TLS: Let's Encrypt via a Cloudflare DNS-01 challenge (CF_DNS_API_TOKEN from the
-# instance external_secrets - same 1Password item as the truenas box); the
-# generated certificate is the *.cnas.dev wildcard. zigbee.cnas.dev and
-# zwave.cnas.dev need Cloudflare A records pointing at the Pi.
+# Shared reverse proxy for this instance, deployed first so the `app` network
+# exists for the other stacks (each directory is its own compose project, so
+# the 01-/02- stacks keep their names and volumes); workloads are reached by
+# container name on it. TLS: Let's Encrypt Cloudflare DNS-01 (CF_DNS_API_TOKEN
+# from the instance external_secrets); *.cnas.dev wildcard. zigbee/zwave need
+# Cloudflare A records pointing at the Pi.
 configs:
   traefik-config:
     file: ./config/traefik.yaml

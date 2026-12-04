@@ -23,9 +23,8 @@ spec:
         enabled: true
         storageClassName: ceph-block
         size: 50Gi
-      # 90d never engaged in practice: the disk fills long before data ages
-      # out (ingest ~1.2GB/day on-disk vs 50Gi capacity). 30d is the largest
-      # window this PVC can hold with headroom.
+      # 30d = largest window this PVC holds with headroom (the disk fills
+      # long before data ages out).
       retentionPeriod: 30d
       route:
         enabled: true
@@ -45,10 +44,9 @@ spec:
           memory: 640Mi
         limits:
           memory: 1.25Gi
-      # tolerate the dGPU taint so the agent lands on mayne and its journal
-      # (talos UDP 6050/6051) is captured remotely; must live in the chart
-      # values, not a kustomize patch, or the next helm upgrade re-renders
-      # the DaemonSet and wipes it
+      # Tolerate the dGPU taint so the agent lands on mayne and captures its
+      # talos journal sockets (6050/6051); must be chart values — a kustomize
+      # patch is wiped by the next helm upgrade.
       tolerations:
         - key: llm-workload
           operator: Exists
@@ -135,9 +133,7 @@ spec:
             source: |
               .log = parse_json(.message) ?? .message
               del(.message)
-              # static-per-pod kubernetes metadata is pure volume: node labels,
-              # pod annotations and image digests add ~2KB to every log line
-              # while never being queried
+              # static-per-pod kubernetes metadata: pure volume, never queried
               del(.kubernetes.node_labels)
               del(.kubernetes.pod_annotations)
               del(.kubernetes.namespace_labels)
@@ -145,23 +141,15 @@ spec:
               del(.kubernetes.container_id)
               del(.kubernetes.container_image_id)
           # drop the highest-volume noise before it reaches VL storage:
-          # - raw MCP JSON-RPC traffic: toolhive stdio servers tee their
-          #   protocol stream to container stdout, so every request/response
-          #   payload (up to ~29KB/line for github-mcp tool results) lands in
-          #   the log file; such entries have no msg/level/time fields
-          # - rook-ceph debug/info chatter (mgr module INFO, cluster-log DBG);
-          #   WRN/ERR module lines and [INF] health lines still pass
-          # - kguardian-broker per-second "Inserted 0 new events" no-op lines
-          #   (the chart has no log-level env passthrough; real "Inserted N"
-          #   lines with N>0 are kept)
+          # - raw MCP JSON-RPC traffic (no msg/level/time fields)
+          # - rook-ceph debug/info chatter (WRN/ERR + [INF] health still pass)
+          # - kguardian-broker "Inserted 0 new events" no-ops (N>0 kept)
           prune_noise:
             type: filter
             inputs:
               - parser
-            # keep-condition: drop when ANY noise rule matches; folded scalar
-            # (`>-`) because VRL conditions must be a single physical line,
-            # and to_string()/?? coercions because the type checker sees .log
-            # as any (string or parsed object)
+            # keep-condition: drop when ANY noise rule matches (folded scalar:
+            # VRL conditions must be one line; to_string()/??: .log is any)
             condition: >-
               !( (is_object(.log) && !exists(.log.msg) && !exists(.log.time) && !exists(.log.level)
               && (exists(.log.result) || exists(.log.method) || exists(.log.params) || exists(.log.error)))
@@ -208,8 +196,7 @@ spec:
               .message = parse_json(.msg) ?? .msg
               del(.msg)
               del(."talos-time")
-              # KmsgLogConfig cannot carry extraTags, so tag with the node this
-              # agent runs on (injected by the vector chart in Agent mode)
+              # KmsgLogConfig can't carry extraTags -> tag with this node
               node_name, err = get_env_var("VECTOR_SELF_NODE_NAME")
               if err == null {
                 .hostname = node_name
