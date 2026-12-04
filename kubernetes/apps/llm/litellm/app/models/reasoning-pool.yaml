@@ -56,8 +56,15 @@
 #             lands on flagship glm-5.3 (bundle blended ~$1.0/M) instead
 #             of jumping straight to the 4x order-4 rungs. maxpar 1 -
 #             the wallet is finite; burning it is wanted, it is prepaid
-#             and expires. MERGE GATE: do not merge before the
-#             paygo_api_key field exists in the zai 1Password item.
+#             and expires. WALLET SIZE (user-confirmed 2026-12-03): Trial
+#             Pack, 20M tokens blended / $19.90, 3-month validity - at
+#             maxpar 1 overflow this is weeks of capacity, and after
+#             exhaustion the rung 402s -> cooldown -> order 4 resumes
+#             (self-limiting). MERGE GATE: do not merge before the
+#             paygo_api_key field exists in the zai 1Password item
+#             (user confirmed added 2026-12-03; the env lands on the
+#             next ESO refresh cycle, <= 12h, and Reloader rolls
+#             litellm on the secret change).
 #   Order 4 — gemini-4-argon: 2.00x burn but the only 1M-class deep rung, with
 #             a 95% cached-input discount on a 94%-cached lane. Last-resort
 #             long-context rung alongside kimi; fires only in total cooldown.
