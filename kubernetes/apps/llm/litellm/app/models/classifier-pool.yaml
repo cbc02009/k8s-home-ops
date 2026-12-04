@@ -1,50 +1,44 @@
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# classifier-pool: where the auto router's complexity classifier runs -
-# a busy 4090 must never stall the per-ask tier calls, so the whole
-# path stays cloud-only (2026-11-24).
-# 2026-12-02: beam-free (order 1) 410-deprecated upstream
-# (ModelDeprecated -> beam-contributor, contributor tier = banned), so
-# the lane's only zero-burn rung died and every verdict failed over to
-# the floor or the default-model path. glm-5.3-flash is promoted to
-# order 1 and a deepseek-v4.1-flash floor joins at order 2.
-#   glm-5.3-flash       (order 1, weight 1)  Paid no-training Go rung,
-#     cheapest fresh-input effective cost (0.20/1M in at 1.33x
-#     multiplier), bench 0.952, reasoning_effort: none keeps verdicts
-#     ~1-2s, max_parallel_requests: 2.
-#   deepseek-v4.1-flash (order 2, weight 1)  Floor, drawn only when
-#     order 1 cools: schema-clean verdicts gate-tested 2026-11-22
-#     (memini lane: ~1.5s, reasoning_tokens 0, effort none), 1.2x
-#     multiplier, 1M ctx, max_parallel_requests: 2.
-# Why NO Z.AI rung (2026-12-02 max-drain push): the coding endpoint
-# accepts reasoning_effort: none but does not obey it - verdict probes
-# measured 259-611 reasoning tokens at 4.4-8.2s (vs ~1-2s here), this
-# call gates every auto user-turn behind a 20s timeout whose breaker
-# (300s cooldown) pins ALL auto traffic to the default model, and the
-# credit gain would be ~3 credits/day - rounding error next to
-# cheap-pool's drain lever. Speed risk wins; Z.AI burn lives in
-# cheap-pool and implementation-pool.
-# v1.109.1 semantics (unchanged): classifier calls go out with
+# Where the auto router's complexity classifier runs: a busy 4090 must
+# never stall the per-ask tier calls, so the whole path stays cloud-only
+# (2026-11-24). 2026-12-02 rebuild: beam-free (order 1) 410-deprecated
+# upstream and every verdict failed over to the floor, so glm-5.3-flash
+# was promoted to order 1 and a deepseek-v4.1-flash floor joined at
+# order 2:
+#   glm-5.3-flash       (order 1, w1)  paid no-training Go rung, cheapest
+#     fresh-input effective cost (0.20/1M in at 1.33x), bench 0.952;
+#     reasoning_effort: none keeps verdicts ~1-2s.
+#   deepseek-v4.1-flash (order 2, w1)  floor, drawn only when order 1
+#     cools: schema-clean verdicts gate-tested 2026-11-22 (memini lane:
+#     ~1.5s, reasoning_tokens 0, effort none), 1.2x burn.
+# Why NO Z.AI rung (2026-12-02 max-drain push): the coding endpoint accepts
+# reasoning_effort: none but does not obey it (verdict probes 259-611
+# reasoning tokens at 4.4-8.2s vs ~1-2s), this call gates every auto
+# user-turn behind a 20s timeout whose breaker (300s cooldown) pins ALL
+# auto traffic to the default model, and the credit gain would be ~3
+# credits/day - speed risk wins; Z.AI burn lives in cheap-pool and
+# implementation-pool.
+# Semantics (v1.109.1, unchanged): classifier calls go out with
 # num_retries=0 and disable_fallbacks=True, so a failed draw is NOT
 # escalated within the request - the order ladder matters only across
 # requests, once a member is in cooldown. The 20s budget covers verdict
-# latency; the timeout-only circuit breaker (300s cooldown, then
-# classifier_fallback) is the only thing that can pin traffic away from
-# this pool. A 400 - notably headerless Go traffic; 400s never cool a
-# member down - fails that one verdict to cheap-pool via
-# classifier_fallback (complexity_router_default_model), strictly
-# better than the pre-split state where the same traffic was classified
-# BY the 27B.
-# Measured 2026-11-19 (hermes key, live proxy, 2048/8192 budget): the
-# then-free rungs returned schema-clean tier verdicts 9/9 at 2.9-5.8s;
-# at a 64-token budget the whole budget burns on reasoning content - the
-# pool relies on the classifier's normal (unbudgeted) output ceiling,
-# and the 20s timeout bounds a pathological CoT, not a token cap.
-# Measured 2026-12-02 (this rebuild): glm-5.3-flash verdicts ~1-2s;
-# deepseek verdict probe 1.1s via memini-pool, tier+score parsed clean.
-# Data policy: both rungs are no-training Go pool ids (glm-5.3-flash
-# 0-day retention, deepseek 0 days*); free endpoints that train on
-# request data (Iceman/Muse Contributor) stay excluded.
+# latency; the timeout-only circuit breaker is the only thing that can pin
+# traffic away from this pool. A 400 - notably headerless Go traffic, which
+# never cools a member - fails that one verdict to cheap-pool via
+# classifier_fallback (complexity_router_default_model).
+# Measured 2026-11-19 (hermes key, 2048/8192 budget): the then-free rungs
+# returned schema-clean tier verdicts 9/9 at 2.9-5.8s; at a 64-token budget
+# the whole budget burns on reasoning content - the pool relies on the
+# classifier's normal output ceiling, and the 20s timeout bounds a
+# pathological CoT, not a token cap. Measured 2026-12-02 (this rebuild):
+# glm-5.3-flash verdicts ~1-2s; deepseek verdict probe 1.1s via
+# memini-pool, tier+score parsed clean.
+# Data policy: both rungs are no-training Go pool ids (glm-5.3-flash 0-day
+# retention, deepseek 0 days*); free endpoints that train on request data
+# (Iceman/Muse Contributor) stay excluded.
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -75,14 +69,12 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
-
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02: the floor moves off the dead beam pattern - deepseek is
-# the only Go rung with a live structured-output gate pass (1.1s
-# verdict probe via memini-pool, tier+score parsed clean, effort none,
-# reasoning_tokens 0). Drawn only when order 1 is in cooldown.
-
+# 2026-12-02: the floor moves off the dead beam pattern - deepseek is the
+# only Go rung with a live structured-output gate pass (1.1s verdict probe
+# via memini-pool, tier+score parsed clean, effort none, reasoning_tokens
+# 0). Drawn only when order 1 is in cooldown.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -109,10 +101,9 @@ spec:
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
-    # 2026-11-20 fix: cache_read was 6e-09 (= $0.006/M, 10x low). The
-    # under-pricing is material because ~94% of deepseek's traffic is
-    # cache-read (94,597 of 100,757 tok on the 11-18 bench). List price
-    # is $0.06/M = 6e-08.
+    # cache_read_input_token_cost is the real $0.06/M list price (6e-08; was 6e-09,
+    # 10x low until 2026-11-20 - material because ~94% of deepseek traffic is
+    # cache-read on the 11-18 bench).
     extra:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06

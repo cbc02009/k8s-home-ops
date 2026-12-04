@@ -31,7 +31,7 @@ spec:
               limits:
                 memory: 896Mi
             env:
-              # envsubst expands ${LITELLM_API_KEY} in config.yaml (see below).
+              # envsubst expands ${LITELLM_API_KEY} in config.yaml.
               - name: LITELLM_API_KEY
                 valueFrom:
                   secretKeyRef:
@@ -42,94 +42,71 @@ spec:
               - -c
               - |
                 set -euo pipefail
-                # git is needed for the git-config/clone setup below (alpine
-                # ships without it); openssh-client provides the ssh binary
-                # (both clone paths now go over SSH); gettext provides
-                # envsubst.
+                # git + openssh-client for the clone/config setup below;
+                # gettext provides envsubst.
                 apk add --no-cache gettext git openssh-client >/dev/null
-                # The kopiur mover reads this PVC as uid 10000 (shared kopiur
-                # component). Files left by pre-s6 root-running image
-                # generations (e.g. /opt/data/.bash_history) and by the
-                # since-removed code-server sidecar (uid 1000) are owned by
-                # other uids, and the app image's stage2 hook deliberately
-                # only chowns its known subpaths, never the volume top
-                # level — so the mover hit PermissionDenied on snapshot.
-                # Repair the whole tree up front; the per-file chowns below
-                # keep files written by this script aligned too.
+                # The kopiur mover reads this PVC as uid 10000; files left
+                # by older root/uid-1000 image generations would break its
+                # snapshot, and the image stage2 hook never chowns the
+                # volume top level - repair the whole tree up front.
                 chown -R 10000:10000 /opt/data
                 cp /tmp/config.yaml /opt/data/config.yaml
-                # Expand env-var references from the pod env before hermes
-                # reads the config. v0.21.5 stopped expanding LITELLM_API_KEY
-                # in provider values at config-load time, which broke model
-                # calls with 401s from LiteLLM. envsubst has access to the
-                # same env (LITELLM_API_KEY is injected via the hermes secret
-                # envFrom). No dollar-brace literals in this script on
-                # purpose: the hermes kustomization runs strict flux postBuild
-                # substitution and any unescaped one fails the whole build
-                # (configmap.yaml shows the double-dollar escape convention
-                # for values that must survive it).
+                # Expand dollar-brace refs from the pod env before hermes
+                # reads the config (v0.21.5 stopped expanding LITELLM_API_KEY
+                # at config-load time -> LiteLLM 401s). No dollar-brace
+                # literals in this script on purpose: strict flux postBuild
+                # substitution fails the whole build on an unescaped one
+                # (configmap.yaml shows the double-dollar escape
+                # convention).
                 envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
                 mv /opt/data/config.yaml.tmp /opt/data/config.yaml
                 chown 10000:10000 /opt/data/config.yaml
 
-                # Configure git for the mahoro-ai sockpuppet account.
-                # Both git hosts authenticate over SSH with the same deploy
-                # key (projected read-only at /opt/data/.ssh — see the
-                # git-ssh persistence below). Use HOME=/opt/data so
-                # the app container (which also uses HOME=/opt/data)
-                # inherits the config from the PVC.
+                # Configure git for the mahoro-ai sockpuppet account; both
+                # git hosts authenticate over SSH with the same deploy key
+                # (projected read-only at /opt/data/.ssh - git-ssh below).
+                # HOME=/opt/data so the app container inherits the config
+                # from the PVC.
                 export HOME=/opt/data
                 git config --global user.name "mahoro-ai"
                 git config --global user.email "354213225+mahoro-ai@users.noreply.github.com"
                 git config --global init.defaultBranch main
-                # Set (not --add): --add appends on every boot and the
-                # multivalued key accumulated dozens of identical entries;
-                # set replaces the list and self-heals old duplicates.
+                # Set (not --add): --add appends duplicates on every boot;
+                # set replaces and self-heals.
                 git config --global safe.directory '*'
-                # Both git hosts over SSH: rewrite every https:// remote of
-                # the two hosts to its scp form and point git's ssh at the
-                # deploy key. The key is a read-only projection (never on
-                # the PVC, never in env); known_hosts pins github.com's
-                # published host keys and ssh.git.ctec.run's served key
-                # (StrictHostKeyChecking=yes, no accept-new path) and
-                # IdentitiesOnly stops ssh offering other local keys. A
-                # deploy key is useless against either REST API, so no
-                # session can repurpose it as an API token — API work goes
-                # through the toolhive github-mcp / forgejo-mcp servers.
+                # Both git hosts over SSH: rewrite https:// remotes to scp
+                # form and point git's ssh at the deploy key (read-only
+                # projection, never on the PVC or in env; known_hosts pins
+                # both hosts, StrictHostKeyChecking=yes, IdentitiesOnly). A
+                # deploy key is useless against either REST API - API work
+                # goes through the toolhive github-mcp / forgejo-mcp servers.
                 git config --global core.sshCommand 'ssh -i /opt/data/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/data/.ssh/known_hosts -o StrictHostKeyChecking=yes'
                 git config --global url.git@github.com:.insteadOf 'https://github.com/'
                 git config --global url.git@ssh.git.ctec.run:.insteadOf 'https://git.ctec.run/'
-                # Host-scoped identity: repos on git.ctec.run commit as the
-                # Forgejo mahoro-ai account (nas-ops convention address), everything else
-                # keeps the GitHub sockpuppet identity above. The includeIf
-                # globs match any repo whose remote is that host — https
-                # URLs (as stored in the clone's config; insteadOf rewrites
-                # apply at transport time only), scp form, and ssh:// form;
-                # the single-quoted keys survive the shell, and git config
-                # makes the writes idempotent across restarts.
+                # Host-scoped identity: git.ctec.run repos commit as the
+                # Forgejo mahoro-ai address, everything else as the GitHub
+                # sockpuppet above. includeIf globs match any repo whose
+                # remote is that host (https/scp/ssh:// forms; insteadOf
+                # applies at transport time only).
                 git config --global 'includeIf.hasconfig:remote.*.url:https://git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
                 git config --global 'includeIf.hasconfig:remote.*.url:git@ssh.git.ctec.run:**.path' /opt/data/.gitconfig-forgejo
                 git config --global 'includeIf.hasconfig:remote.*.url:ssh://git@ssh.git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
                 printf '[user]\n\tname = mahoro-ai\n\temail = mahoro-ai@ctec.run\n' > /opt/data/.gitconfig-forgejo
                 chown 10000:10000 /opt/data/.gitconfig 2>/dev/null || true
                 chown 10000:10000 /opt/data/.gitconfig-forgejo 2>/dev/null || true
-                # The hermes gateway overrides the pod-level HOME=/opt/data
-                # with /opt/data/home for the sessions it spawns, so git run
-                # from a session reads /opt/data/home/.gitconfig (which is
-                # empty) and sees no identity, no credential helper, and no
-                # includeIf. Bridge the scopes with a one-line include so
-                # session-side git behaves exactly like pod-side git.
+                # The gateway overrides HOME to /opt/data/home for spawned
+                # sessions, whose .gitconfig is empty - bridge the scopes
+                # with a one-line include so session-side git behaves like
+                # pod-side git.
                 mkdir -p /opt/data/home
                 git config --file /opt/data/home/.gitconfig include.path /opt/data/.gitconfig
                 chown 10000:10000 /opt/data/home/.gitconfig 2>/dev/null || true
 
-                # Clone the home-ops repo if it isn't already present. The
-                # insteadOf rewrite above turns the https URL into
-                # git@github.com:, and GIT_SSH_COMMAND (which overrides the
-                # global core.sshCommand for this one invocation) points at
-                # this container's own projection at /run/hermes-git-ssh:
-                # the key is deliberately not mounted into the PVC here,
-                # because the chown -R below must never touch the read-only
+                # Clone the home-ops repo if absent. GIT_SSH_COMMAND
+                # (overrides global core.sshCommand for this one call)
+                # points at this container's own projection at
+                # /run/hermes-git-ssh - deliberately not mounted into the
+                # PVC so the chown -R below never touches the read-only
                 # projection.
                 mkdir -p /opt/data/workspace
                 if [[ ! -d /opt/data/workspace/k8s-home-ops/.git ]]; then
@@ -139,12 +116,10 @@ spec:
                 fi
                 chown -R 10000:10000 /opt/data/workspace/k8s-home-ops 2>/dev/null || true
 
-                # Clone the nas-ops repo (Forgejo on git.ctec.run) if it
-                # isn't already present. Same shape as the clone above: the
-                # insteadOf rewrite turns the https URL into the scp form,
-                # and GIT_SSH_COMMAND points at this container's own
-                # projection (the global core.sshCommand path /opt/data/.ssh
-                # exists only in the app container).
+                # Clone the nas-ops repo (Forgejo on git.ctec.run) if
+                # absent - same shape as the clone above (the global
+                # core.sshCommand path /opt/data/.ssh exists only in the app
+                # container).
                 if [[ ! -d /opt/data/workspace/nas-ops/.git ]]; then
                   GIT_SSH_COMMAND="ssh -i /run/hermes-git-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/hermes-git-ssh/known_hosts -o StrictHostKeyChecking=yes" \
                     git clone --filter=blob:none https://git.ctec.run/cbc02009/nas-ops.git /opt/data/workspace/nas-ops \
@@ -152,15 +127,13 @@ spec:
                 fi
                 chown -R 10000:10000 /opt/data/workspace/nas-ops 2>/dev/null || true
 
-                # Install the memini memory-provider plugin from the upstream
-                # standalone mirror eleboucher/memini-hermes (a release-synced
-                # copy of integrations/hermes/plugin/memini — the blessed
-                # owner/repo form). Pinned to a commit, guarded by a .ref
-                # marker so normal restarts stay offline and it only refetches
-                # when the pin changes. The mirror is untagged, so bump this
-                # SHA by hand. The handle_tool_call **kwargs fix landed in
-                # v0.7.29; revisit tag-tracking (renovate github-tags) only if
-                # the mirror ever starts cutting tags.
+                # Install the memini memory-provider plugin from the
+                # standalone mirror eleboucher/memini-hermes (release-synced
+                # copy of integrations/hermes/plugin/memini). Pinned to a
+                # commit with a .ref marker so restarts stay offline and
+                # refetch only when the pin changes; the mirror is untagged,
+                # so bump the SHA by hand (handle_tool_call **kwargs fix
+                # landed in v0.7.29).
                 MEMINI_PLUGIN_REF=ad5e12b3ade70e0afaa011513aa97920d2b66b46
                 PLUGIN_DIR=/opt/data/plugins/memini
                 if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
@@ -177,34 +150,22 @@ spec:
                   fi
                 fi
 
-                # Apply the in-repo per-profile namespace patch to the pinned
-                # plugin (idempotent: a no-op when its marker comment is
-                # already present, a warning when the upstream anchor moved).
-                # Fetched from this repo, so a pin bump above (which
-                # refetches the upstream file) is followed by an automatic
-                # re-apply of this same reviewed patch. A failed fetch or
-                # apply leaves the upstream plugin untouched, which is
-                # today's behavior: one shared namespace for all profiles.
+                # Apply the in-repo per-profile namespace patch to the
+                # pinned plugin (idempotent; fetched from this repo, so a
+                # pin bump above re-applies the same reviewed patch; a
+                # failed fetch/apply leaves the upstream plugin untouched).
                 apk add --no-cache python3 >/dev/null
                 if [ -f "$PLUGIN_DIR/__init__.py" ]; then
                   if wget -qO /tmp/memini-per-profile-ns.py "https://raw.githubusercontent.com/cbc02009/k8s-home-ops/main/kubernetes/apps/llm/hermes/app/memini-per-profile-namespace.py"; then
                     python3 /tmp/memini-per-profile-ns.py || echo "WARN: per-profile namespace patch failed to apply; keeping the upstream plugin"
                     chown -R 10000:10000 "$PLUGIN_DIR" 2>/dev/null || true
-                    # The patch above reaches only the shared copy, but
-                    # every named profile carries its own clone of the
-                    # plugin dir (profile creation copies the parent's
-                    # plugins/ once), and discovery prefers the scope's
-                    # own user plugins dir — so a stale clone shadows the
-                    # patched shared file. Clones made before the
-                    # per-profile-namespace patch landed run pre-patch
-                    # code that files every profile's memories into the
-                    # shared "hermes" catch-all instead of its own
-                    # <base>/<profile> sub-namespace. Re-run the same
-                    # idempotent patcher over each clone on boot: the v2
-                    # marker short-circuits, a v1 block is stripped and
-                    # replaced, and a moved upstream anchor leaves the
-                    # copy untouched (warning only). New clones need no
-                    # entry here — they inherit the patched shared copy.
+                    # Each profile carries its own clone of the plugin dir
+                    # (copied once at profile creation) and discovery
+                    # prefers the scope's own plugins dir - a stale clone
+                    # shadows the patched shared file. Re-run the same
+                    # idempotent patcher over each clone on boot (v2 marker
+                    # short-circuits, v1 block replaced, moved anchor = no-op
+                    # warning); new clones inherit the patched shared copy.
                     if [ -f /tmp/memini-per-profile-ns.py ]; then
                       for plugin_init in /opt/data/profiles/*/plugins/memini/__init__.py; do
                         [ -f "$plugin_init" ] || continue
@@ -224,56 +185,39 @@ spec:
               tag: v0.23.5@sha256:bc79a80fc9cb97521f4380c5d5b2ad88e2469e50fc1d5027339bbb42cc206854
             args: ["gateway", "run"]
             env:
-              # The memini plugin (memini-hermes ad5e12b3) reads
-              # MEMINI_BASE_URL; MEMINI_URL was ignored and it dialed its
-              # http://localhost:8080 default (connection refused on every
-              # call). .svc.local is also not served by this cluster's
-              # CoreDNS (search domains are *.svc.cluster.local).
+              # The memini plugin reads MEMINI_BASE_URL (MEMINI_URL was
+              # ignored -> localhost dial). .svc.local is not served by this
+              # cluster's CoreDNS (search domains *.svc.cluster.local).
               MEMINI_BASE_URL: http://memini.llm.svc.cluster.local:8080
-              # The gateway multiplexes every profile through one process,
-              # and a routed profile's .env is never loaded into
-              # os.environ. The in-repo plugin patch
-              # (app/memini-per-profile-namespace.py, applied by the init
-              # container below) derives each profile's namespace by
-              # convention instead: <this value>/<profile-name> from the
-              # framework-passed agent_identity — no per-profile env map to
-              # keep in sync (the previous MEMINI_NAMESPACE_<PROFILE> map
-              # missed containers and never produced a routed-profile
-              # write). Every profile keeps the shared "hermes" root as an
-              # ancestor: durable facts stored at the root (and in the home
-              # leg) cascade down to each profile, while each profile's own
-              # transcripts live in its own child namespace instead of one
-              # shared catch-all. MEMINI_NAMESPACE_<PROFILE> remains an
-              # optional per-profile override honored by the same patch.
+              # The gateway multiplexes every profile through one process
+              # and a routed profile's .env never loads into os.environ; the
+              # in-repo plugin patch derives each profile's namespace by
+              # convention: <this value>/<profile-name>. Every profile keeps
+              # the shared "hermes" root as an ancestor (root + home-leg
+              # facts cascade down); transcripts live in each profile's own
+              # child namespace. MEMINI_NAMESPACE_<PROFILE> stays an
+              # optional override honored by the same patch.
               MEMINI_NAMESPACE: hermes
-              # Shared home leg: personal/user-level facts (the
-              # personal/cbc02009 namespace) merge into every profile's
-              # recall on both the read and write sides. The hermes key
-              # carries no server-side home binding, so this client-side
-              # value is authoritative.
+              # Shared home leg: personal/user-level facts (personal/
+              # cbc02009) merge into every profile's recall on both sides;
+              # the hermes key has no server-side home binding, so this
+              # client-side value is authoritative.
               MEMINI_HOME: personal/cbc02009
               HERMES_HOME: /opt/data
               HOME: /opt/data
               TZ: ${CONFIG_TZ}
-              # Managed scope: the projected /etc/hermes-managed volume (see the
-              # persistence block below) carries the admin .env + config overlay
-              # that Hermes applies LAST with override to every profile's secret
-              # scope and config — the one lever that reaches launch AND all
-              # routed profiles, including profiles created later. Pointing
-              # HERMES_MANAGED_DIR at a separate path (instead of replacing the
-              # image's own /etc/hermes) keeps chromium-executable-path and
-              # image-provenance.json visible. The CAMOFOX_URL pod-env line is
-              # gone: it only ever served the launch profile, because routed
-              # profiles' scopes are built from their own .env (+ managed
-              # overlay) and never fall back to the process env.
+              # Managed scope: the projected /etc/hermes-managed volume
+              # carries the admin .env + config overlay Hermes applies LAST
+              # with override to every profile's scope (launch + all routed
+              # profiles, including later ones). A separate path (not the
+              # image's /etc/hermes) keeps chromium-executable-path and
+              # image-provenance.json visible.
               HERMES_MANAGED_DIR: /etc/hermes-managed
               SEARXNG_URL: http://searxng.default.svc.cluster.local:8080
-              # The Webapp (browser-hosted Desktop workspace) is served by
-              # this gateway process on a non-loopback bind, so it engages
-              # the sign-in gate. It has no auth provider of its own: it
-              # uses the dashboard's OIDC config, which must therefore be
-              # present here or the Webapp stays off. Public PKCE client,
-              # so no client secret is needed.
+              # The Webapp (browser-hosted Desktop workspace) engages the
+              # sign-in gate and has no auth provider of its own: it uses
+              # the dashboard's OIDC config, which must be present here.
+              # Public PKCE client, no client secret needed.
               HERMES_DASHBOARD_OIDC_CLIENT_ID:
                 valueFrom:
                   secretKeyRef:
@@ -290,27 +234,25 @@ spec:
             resources:
               requests:
                 cpu: 100m
-                # Steady-state RSS is ~1Gi but concurrent sessions across all
-                # profiles burst multi-GB. Sized to the observed peak band.
+                # Steady-state RSS ~1Gi; concurrent sessions across profiles
+                # burst multi-GB. Sized to the observed peak band.
                 memory: 4Gi
               limits:
-                # OOM history: 8.5Gi (2026-11-30, cadvisor peak 8.48Gi), then
-                # 12Gi (2026-12-02, jumped ~3.9Gi -> >=12.9Gi inside one 15s
-                # scrape - a sub-15s allocation storm). 16Gi keeps the node
-                # safe; a recurrence here means the workload side (runaway
+                # OOM history: 8.5Gi (2026-11-30) then 12Gi (2026-12-02,
+                # sub-15s allocation storm) both breached. 16Gi keeps the
+                # node safe; a recurrence means the workload side (runaway
                 # execute_code cells) needs stream/chunk fixes, not padding.
                 memory: 16Gi
             ports:
-              # The gateway's single HTTP listener. With webapp.enabled in
-              # config.yaml it serves the Webapp on 9120 instead of the
-              # API-server port (8642).
+              # The gateway's single HTTP listener; with webapp.enabled it
+              # serves the Webapp on 9120 instead of the API port (8642).
               - containerPort: &port 9120
                 name: webapp
                 protocol: TCP
           dashboard:
             image: *image
             env:
-              # The gateway's listener moved to the Webapp port.
+              # The gateway listener moved to the Webapp port.
               GATEWAY_HEALTH_URL: http://localhost:9120
               TZ: ${CONFIG_TZ}
               HERMES_DASHBOARD_PUBLIC_URL: https://hermes-dash.ctec.run
@@ -363,8 +305,8 @@ spec:
           - backendRefs:
               - identifier: app
                 port: webapp
-            # The Webapp holds long-lived chat WebSockets open; don't let
-            # the gateway's request timeout cut them.
+            # Long-lived chat WebSockets - don't let the gateway request
+            # timeout cut them.
             timeouts:
               request: 0s
     persistence:
@@ -379,13 +321,10 @@ spec:
         globalMounts:
           - path: /tmp/config.yaml
             subPath: config.yaml
-      # The managed scope (HERMES_MANAGED_DIR above): one projected volume
-      # carrying the admin .env (Secret hermes-managed-env, from the
-      # ExternalSecret in managed-scope.yaml — the camofox server key plus the
-      # cluster-internal camofox/searxng URLs) and the admin config overlay
-      # (ConfigMap hermes-managed-config: web.search_backend=searxng,
-      # web.extract_backend=keenable). Mounted read-only; the app container
-      # only reads it. The image's own /etc/hermes stays untouched, so
+      # The managed scope (HERMES_MANAGED_DIR above): projected volume
+      # carrying the admin .env (Secret hermes-managed-env, managed-scope.yaml)
+      # and the admin config overlay (ConfigMap hermes-managed-config).
+      # Mounted read-only; the image's own /etc/hermes stays untouched, so
       # chromium-executable-path and image-provenance.json keep working.
       managed-scope:
         type: projected
@@ -406,19 +345,15 @@ spec:
             app:
               - path: /etc/hermes-managed
                 readOnly: true
-      # The GitHub deploy key material, projected into one read-only
-      # volume: the private key (Secret hermes-git-ssh, filled by the
-      # ExternalSecret in git-ssh.yaml from the 1Password item
-      # "mahoro-ai deploy key"; the source is optional so the pod can
-      # still boot before that item exists — the file then appears in
-      # place, no restart needed, once the secret syncs) and the pinned
-      # host keys of both git hosts (hermes-ssh-known-hosts). The key file is
-      # 0400: the pod's fsGroup (10000) gets group-read added by the
-      # kubelet, which is exactly what the hermes process (uid/gid 10000)
-      # needs. The init container receives the same content at a path
-      # outside /opt/data so the `chown -R /opt/data` above never touches
-      # this read-only projection (and its clone uses /run/hermes-git-ssh
-      # via GIT_SSH_COMMAND).
+      # The deploy-key material, projected read-only: the private key
+      # (Secret hermes-git-ssh, from the 1Password item "mahoro-ai deploy
+      # key"; source optional so the pod boots before the item exists and
+      # the file appears in place once synced) and the pinned host keys of
+      # both git hosts (hermes-ssh-known-hosts). The key file is 0400 (the
+      # kubelet adds group-read for fsGroup 10000, which is what the hermes
+      # process needs); the init container gets the same content at a path
+      # outside /opt/data so the chown -R above never touches this
+      # projection.
       git-ssh:
         type: projected
         sources:
