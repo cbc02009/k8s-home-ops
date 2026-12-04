@@ -6,6 +6,7 @@ resources:
   - ./helmrelease.yaml
   - ./helmrelease-postgres-ai.yaml
   - ./helmrelease-postgres-immich.yaml
+  - ./helmrelease-postgres-forgejo.yaml
   - ./externalsecret.yaml
   - ./ocirepository.yaml
 commonLabels:
