@@ -243,6 +243,20 @@
 #   the probe lane for bundle billing (this lane 401s harmlessly until
 #   the 1Password field lands). PROBE-FIRST applies to all four lanes:
 #   bench gated on proxy-level 200s after flux converges.
+#   2026-12-05 cycle (user-approved in chat): registered
+#   eval-deepseek-v4.1-flash (candidate), eval-gemini-4-argon (candidate)
+#   and eval-qwen3.8-max (reference). Bench questions: (a) glm-5.3-flash
+#   vs deepseek-v4.1-flash for the coding/implementation drought rail -
+#   third-party aggregates (BenchLM 70.3 vs 57.8 overall, 77.6 vs 61.3
+#   coding) CONTEST the in-house 10-item result (GLM flash 0.952), so a
+#   properly-sized head-to-head decides; (b) gemini-4-argon vs
+#   qwen3.8-max for frontier-pool order 1 (max is mid-frontier #36/218
+#   third-party; argon is our bench ceiling at 100%). The muse-spark
+#   1.2/1.3 cycle closed 2026-12-04, so this PR re-activates the fixture
+#   (models/kustomization.yaml line) for this cycle; the muse reference
+#   lanes (eval-mimo-v2.6-flash, eval-zai-paygo-glm-5.3) stay registered
+#   as free comparators. PROBE-FIRST on all three new lanes (proxy-level
+#   200 after flux converges) before any suite row is recorded.
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
@@ -664,3 +678,112 @@ spec:
       input_cost_per_token: 1.4e-06
       output_cost_per_token: 4.4e-06
       cache_read_input_token_cost: 2.6e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-05 flash-vs-deepseek cycle CANDIDATE: deepseek-v4.1-flash as a pinned
+# individual deployment - the third-party-contested coding partner for
+# glm-5.3-flash (BenchLM 2026-12-04: DeepSeek flash 70.3 overall / 77.6 coding
+# vs GLM flash 57.8 / 61.3, non-overlapping intervals; our 10-item subset
+# scored GLM flash 0.952 in the OPPOSITE direction). Bench question: which id
+# carries the coding/implementation drought rail. cap 200 -> 1.20x burn;
+# $0.30/$1.20 list, cache read $0.06 -> effective $0.36/$1.44/$0.072 per 1M.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-deepseek-v4.1-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-deepseek-v4.1-flash
+  proxyRef: litellm
+  params:
+    model: opencode_go/deepseek-v4.1-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-05 frontier-primary cycle CANDIDATE: gemini-4-argon as the
+# replacement candidate for the frontier-pool order-1 qwen3.8-max rung.
+# In-house bench ceiling: 100% on the 10-item SimpleBench subset (vs 46%
+# workhorse-pool); published frontier band ~80-82. Third-party places the
+# flagship tier above both flashes (GLM-5.3 AA 45 vs flashes 42/39) -
+# argon-class is the quality tier the Go-exclusive catalog exists for.
+# 2.00x burn at $8/$40 list -> effective $16/$80/$0.80 per 1M: premium
+# money on a rationed lane (frontier-pool max_parallel 1). BENCH COST
+# WARNING: on the full registry suite (~50k ctx x 14 tasks + code) this
+# lane draws an estimated $25-40 of the $240 pool even at the 95%
+# cached-input discount - run it LAST and trim the registry subset if the
+# allowance projection is tight.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-gemini-4-argon
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-gemini-4-argon
+  proxyRef: litellm
+  params:
+    model: opencode_go/gemini-4-argon
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-06
+      output_cost_per_token: 4e-05
+      cache_read_input_token_cost: 4e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-05 frontier-primary cycle REFERENCE LANE (not a candidate):
+# qwen3.8-max pinned - the frontier-pool order-1 incumbent the argon
+# candidate would displace. Unbenched on our suites; mid-frontier on
+# third-party aggregates (BenchLM 65.3/100, #36 of 218). $2/$6 list,
+# cache read $0.25. max_parallel matches its pool rung (1) upstream -
+# the eval lane uses the standard 2 so all lanes share one runner.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-qwen3.8-max
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-qwen3.8-max
+  proxyRef: litellm
+  params:
+    model: opencode_go/qwen3.8-max
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 2e-06
+      output_cost_per_token: 6e-06
+      cache_read_input_token_cost: 2.5e-07
