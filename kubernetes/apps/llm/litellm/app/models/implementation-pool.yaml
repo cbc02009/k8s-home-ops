@@ -51,10 +51,54 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2: cheapest effective per-token Go rung on the shared pool; the
-# 2026-11-21 rebalance moved the flash pair to rung 1, leaving mimo the solo
-# mid window (its weight is inert there). Live 200 verified with the Go
-# session header.
+# Order 2a (2026-12-05): muse-spark-1.3-contributor joins the mid window at
+# weight 2, promoted from the 2026-12-04 cheap-pool placement on the
+# evalmuse-2026-12-04 bench: quality TIED the mimo incumbent on every family
+# (math 0.875, corrected code 1.000, tools 0.917, longctx 1.000) at 4-6x the
+# speed (code p50 2.5s vs 10.1s), live reasoning_effort ladder (77 -> 456 rt
+# minimal..xhigh), ~80% reasoning share by default at $0.40/M effective out
+# (vs mimo $0.56/M), 78-80% prompt-cache hit. Rationale for the coder lane:
+# agent coding wastes tokens/time re-sending full context on mistake-retry
+# loops; a faster, quality-tied rung with a real effort ladder cuts that
+# waste. Contributor tier (trains on prompts) - the cheap-pool placement was
+# user-approved 2026-12-04 with the SAME routing-scope finding (cheap-pool is
+# every paid lane's first fallback and is keyed directly by alert-triage and
+# mealie, so agent/coder traffic already drew this rung on cooldowns); the
+# 2026-12-05 coder-lane placement keeps prompts synthetic-only per the eval
+# data policy and carries the identical grant shape (beam precedent).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: implementation-pool-muse-spark-1.3-contributor
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: implementation-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/muse-spark-1.3-contributor
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 2
+      weight: 2
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2e-07
+      cache_read_input_token_cost: 2e-09
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 2b: cheapest effective per-token Go rung on the shared pool; the
+# 2026-11-21 rebalance moved the flash pair to rung 1, leaving mimo the
+# mid window beside muse (order-2 weights now 2+2). Live 200 verified with
+# the Go session header.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
