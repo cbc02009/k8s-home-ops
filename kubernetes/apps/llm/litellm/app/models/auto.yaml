@@ -1,48 +1,35 @@
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Complexity router: one model name that picks the right lane. SIMPLE and
-# MEDIUM work share cheap-pool - since 2026-12-02 a PREPAID Z.AI
-# glm-5.3-flash drain rung at order 1 (the last Go $0 rung, beam-free,
-# 410-deprecated upstream 2026-12-02; weekly credit windows reset and
-# never roll over, so draining them is free money) with paid Go Plus
-# fallbacks (mimo + deepseek) at order 2. Cloud-only since 2026-11-25:
-# the resident 27B left the pools outside local-pool, so a SwarmUI-held
-# GPU can no longer stall these lanes.
+# MEDIUM share cheap-pool (since 2026-12-02 a PREPAID Z.AI glm-5.3-flash
+# drain rung at order 1 with paid Go Plus fallbacks at order 2; cloud-only
+# since 2026-11-25, so a SwarmUI-held GPU can no longer stall these lanes).
 #
-# COMPLEX and REASONING are now SPLIT into two lanes (they used to share
-# reasoning-pool). Measured over 16d both tiers landed 100% in reasoning-pool,
-# but they are different kinds of work and different volumes: COMPLEX is the
-# higher-volume bulk multi-step/coding tier (261 fresh classifications), so it
-# goes to implementation-pool — cloud rungs only since 2026-11-25 (the 27B
-# rung left the pools outside local-pool). REASONING is the lower-volume hardest tier
-# (146 fresh classifications: deep reasoning / advanced math / intricate logic)
-# and keeps the cloud-first reasoning-pool where quality matters most. Routing
-# the bulk tier at implementation-pool's cheap Flash pair keeps the shared
-# $240 Go allowance's expensive rungs off bulk work.
+# COMPLEX and REASONING are SPLIT into two lanes (they used to share
+# reasoning-pool). Measured over 16d both tiers landed 100% in
+# reasoning-pool, but they are different work and volume: COMPLEX is the
+# higher-volume bulk multi-step/coding tier (261 fresh classifications) ->
+# implementation-pool's cheap Flash pair, keeping the shared $240
+# allowance's expensive rungs off bulk work. REASONING is the lower-volume
+# hardest tier (146 fresh classifications) and keeps the cloud-first
+# reasoning-pool where quality matters most.
 #
-# The classifier runs on classifier-pool rather than directly on the 27B:
-# paid Go rungs do the per-ask tier calls (glm-5.3-flash order 1 since
-# 2026-12-02 - the last Go $0 rung died upstream that day - deepseek
-# floor at order 2), so the classifier is no longer an always-resident
-# 27B consumer and the 4090-busy -> 27B-pinned -> 4090-busy loop stays
-# broken. The floor is drawn only when order 1 is in cooldown; a
-# 20s-timeout breaker pin (300s cooldown) and every
-# failed verdict land on cheap-pool via classifier_fallback
-# (2026-11-24: moved off the bare 27B engine, so a SwarmUI-held GPU can no
-# longer stall classification). The built-in 'agentic' rubric is unchanged:
-# routine installs, builds, multi-file edits and standard debugging anchor at
-# MEDIUM, so ordinary engineering traffic avoids the allowance-metered Go
-# pools. classification_mode 'user_turn' re-classifies on every new human
-# ask (a session can move tiers between asks, no hour-long freeze) but
-# replays the held decision on an agent loop's tool continuations, so a long
-# loop neither re-classifies per step nor switches tiers mid-loop. Pool
-# members are picked per request by the proxy's simple-shuffle, so sessions
-# hop within the pool; the Go session id keeps per-conversation affinity
-# (prompt cache) on the cloud rungs. No tier lane touches the GPU (all
-# pools are cloud-only since 2026-11-25); classifier-pool's
-# order-2 floor is deepseek-v4.1-flash and complexity_router_default_model is
-# cheap-pool, so neither the classifier floor nor the unclassified-ask
-# default touches the GPU.
+# The classifier runs on classifier-pool (paid Go rungs do the per-ask tier
+# calls since 2026-12-02; deepseek floor at order 2), so it is no longer an
+# always-resident 27B consumer and the 4090-busy -> 27B-pinned loop stays
+# broken. The floor fires only when order 1 is in cooldown; a 20s-timeout
+# breaker (300s cooldown) and classifier_fallback (default_model =
+# cheap-pool, moved off the bare 27B engine 2026-11-24) catch every failed
+# verdict. The built-in 'agentic' rubric anchors routine installs, builds,
+# multi-file edits and standard debugging at MEDIUM, so ordinary
+# engineering traffic avoids the allowance-metered Go pools.
+# classification_mode 'user_turn' re-classifies on every new human ask (a
+# session can move tiers between asks) but replays the held decision on an
+# agent loop's tool continuations, so a long loop neither re-classifies per
+# step nor switches tiers mid-loop. Pool members are picked per request by
+# simple-shuffle, so sessions hop within the pool; the Go session id keeps
+# per-conversation affinity (prompt cache) on the cloud rungs. No tier lane
+# touches the GPU (all pools cloud-only): the classifier floor is
+# deepseek-v4.1-flash and the unclassified-ask default is cheap-pool.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
