@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: cloudflare
 spec:
-  image: ghcr.io/cititec-pty-ltd/cloudflare-mcp:v1.1.0
+  image: ghcr.io/cititec-pty-ltd/cloudflare-mcp:v1.2.0
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
