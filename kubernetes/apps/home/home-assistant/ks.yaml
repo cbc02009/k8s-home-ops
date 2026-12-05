@@ -36,3 +36,34 @@ spec:
       APP_UID: "1000"
       APP_GID: "1000"
       HOSTNAME: hass.ctec.run
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: home-assistant-pg-role
+  namespace: home
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: home-assistant
+  dependsOn:
+    - name: postgres-cluster
+      namespace: databases
+  interval: 30m
+  path: ./kubernetes/apps/databases/cloudnative-pg/roles
+  postBuild:
+    substitute:
+      APP: home-assistant
+      CLUSTER: postgres
+      DB: home_assistant
+      DISABLE_PASSWORD: "false"
+  prune: true
+  retryInterval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: databases
+  timeout: 5m
+  wait: false
