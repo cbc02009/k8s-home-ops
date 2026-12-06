@@ -5,7 +5,11 @@
 # now uses reasoning-pool - see auto.yaml). 2026-11-25: the local 27B rung
 # was removed (a SwarmUI-held GPU stalled its draws; the 27B remains only
 # in local-pool), so rung 1 is the cheap Flash pair - Go glm-5.3-flash /
-# Z.AI glm-5.3-flash at w1 each. Historical: the 2026-11-21 rebalance ran
+# Z.AI glm-5.3-flash at w1 each. 2026-12-05: deepseek-v4.1-flash joined
+# rung 1 at w1 (registry bench 0.857 vs flash 0.357 on the same harness;
+# see its rung comment below) - the top rung is now glm-flash(w1) /
+# zai-glm-5.3-flash(w2) / deepseek-v4.1-flash(w1). Historical: the
+# 2026-11-21 rebalance ran
 # that pair in a 2:1:1 top rung with the 27B (w2) so the Z.AI flash rung
 # was never the lane's only cloud model there; either subscription's
 # window drying 429s that rung, cools it for the router's 300s, and the partner carries on.
@@ -49,6 +53,51 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (2026-12-05): deepseek-v4.1-flash joins the top rung at weight 1 -
+# equal to glm-flash's w1, per user direction ("equal weight against glm,
+# bridging the middle"): the rung splits draws between glm's speed/cost and
+# deepseek's measured quality instead of an all-or-nothing primary swap.
+# Rung shares: glm-flash(w1) 25% / zai-glm-5.3-flash(w2) 50% / deepseek(w1)
+# 25%. Evidence (2026-12-05 cycle, seed 4224, idea-forge/llm-bench harness,
+# 32k out-budget, DEFAULT thinking): registry 0.857 vs glm-flash 0.357
+# (12-03, same harness) at code 1.00 both; p50 95.4s vs 6.4s. Third-party
+# BenchLM 2026-12-04 agrees in direction (70.3/77.6 vs 57.8/61.3
+# overall/coding, non-overlapping intervals). reasoning_effort deliberately
+# NOT pinned here (cheap-pool's deepseek rung pins none) - the benched
+# quality was measured with default thinking; effort:none would invalidate
+# the evidence this rung is built on. Cost: effective $0.36/$1.44/$0.072
+# per 1M at 1.20x vs glm-flash $0.20/$0.67 - at a quarter of order-1 draws,
+# ~+$5/mo allowance vs ~+$19/mo for a full order-1 takeover. MP 2 matches
+# the model's other production rungs.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: implementation-pool-deepseek-v4.1-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: implementation-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/deepseek-v4.1-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 2a (2026-12-05): muse-spark-1.3-contributor joins the mid window at
