@@ -1,35 +1,27 @@
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# no-training-pool: dedicated cloud lane for image-prompt -> tag conversion
-# (prompt2tags.py on personal machines) so image-session tagging never queues
-# behind agent/coding traffic on workhorse-pool and is allow-listed to its own
-# consumer key (virtualkeys/imgtags.yaml). Cloud-only by design: the GPU lane
-# (imgtagger, the dGPU tagger) is not resident while ComfyUI/SwarmUI hold the 4090 for image
-# creation - exactly when this lane gets used. All rungs sit at ONE order with
-# equal weights: LiteLLM's order field is a priority filter, so a cost ladder
-# would pin the pool to a single rung's Go allowance bucket; equal weights
-# spread load across three distinct per-model Go Plus allowance buckets whose
-# list rates differ by less than $0.10/Mtok on this workload's ~750-in/
-# ~100-out token shape (~$0.0001-0.0002 per converted paragraph). mimo also
-# carries the lowest Go burn multiplier of the three (2.0x vs minimax 3.0x /
-# luna 4.0x), so its allowance drains slowest. Underlying subscription:
-# OpenCode Go Plus ($40/mo since the 2026-11-17 Go upgrade; see
-# workhorse-pool.yaml header for billing mechanics).
-# DATA POLICY: Go publishes per-model training/retention terms. Everything in
-# this pool is no-training (paid endpoints that train on request data are
-# blocked by default in the workspace privacy settings). Models that train on
-# prompts in exchange for free/discounted tokens - Iceman Contributor Free,
-# Muse Spark 1.x Contributor - are deliberately EXCLUDED and must not be
-# added. Z.AI and cheap-pool rungs carry different training/retention terms
-# and stay out. Rung blocks are byte-spliced from workhorse-pool.yaml
-# (glm-5.3-flash, gpt-6-luna) and cheap-pool.yaml (mimo-v2.6-flash) - same
-# subscription, same apiKey env ref.
-# Sessions: LiteLLM forwards x-litellm-session-id as x-opencode-session;
-# prompt2tags.py sends a stable per-invocation id for prompt-cache pricing.
+# Dedicated cloud lane for image-prompt -> tag conversion (prompt2tags.py)
+# so tagging never queues behind agent/coding traffic on workhorse-pool; it
+# is allow-listed to its own consumer key (virtualkeys/imgtags.yaml).
+# Cloud-only by design: the GPU lane (imgtagger, the dGPU tagger) is not
+# resident while ComfyUI/SwarmUI hold the 4090 - exactly when this lane is
+# used. All rungs sit at ONE order with equal weights: the order field is a
+# priority filter, so a cost ladder would pin the pool to a single rung's Go
+# allowance bucket; equal weights spread load across three distinct buckets
+# whose list rates differ by <$0.10/Mtok on this ~750-in/~100-out shape.
+# mimo carries the lowest burn multiplier (2.0x vs 3.0x/4.0x), draining
+# slowest. Subscription: OpenCode Go Plus (billing mechanics in
+# workhorse-pool.yaml). DATA POLICY: everything here is no-training; models
+# that train on prompts in exchange for free/discounted tokens (Iceman/Muse
+# Contributor) are deliberately EXCLUDED; Z.AI and cheap-pool rungs carry
+# different training/retention terms and stay out. Rung blocks are
+# byte-spliced from workhorse-pool.yaml (glm-5.3-flash, gpt-6-luna) and
+# cheap-pool.yaml (mimo). Sessions: LiteLLM forwards x-litellm-session-id
+# as x-opencode-session; prompt2tags sends a stable per-invocation id.
 
 ---
-# yaml-language-server:# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: cheapest paid class; classifier-pool measured ~1-2s verdicts on this rung.
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1: cheapest paid class; classifier-pool measured ~1-2s verdicts on
+# this rung.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -57,7 +49,8 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: the plan's fastest paid rung (p50 ~2s / p90 ~5s, Nov 17-21 window).
+# order 1: the plan's fastest paid rung (p50 ~2s / p90 ~5s, Nov 17-21
+# window).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -84,9 +77,8 @@ spec:
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 1e-08
 ---
----
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: cheapest output of the three ($0.28/M out) and the lowest Go burn
+# order 1: cheapest output of the three ($0.28/M out) and the lowest burn
 # multiplier (2.0x); dropped from workhorse-pool for glm redundancy - here
 # cost rules, not redundancy.
 apiVersion: litellm.home-operations.com/v1alpha1

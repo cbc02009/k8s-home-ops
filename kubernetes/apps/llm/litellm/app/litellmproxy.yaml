@@ -6,27 +6,19 @@ metadata:
   name: litellm
 spec:
   applyMode: file
-  # Overlay image built by cbc02009/container-images (apps/litellm): upstream
-  # v1.109.1 + two fixes the opencode_go overlay carries. The
-  # get_model_response_iterator_for_request override on
-  # OpenCodeGoMessagesChatConfig: without it, OpenAI-wire streaming to
-  # /v1/messages-protocol Go models (minimax-m3, qwen3.8-max,
-  # claude-haiku-5-5) dies mid-stream with 'NoneType' object is not an
-  # iterator → APIConnectionError 500 (LiteLLMModelFailover alerts). The
-  # transform_request override on OpenCodeGoChatConfig strips replayed
-  # per-message `reasoning`/`reasoning_content` fields: OpenCode Go 400s
-  # (unsupported_parameter: messages[N].reasoning) on unmapped
-  # /v1/chat/completions rungs (e.g. beam-free) replaying Anthropic wire
-  # turns, which tanked cheap-pool. Drop the overlay once
-  # https://github.com/BerriAI/litellm/issues/51666 ships in a release;
-  # Renovate tracks the base version in container-images and proposes the
-  # :rolling digest bump here on rebuild.
+  # Overlay image (cbc02009/container-images apps/litellm): upstream +
+  # (a) get_model_response_iterator_for_request on OpenCodeGoMessagesChatConfig
+  # - OpenAI-wire streaming to /v1/messages Go models dies mid-stream
+  # ('NoneType' iterator -> APIConnectionError 500s); (b) transform_request on
+  # OpenCodeGoChatConfig strips replayed per-message reasoning fields - the Go
+  # 400s on unmapped rungs replaying Anthropic wire turns. Drop the overlay
+  # once BerriAI/litellm#51666 ships; Renovate tracks the base version and
+  # proposes the :rolling digest bump here.
   image: ghcr.io/cbc02009/litellm:rolling@sha256:8c1c39f40d5ee7534b4d25ef9001c53b7a1a035cd8df648807ab681bb879a533
   replicas: 2
-  # Roll the gateway whenever the litellm Secret (envFrom below) changes —
-  # the operator's config-hash only covers the CR spec, so ExternalSecret
-  # rotations (1Password refresh, Lens credential pair) would otherwise sit
-  # unused until the next spec edit. Same mechanism as the other llm apps.
+  # Roll the gateway on any litellm Secret change (envFrom below) - the
+  # operator's config-hash covers only the CR spec, so ExternalSecret
+  # rotations would otherwise sit unused until the next spec edit.
   podAnnotations:
     reloader.stakater.com/auto: "true"
   service:
@@ -45,20 +37,18 @@ spec:
           set:
             - name: x-litellm-session-id
               value: '%REQ(x-session-id)%'
-  # OIDC SSO via authentik: the litellm UI login redirects to the `litellm`
-  # authentik application (auth.ctec.run). Client credentials come from the
-  # litellm 1Password item (oidc_id/oidc_secret) via the ExternalSecret; the
-  # litellm_role claim (group-mapped in authentik) sets the UI role:
-  # proxy_admin for the litellm-admin group, internal_user otherwise (values
-  # must match LiteLLM's LitellmUserRoles enum). AUTO_REDIRECT_UI_LOGIN_TO_SSO
-  # skips the login form and bounces visitors straight into authentik.
+  # OIDC SSO via authentik: the UI login redirects to the `litellm`
+  # application (auth.ctec.run); credentials come from the litellm 1Password
+  # item via the ExternalSecret, and the litellm_role claim (group-mapped)
+  # sets the UI role: proxy_admin for litellm-admin, internal_user otherwise
+  # (values must match LiteLLM's LitellmUserRoles enum).
+  # AUTO_REDIRECT_UI_LOGIN_TO_SSO skips the login form.
   env:
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: 'true'
-    # Lens connection (see kubernetes/apps/llm/lens/): the gateway calls the
-    # in-cluster Lens service directly and shows agents the public ingestion
-    # URL. LITELLM_LENS_SERVICE_TOKEN / LENS_GATEWAY_SECRET arrive via the
-    # litellm ExternalSecret (same 1Password item fields Lens consumes).
+    # Lens connection (see kubernetes/apps/llm/lens/): in-cluster service +
+    # public ingestion URL shown to agents; tokens arrive via the litellm
+    # ExternalSecret.
     - name: LITELLM_LENS_URL
       value: http://lens.llm.svc.cluster.local:4318
     - name: LITELLM_LENS_PUBLIC_URL
@@ -82,11 +72,10 @@ spec:
       value: INFO
     - name: LITELLM_MODE
       value: PRODUCTION
-    # /v1/messages on OpenAI-family deployments defaults to the Responses API
-    # (/v1/responses), which the local nvidia-router-proxy (vLLM) does not
-    # serve — every auto-router SIMPLE/MEDIUM turn 404'd ('404 page not
-    # found'). Route those through chat/completions instead: verified to
-    # stream correctly with thinking blocks on the 27B lanes.
+    # /v1/messages on OpenAI-family deployments defaults to the Responses
+    # API, which the local nvidia-router-proxy (vLLM) does not serve - every
+    # auto-router SIMPLE/MEDIUM turn 404'd. Route through chat/completions
+    # instead: verified streaming with thinking blocks on the 27B lanes.
     - name: LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES
       value: 'true'
     - name: PROXY_BASE_URL
@@ -136,55 +125,35 @@ spec:
     redis_port: os.environ/REDIS_PORT
     routing_strategy: simple-shuffle
     cooldown_time: 300
-    # 2026-11-22 20:13-20:51Z: swarmui preempted the 27B's 4090 and the
-    # 27B hung on LLMKube's 240s activation budget until it 503'd (83
-    # activation failures, TTFT p95 274-285s) — yet the 503s never cooled
-    # the rung out: the default 5xx rule (50% of 5+ in a minute) cannot
-    # accumulate at the homelab's 1-3 req/min, so the dead 27B stayed in
-    # the weighted rotation for the full 38-minute park. allowed_fails: 1
-    # cools a deployment for one cooldown cycle (300s) after any 2 failures
-    # within that window: a dead rung drops out within one or two traffic
-    # cycles and a recovering model re-enters just as fast. 429/401/404
-    # count toward the same limit (the old instant-cooldown on 429 becomes
-    # the same 2-strike rule).
+    # allowed_fails: 1 - at this homelab's 1-3 req/min the default 5xx
+    # rule (50% of 5+ in a minute) never accumulates, so a dead rung stayed
+    # in rotation for a full 38-minute park (2026-11-22 27B preemption).
+    # 2 failures within one window cool the deployment for 300s; a
+    # recovering model re-enters just as fast. 429/401/404 count toward the
+    # same limit.
     allowed_fails: 1
     enable_pre_call_checks: true
     fallbacks:
-      # The 2026-11-18 burn audit: while every paid lane's first fallback was
-      # zai-pool, the non-rolling Z.AI credits absorbed the lanes' overflow
-      # (12-15 $/day on the 11-17/18 heavy days) even though the free local
-      # 27B pool was healthy. Every paid lane now falls to the free pool
-      # first (Go's zero-allowance free rungs) and keeps zai-pool
-      # as the last-resort rung, so the Z.AI credits only burn when the
-      # local floor is itself saturated. Since 2026-11-22 the floor is
-      # cheap-pool, and since 2026-11-25 it is Go's free rungs only (the
-      # 27B rung left the pools; a SwarmUI-held GPU can no longer stall
-      # the floor) — the bare local-pool lane has no consumers.
-      # workhorse-pool is the cloud lane and (since it absorbed the go-chat lane)
-      # the vision lane: when the Go window dries, text traffic lands on
-      # the free pool first. Image-bearing requests either draw one of
-      # cheap-pool's vision-capable order-2 rungs (mimo/deepseek) or 4xx
-      # on the non-vision beam-contributor and continue to zai-pool,
-      # whose GLM-5.3 rung is vision-capable — either way vision
-      # workloads still survive a Go outage.
-      # 2026-12-02: deepseek-pool is appended LAST to every chain below. It
-      # is the only NON-WINDOWED floor in the stack - a prepaid DeepSeek
-      # direct-API balance with no 5h/weekly/monthly quota - so it is what
-      # answers when both the Go allowance and the Z.AI credit windows are
-      # unavailable (that combination currently ends in a 503). Last
-      # position is deliberate: the windowed credits drain first and the
-      # $20 is insurance, not the default route. Pricing, the
-      # NOT-no-training data-policy caveat and the post-merge probe gate
-      # are documented in models/deepseek-pool.yaml.
-      # deepseek-pool deliberately gets NO floor of its own: it is reached
-      # only after cheap-pool and zai-pool have already failed, so pointing
-      # it back at them would just build a fallback loop.
-      # imgtagger-pool is deliberately NOT keyed in this map (it is the one
-      # lane that must FAIL, never fall back to an external model — it is
-      # prompt2tags' uncensored local rung). Belt and braces: its deployment
-      # also sets disable_fallbacks + num_retries: 0
-      # (models/imgtagger-pool.yaml), so even a future default_fallbacks
-      # cannot route it out.
+      # Every paid lane falls to the free pool first (Go's zero-allowance
+      # rungs) and keeps zai-pool last-resort, so the non-rolling Z.AI
+      # credits only burn when the free floor is itself saturated (the
+      # 2026-11-18 burn audit found them absorbing 12-15 $/day of overflow
+      # while every lane fell to zai-pool first). workhorse-pool is the
+      # cloud + vision lane: when the Go window dries, text lands on the
+      # free pool; image-bearing requests draw a vision-capable cheap-pool
+      # order-2 rung or 4xx on the non-vision beam-contributor and continue
+      # to zai-pool - either way vision survives a Go outage.
+      # deepseek-pool is appended LAST to every chain: the only
+      # NON-WINDOWED floor in the stack (prepaid direct-API balance), so it
+      # answers when both the Go allowance and the Z.AI windows are dry
+      # (otherwise a 503). Last position is deliberate - the windowed
+      # credits drain first; pricing + data policy in
+      # models/deepseek-pool.yaml.
+      # deepseek-pool gets NO floor of its own: it is reached only after
+      # cheap-pool and zai-pool failed, so pointing it back would loop.
+      # imgtagger-pool is deliberately NOT keyed here - the one lane that
+      # must FAIL, never fall back (prompt2tags' uncensored local rung);
+      # its deployment also sets disable_fallbacks + num_retries: 0.
       - workhorse-pool:
           - cheap-pool
           - zai-pool
@@ -202,21 +171,18 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # The complexity router's own floor: the pooled lane first (its Z.AI
-      # co-primary rungs only fire when the lane's local primary cools), then
-      # the plain local pool.
+      # The complexity router's own floor: the pooled lane first, then the
+      # plain local pool.
       - auto:
           - implementation-pool
           - cheap-pool
-      # cheap-pool IS a leaf in litellm's own graph (the tier that resolves to
-      # it has no lower lane), and its order-1 rung is the Z.AI Coding Plan -
-      # so a cheap-pool failure means the weekly credit windows are already
-      # dry. Routing it to zai-pool would re-ask the same dried windows, so
-      # it goes straight to the non-windowed prepaid floor instead.
+      # cheap-pool is a leaf whose order-1 rung IS the Z.AI Coding Plan - a
+      # cheap-pool failure means those windows are already dry, so it goes
+      # straight to the non-windowed prepaid floor.
       - cheap-pool:
           - deepseek-pool
-      # The Z.AI lane is itself a fallback target, so it needs its own floor:
-      # when the Coding Plan's window is dry too, the free rungs catch it.
+      # The Z.AI lane is itself a fallback target, so it needs its own
+      # floor: the free rungs catch a dry Coding Plan window.
       - zai-pool:
           - cheap-pool
   litellmSettings:
@@ -239,20 +205,18 @@ spec:
     num_retries: 2
     retry_after: 5
     set_verbose: false
-    # Hermes sends agent-level params (e.g. reasoning_effort) to every lane;
-    # the opencode_go rungs don't accept them, so those requests 400'd and
-    # hermes's COMPLEX turns silently degraded to the local 27B after two
-    # failed Go rungs (alert: auto -> reasoning-pool UnsupportedParamsError).
-    # Drop unsupported params instead — only affects requests that would
-    # otherwise 400; explicitly allowed params (local lanes) still pass.
+    # Hermes sends agent-level params (e.g. reasoning_effort) to every
+    # lane; the opencode_go rungs 400 on them and turns silently degraded
+    # after two failed Go rungs. Drop unsupported params - only affects
+    # requests that would otherwise 400; allowed params (local lanes)
+    # still pass.
     drop_params: true
   generalSettings:
     health_check_endpoint: /v1/health
     store_model_in_db: false
-    # Enable the Lens agent-tracing store: registers the LensExporter spend
-    # callback (records per-call cost records into Lens) and serves the
-    # /lens/* proxy routes to the standalone Lens service. No-op until the
-    # Lens service itself is reachable.
+    # Lens agent-tracing store: the LensExporter spend callback + the
+    # /lens/* proxy routes to the standalone Lens service; no-op until
+    # that service is reachable.
     tracing:
       store:
         type: lens
