@@ -124,6 +124,44 @@
 #     order-1 / classifier-pool json_schema gate; hy4 -> flash-class order-1
 #     (bench vs deepseek-v4.1-flash). SEQUENCING: land BEFORE close-out
 #     #6353 - it removes the fixture line and GCs all eval CRs on merge.
+#   2026-12-06 WAVE-2 RESULT (hy4-flash + subq-savant-1.4-free, registration
+#   above; NOTE for the #6353 rebase: the premium cycle's RESULT entry slots
+#   BEFORE this one - it closed first chronologically): benched via llm-bench
+#   seed 4224 registry + 4 code tasks, 32k accommodation for thinking lanes
+#   (16k glm-5.3-flash); in-cycle reference re-runs done (records rot);
+#   golds byte-match the 12-05 record (verified by the premium cycle, same
+#   harness/seed). All four lanes clean on the final attempt:
+#     eval-subq-savant-1.4-free@LOW  avg 0.944 reg 0.929 code 1.00 p50 87.0s p90 207.1s 0 caps
+#     eval-hy4-flash                 avg 0.778 reg 0.786 code 0.75 p50 74.0s p90 112.5s 3 caps
+#     eval-deepseek-v4.1-flash (ref) avg 0.889 reg 0.857 code 1.00 p50 80.5s p90 158.5s 1 cap
+#     eval-glm-5.3-flash        (ref) avg 0.556 reg 0.429 code 1.00 p50 22.9s p90 42.6s 0 caps
+#   deepseek reproduced its 12-05 0.857 exactly (harness integrity ok).
+#   subq: minimax-m4-class quality (0.929 ties the premium cycle's promoted
+#   score) at $0 burn - but ONLY at effort LOW. Default HIGH DNF'd r10 at
+#   570s and again at 2x900s across two attempts and burned the full 32k
+#   budget on two more tasks (both attempts VOIDED, logs kept); a
+#   real-budget ladder probe on the same task showed high 671s/correct vs
+#   low 260s/wrong - effort moves BOTH latency and correctness at real
+#   size; the 8-token sweep's delta-0 was a cap artifact, not inertness.
+#   PROMOTION REC (user-gated): cheap-pool order-1 $0 rung, zai renumbered
+#   order-2 as its paid twin, CR pins reasoning_effort=low; NOT classifier
+#   (20s verdict budget vs 87s p50), NOT no-training-pool (Not ZDR).
+#   Limited-time id: placement must be trivially removable, never
+#   load-bearing. hy4: cost play, not a quality play - incumbent deepseek
+#   holds everywhere (0.857/1.00 vs 0.786/0.75, no displacement), but p90
+#   112s beats it and output is 4.3x cheaper ($0.337/M effective, fitted
+#   in #6354). PROMOTION REC (user-gated): cheap-pool order-3 cost
+#   fallback beside deepseek-v4.1-flash/mimo; NOT classifier or workhorse
+#   order-1 (code gap). Upstream serves subq non-deterministically at
+#   temperature 0 (same task 0.0@271s vs 1.0@671s across runs at high) -
+#   single-run scores carry ~1-task noise on this id. Lessons: (1) effort
+#   ladders probed at an 8-token cap read delta-0 and prove nothing -
+#   sweep at real budget; (2) a mid-lane DNF can be a systematic serving
+#   fact rather than pollution - classify (repeatability across attempts)
+#   before voiding; (3) harness deltas recorded in llm-bench bench.py:
+#   urlopen timeout 570->900, BENCH_EFFORT override with suffixed result
+#   files. Artifacts: llm-bench cycle-2026-12-06-wave2/ (sweep, ladder,
+#   2 VOIDED attempt logs) + results/2026-12-06-wave2/ (lane JSONs/logs).
 
 ---
 
