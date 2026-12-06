@@ -1,0 +1,16 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/databaserole_v1.json
+apiVersion: postgresql.cnpg.io/v1
+kind: DatabaseRole
+metadata:
+  name: ${APP}
+  labels:
+    app.kubernetes.io/name: ${APP}
+spec:
+  cluster:
+    name: ${CLUSTER}
+  name: ${APP}
+  login: true
+  ensure: present
+  databaseRoleReclaimPolicy: retain
+  disablePassword: ${DISABLE_PASSWORD}
