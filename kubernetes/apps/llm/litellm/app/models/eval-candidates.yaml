@@ -116,8 +116,8 @@
 #     it at this cycle's close-out.
 #   2026-12-06 hy4-flash + subq-savant-1.4-free cycle (registration: #6351):
 #     the two new console models the user surfaced. hy4-flash (paid): cap 200
-#     -> 1.20x burn, tied lowest flash-class; UNPRICED - no catalog/console
-#     list price, cost fields 0 pending probe-fit, NOT free. subq-savant-1.4-
+#     -> 1.20x burn, tied lowest flash-class; probe-fitted 2026-12-06 at
+#     7.0e-08/2.81e-07 in/out list. subq-savant-1.4-
 #     free: unlimited allowance, no-training but Not ZDR (retained + misuse
 #     review). Both serve keylessly (429 = anonymous free tier, 2026-12-06);
 #     probe-first after flux converges. Placement study: subq -> cheap-pool
@@ -791,10 +791,11 @@ spec:
 # flash-class; est. 121,000 req/5h; 1M ctx (983k in) / 64k out, vision,
 # tools, effort [none, high], 0-day retention (ZDR). NOT the retired
 # hy4-flash-free id (Go-plan 400 on record, 12-02 iceman entry).
-# UNPRICED: absent from catalog and the console table has no price column
-# - cost fields 0 PENDING probe-fit from usage.opencode, do NOT read as
-# free. Envelope from the free sibling's catalog record; caching
-# unverified, false until proven. Bench: flash-class order-1 vs
+# PRICED by probe-fit 2026-12-06 (two Go-key probes through this lane,
+# zero residual): 7.008e-08 in / 2.810e-07 out list; effective x1.2 =
+# 8.4e-08 / 3.37e-07. Cache-read unfitted (no cache traffic in probes).
+# Envelope from the free sibling's record; caching false until proven.
+# Bench: flash-class order-1 vs
 # eval-deepseek-v4.1-flash (0.857 registry) and eval-glm-5.3-flash.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
@@ -818,8 +819,8 @@ spec:
     supportsVision: true
     supportsPromptCaching: false
     extra:
-      input_cost_per_token: 0
-      output_cost_per_token: 0
+      input_cost_per_token: 7.008e-08
+      output_cost_per_token: 2.81e-07
       cache_read_input_token_cost: 0
 
 ---
@@ -831,7 +832,8 @@ spec:
 # misuse review) - fits cheap/classifier service, NOT no-training-pool
 # (members all 0-day). 4M ctx/out, text+image+PDF in, tools + structured
 # output, effort [low, high, max] DEFAULT HIGH (effort_updates false),
-# temperature unsupported. Probe must confirm 200 through litellm
+# temperature unsupported; caching is the catalog's "implicit" claim.
+# Probe must confirm 200 through litellm
 # chat-completions (console recommends "responses"; the keyless chat-
 # completions probe recognized the id, 2026-12-06). Bench: cheap-pool
 # order-1 $0 rung (incumbent zai is metered) and classifier-pool
