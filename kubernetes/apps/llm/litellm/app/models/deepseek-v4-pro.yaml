@@ -1,20 +1,19 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Individual (non-pool) deployment: DeepSeek V4 Pro, the open-MoE flagship -
-# 1M context / 384K max output, tools + structured output, NO vision, and a
-# thinking toggle. This is the model the stack does NOT already have: Go
-# carries deepseek-v4.1-flash only, and Go's catalog list price for v4-pro
-# ($1.74 in / $3.48 out / $0.145 cache-read per 1M) is 2.6x the direct API's
-# peak rate ($1.32 / $3.96 / $0.044) before any burn multiplier.
-# Registered as its OWN model name so it is directly addressable for testing
-# (a pool name cannot be pinned - the shuffle router ignores a requested
-# model_id), and deliberately NOT wired into any fallback chain: it is
-# unbenched, and an unbenchmarked flagship has no place in a cost ladder.
-# Next step for it is the eval-candidates fixture + a deterministic bench,
-# then a pool slot - not an automatic promotion from this PR.
-# Concurrency limit is 500 (vs 2500 for flash), hence the same modest
-# max_parallel_requests as the pool rung.
-# Cost fields = PEAK rates, same convention as the rung above (off-peak
-# halves them: $0.66 in / $1.98 out / $0.022 cache-read per 1M).
+# 1M ctx / 384K out, tools + structured output, NO vision, a thinking
+# toggle. The model the stack does NOT already have (Go carries only
+# deepseek-v4.1-flash; the Go catalog list price for v4-pro is 2.6x the
+# direct API's peak rate before any burn multiplier). Registered as its OWN
+# model name so it is directly addressable for testing (a pool name cannot
+# be pinned - the shuffle router ignores a requested model_id), and
+# deliberately NOT wired into any fallback chain: it is unbenched, and an
+# unbenchmarked flagship has no place in a cost ladder - next step is the
+# eval-candidates fixture + a deterministic bench, then a pool slot.
+# Concurrency limit is 500 (vs 2500 for flash), hence the modest maxpar.
+# Cost fields = PEAK rates (off-peak halves them).
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

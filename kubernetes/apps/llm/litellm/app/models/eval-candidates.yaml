@@ -1,332 +1,127 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
-# *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (ACTIVE now: the 2026-12-06 new-gen premium
-# cycle - see cycle history below; prior: flash-vs-deepseek + frontier,
-# closed 2026-12-05).
-# This file holds the transient eval-pool fixture: the eval-* models below are
-# registered on the live litellm proxy only during an active cycle and flux
-# GCs them when the kustomization line is removed.
+# TRANSIENT eval-pool fixture: it is live only while
+# `- ./eval-candidates.yaml` is listed in models/kustomization.yaml during a
+# bench cycle (flux GCs the eval-* CRs when the line is removed). ACTIVE
+# now: the 2026-12-06 new-gen premium cycle is RUNNING (registered in
+# PR #6344); prior: 2026-12-05 flash-vs-deepseek + frontier cycle, CLOSED
+# 2026-12-05; before that muse-spark 1.2/1.3, closed 2026-12-04. The models
+# are individual (non-pool) opencode_go deployments because a pool's shuffle
+# router ignores a pinned model_id - per-model attribution requires separate
+# eval-* names, never a shared pool modelName. Promote a winner only after a
+# deterministic bench shows it beats the current rung at equal-or-lower
+# effective cost (effective = list x 240 / goplus_cap; per-doc notes carry
+# cap/burn and benchmark signal). No OpenRouter: all opencode_go/ via the Go
+# key, except the Z.AI reference lanes noted below.
 #
-#   To run a bench cycle: add `- ./eval-candidates.yaml` back to
-#   kustomization.yaml (keep these individual eval-* modelNames for per-model
-#   attribution - never a shared pool modelName, which breaks diagnosis), run the
-#   bench, then remove that line again so flux GC's the CRs off the proxy.
+# Standing rules for any new cycle:
+#   - PROBE-FIRST: a model can look registered upstream and still 400 "isn't
+#     included in OpenCode Go" on switch-day (iceman-free, hy4-flash-free) -
+#     gate every bench on a proxy-level 200 through the eval lane, and treat
+#     console/catalog rows as STALE until probed.
+#   - Contributor-tier candidates (train on prompts/completions: beam,
+#     muse-spark) need an explicit user decision for pool promotion ON TOP of
+#     the bench gate; eval prompts are synthetic suite material only.
+#   - Score all lanes of a cycle on ONE suite (fixed seed) - numbers from
+#     older harnesses are not comparable.
 #
-# Individual (non-pool) OpenCode Go candidate models for evaluation. These are
-# NOT in any auto-router pool - they exist only so deterministic benchmarks can
-# be run against a fixed model name (a pool's shuffle router ignores a pinned
-# model_id; individual deployments do not). Promote a winner into the matching
-# pool only after a benchmark shows it beats the current rung at equal or lower
-# effective cost on the shared $240 Go Plus allowance.
-#
-# Effective cost = list price x (240 / goplus_cap). Each doc below notes its own
-# cap/burn and third-party benchmark signal at the time of registration.
-# No OpenRouter is involved: these are opencode_go/ deployments via the Go key.
-#
-# Cycle history:
-#   2026-11-17: hy4 + gemini-4-argon registered (PR #6016). Cycle closed
-#   2026-11-17: gemini-4-argon promoted to reasoning-pool order 4; hy4
-#   rejected (36% standardized SimpleBench vs 46% workhorse-pool / 100% gemini).
-#   2026-11-18 spend audit (weekly-spend-audit-2026-11-18.md): new cycle
-#   registered gpt-6-luna (rec 1: frontier-class fidelity at effective
-#   $0.40/$2.00 per 1M - bench then promote to implementation-pool order 3,
-#   the slot vacated by the m3.1-flash weight cut), hy3 (rec 5: the 1x-burn
-#   bargain, cheapest effective output in the catalog), and claude-haiku-5-5
-#   (rec 1: identical list price to gpt-6-luna - head-to-head bench decides
-#   which of the two carries the slot).
-#   2026-11-20 pool-fill cycle: hy3 PROMOTED to reasoning-pool order 1
-#   (bench 0.895 at 1.00x burn, ~$0.101/1M pooled = half minimax-m3's burn
-#   for equal-or-better quality, REPORT-POOL-FILL tier 2); minimax-m3
-#   demoted to order 2; implementation-pool mimo weight 1->2; hy3's
-#   input_cost fixed 0 -> 1.4e-07 (was under-reported on the dashboard).
-#   2026-11-22 bench cycle (user-approved): registered eval-glm-5.3 -
-# flagship GLM at cap 400 -> 0.60x burn, the LOWEST multiplier in the
-#   catalog (effective $0.84/$2.64 per 1M, not flash-class money —
-#   flagship class); bench target: reasoning-pool order 2. Reference
-#   lanes eval-minimax-m3 (current reasoning-pool order 2 paid rung)
-#   and eval-minimax-m3.1-flash (implementation-pool order 3) added so
-#   all five targets score on ONE suite - prior-cycle numbers came from
-#   an older harness and are not directly comparable. Carried over from
-#   the 11-18 audit: eval-gpt-6-luna vs eval-claude-haiku-5-5
-#   head-to-head for implementation-pool order 3 (note: 11-21 rebalance
-#   already placed gpt-6-luna in reasoning-pool order 2 as the fast
-#   lane; the implementation slot decision still pends this bench).
-#   Closed: eval-hy3 removed (promoted 2026-11-20, no longer a
-#   candidate).
-#   2026-11-22 RESULTS (registry lane: 1800-row deterministic service
-#   registry, 66.8k-token context, 14 tasks; code lane: 4 sandbox-tested
-#   tasks; gold answers computed locally; suite seed 4224):
-#     eval-glm-5.3            avg 0.889  reg 0.929  code 0.75  p50 14.4s  p90 93.1s
-#     eval-claude-haiku-5-5   avg 0.889  reg 0.857  code 1.00  p50 5.1s   p90 16.6s
-#     eval-minimax-m3.1-flash avg 0.833  reg 0.786  code 1.00  p50 6.6s   p90 48.6s  (1 length-starved)
-#     eval-gpt-6-luna         avg 0.778  reg 0.714  code 1.00  p50 2.3s   p90 20.3s
-#     eval-minimax-m3         avg 0.611  reg 0.500  code 1.00  p50 2.1s   p90 4.0s
-#   Notes: (a) glm-5.3 scored the best registry lane at the catalog's
-#   LOWEST burn (0.60x) - promotion candidate for reasoning-pool order 2
-#   vs the demoted minimax-m3 rung (0.500 here), gated on its latency
-#   (one reasoning-runaway hit the 16k bench cap; production has no such
-#   cap). (b) Haiku beat luna for implementation order 3 on quality but
-#   got ZERO provider cache hits in the bench session vs 93% for luna -
-#   follow up before any promotion; neither displaces m3.1-flash under
-#   the equal-or-lower-effective-cost gate (haiku 4.0x output vs 3.0x).
-#   (c) This suite re-confirms the 2026-11-20 minimax-m3 demotion.
-#   Eval CRs undeployed (kustomization line removed; this file stays as
-#   the cycle fixture).
-#   2026-12-02 bench cycle (user-approved): the workspace privacy toggle
-#   "Allow paid endpoints that train on request data" was flipped
-#   2026-12-01, unblocking contributor-tier endpoints. Registered
-#   eval-iceman-free - candidate: contributor tier ("Iceman Contributor
-#   Free": free for a limited time in exchange for permission to use
-#   prompts AND completions to improve the model; Not ZDR; UNLIMITED
-#   allowance on both Go tiers while the promo lasts). Bench question:
-#   is it strong enough to carry the $0 free-lane slot the 410'd
-#   beam-free vacated - i.e. displace the order-1 rungs the 2026-12-02
-#   rebuild installed (zai-glm-5.3-flash in free-pool, glm-5.3-flash in
-#   classifier-pool)? Reference lanes eval-glm-5.3-flash and
-#   eval-zai-glm-5.3-flash added so all three score on ONE suite.
-#   PROMOTION GATE: iceman is contributor tier - pool promotion needs an
-#   explicit user decision ON TOP of the bench gate (Beam Contributor is
-#   the only contributor id approved for pools so far). Eval prompts are
-#   synthetic suite material only, so nothing sensitive rides the
-#   training grant.
-#   2026-12-02 RESULT - CYCLE DEAD, NO BENCH POSSIBLE: iceman-free is
-#   NOT included in OpenCode Go. Switch-day probe through the eval lane
-#   (workspace key, privacy toggle ON): 400 "Model iceman-free isn't
-#   included in OpenCode Go" - the exact hy4-flash-free failure mode.
-#   The catalog lists it at $0 and the console plan table shows
-#   "Iceman Contributor Free / UNLIMITED", but plan inclusion is absent
-#   upstream; the id serves only the anonymous free tier (429
-#   FreeUsageLimitError), whose per-IP daily quota could not cover even
-#   one registry task, let alone a suite. No quality data exists.
-#   eval-iceman-free CR removed below; transient kustomization line
-#   dropped so flux GCs all 8 eval CRs. The console row is STALE as of
-#   this cycle - re-register only after a proxy-level probe with a Go
-#   key returns 200 for opencode_go/iceman-free.
-#   2026-12-02 headroom-compression cycle (user-approved): eval CRs
-#   re-registered for an A/B bench of the litellm headroom guardrail
-#   against baseline, per request (body "guardrails":
-#   ["headroom-compression"]; default_on stays false, so baseline and
-#   compressed runs ride the identical lanes).
-#   2026-12-02 RESULT - HEADROOM REMOVED, NO BENCH VALUE: the guardrail was
-#   dead before this cycle (litellm POSTed /v1/compress with no auth ->
-#   headroom proxy_auth_rejected/missing_token -> unreachable_fallback
-#   fail_open, so compression silently never ran). The auth fix (PR #6282:
-#   apiKey os.environ/HEADROOM_PROXY_TOKEN + the env injected into the
-#   litellm pods from the headroom secret) made headroom actually answer
-#   200 with its Kompress pipeline - and the A/B measured on the live
-#   proxy showed the tool does not pay:
-#     - 6 paired long-context requests (glm-5.3-flash + claude-haiku-5-5,
-#       3 tasks each, ~14.7k / ~24k-token prompts, realistic registry
-#       prose): provider-billed prompt_tokens were BYTE-IDENTICAL with and
-#       without the guardrail (+0, 0.00%) in all 6 pairs - the router
-#       found no compressible patterns in real prose.
-#     - Repetitive-filler worst case (6.7k prompt): -82 tokens total
-#       (-1.22%) for +0.8s latency; headroom's own counter claimed 4.1%
-#       on the same shape at ~8.5s ONNX pipeline cost. A 1-4% token
-#       saving against seconds of added first-token latency is not a win,
-#       and at $0.15/1M it is ~$0.00001.
-#   Decision: removed the app (kubernetes/apps/llm/headroom), the
-#   headroom-compression LiteLLMGuardrail, and the HEADROOM_PROXY_TOKEN
-#   env wiring in this cycle-close PR. Reclaims ~2x600Mi RAM / ~5m CPU of
-#   always-idle capacity. Re-open only if a future cycle measures a real
-#   saving on >=100k-token agent transcripts - the shape this suite did
-#   NOT cover (quality-under-compression is therefore untested, not
-#   "fine"; moot while savings are ~0-4%). The eval-pool kustomization
-#   line is removed again; this file stays as the cycle record.
-#   2026-12-02 beam-contributor cycle (user-approved in chat): register
-#   eval-beam-contributor - the named replacement for 410-deprecated
-#   beam-free (free-pool rebuild, 2026-12-02). Contributor tier: free
-#   in exchange for permission to use prompts and completions to
-#   improve the model (training=true, zdr=false, limited_regions=true
-#   per live catalog 2026-12-02); monthly_usage null (no Go Plus cap ->
-#   $0 burn regardless of volume while the promo lasts). Beam
-#   contributor is the only contributor id user-approved for pools so
-#   far (iceman-cycle gate). Eval prompts are synthetic suite material
-#   only - nothing sensitive rides the training grant. PROBE-FIRST
-#   (iceman lesson): the bench runs only after the eval lane returns
-#   200 for eval-beam-contributor through the proxy; a 400 "isn't
-#   included in OpenCode Go" kills the cycle exactly like iceman's.
-#   Bench question: is it strong enough to carry the vacated $0
-#   free-lane slot vs the rebuild's order-1 rungs (zai glm-5.3-flash in
-#   free-pool, glm-5.3-flash in classifier-pool)? Reference lanes
-#   eval-glm-5.3-flash + eval-zai-glm-5.3-flash stay registered so all
-#   three score on ONE suite.
-#   2026-12-03 RESULT - CYCLE CLOSED: benched on one suite (seed 4224,
-#   14 registry tasks at ~50k shared context + 4 sandbox-scored code
-#   tasks; harness and JSON results in idea-forge/llm-bench).
-#   eval-beam-contributor avg 0.444: registry 0.357 = TIED the
-#   glm-5.3-flash Go incumbent, code 0.75 vs 1.00, p50 84.8s /
-#   p90 135.9s, 5/14 registry tasks hit the 32k output cap
-#   mid-reasoning (cap artifacts, not comprehension misses - the tied
-#   registry score holds). Latency cause: fixed effort (catalog
-#   effort_updates false; reasoning_effort params measured inert)
-#   burns 18-33k reasoning tokens/task; a warm-up retest 90 min later
-#   measured the same 58-101s, so the latency is the model's
-#   character, not a cold start. Small-context draws ~11s.
-#   eval-glm-5.3-flash 0.500: registry 0.357, code 1.00, p50 6.4s,
-#   0 caps. eval-zai-glm-5.3-flash 0.361: registry 0.179 with 7/14
-#   caps at 16k, but uncapped tasks score 2.5/7 ~ 0.36 - matching the
-#   field; the Z.AI coding endpoint ignores effort controls so
-#   large-context draws reason past the cap (corroborates the
-#   classifier-pool no-Z.AI decision); code 1.00, p50 76.7s. First zai
-#   attempt voided (lite-plan window 429'd mid-lane at 95% consumed);
-#   clean rerun post-reset.
-#   VERDICT: beam NOT promoted to an interactive free-lane slot - an
-#   85s p50 fails seconds-class narration/classifier work regardless
-#   of score. User approved contributor-tier insertion at free-pool
-#   ORDER 2 weight 1 maxpar 2 (~25% of drought-window fallback traffic
-#   on $0) - merged as PR #6298 (2026-12-03T17:10:19Z) after a review
-#   HOLD corrected the data-policy scope: free-pool is every paid
-#   lane's first fallback and the training grant was re-confirmed
-#   against that real scope; the unused qwencode key was removed in
-#   the same PR. Cycle closed: kustomization line removed in this
-#   commit, flux GCs the eight eval CRs.
-#   2026-12-03 RENAME: the simple/medium lane was renamed free-pool ->
-#   cheap-pool in PR #6317 (only one of its rungs is actually $0 now).
-#   Dated cycle entries above keep 'free-pool' as written when they
-#   happened.
-#   CYCLE CLOSED 2026-12-04 (results; promotion in the same-PR:
-#   cheap-pool gains muse-spark-1.3-contributor order 2 w2). Bench
-#   evalmuse-2026-12-04, 23-task suite, 32k budget, lane-economics
-#   mode, 182 draws / 0 errors / 0 fallbacks / 0 caps, burn $0.45:
-#   - muse-1.3: math 0.875, code 0.847 raw / 1.000 corrected, tools
-#     0.917, longctx 1.000; p50 1.7-2.5s across families; ladder LIVE
-#     (rt 77->456 across minimal->high). PROMOTED (user decision in
-#     chat 2026-12-04).
-#   - muse-1.2: math 0.625 (one task missed consistently), rest ties
-#     muse-1.3. NOT promoted; bench-documented alternate.
-#   - eval-mimo (incumbent ref): math 0.875, corrected code 1.000,
-#     tools 0.917, longctx 1.000; p50 4.1-10.1s. Stays order 3.
-#   - eval-zai-paygo-glm-5.3 (flagship comp): corrected code 1.000 -
-#     the historical 0.75 was a pure 16k cap artifact (re-confirmed at
-#     32k); code p90 ~52s keeps it non-interactive; bundle billing
-#     verified 200 through the wallet ($0.36 bench draw). Reasoning
-#     order-3 overflow role (PR #6317) validated.
-#   - SUITE GOLD AUDIT (pre-flight 2026-12-04): 3 provably-wrong golds
-#     (code1 example inconsistent with its own other examples; code4
-#     366->365; code5 84->60). Raw column kept for cross-cycle
-#     comparability; corrected column in graded_eval_muse.jsonl. Suite
-#     file untouched mid-cycle; fix queued for the NEXT cycle's suite
-#     rebuild (would break cross-cycle comparability to change now).
-#   2026-12-03 muse-spark cycle (user-approved in chat): registered
-#   eval-muse-spark-1.2 + eval-muse-spark-1.3 - contributor tier
-#   (training=true; the workspace privacy toggle was flipped
-#   2026-12-01, and live beam-contributor requests confirm the gate is
-#   open). USER APPROVAL COVERS EVAL REGISTRATION ONLY - pool
-#   promotion still needs an explicit post-bench decision (contributor
-#   gate; beam-contributor is the only contributor id approved for
-#   pools so far). Eval prompts are synthetic suite material only.
-#   Catalog envelope (live 2026-12-03): both are multimodal
-#   (text/image/video/pdf/audio in), 1M ctx / 131k out, tools +
-#   structured output + a REAL reasoning ladder (minimal..xhigh,
-#   effort_updates null - unlike the free contributors' hard false).
-#   cap 120 -> 2.0x burn; $0.10/$0.20 list, cache read $0.002 ->
-#   EFFECTIVE $0.20 in / $0.004 cache / $0.40 out at the 2.0x
-#   multiplier - 10x cheaper than glm-5.3-flash on the cache axis that
-#   dominates agent traffic.
-#   Bench questions: (a) is the effort ladder LIVE (if the params are
-#   inert they inherit the free contributors' fixed-effort placement
-#   limits - drought fallback only, never interactive primaries, never
-#   the classifier lane); (b) latency class on agent-sized contexts;
-#   (c) quality vs the rungs they target - implementation-pool order
-#   2/3 (mimo w2, minimax-m3.1-flash) and cheap-pool order-2 spill.
-#   Reference lanes added this cycle: eval-mimo-v2.6-flash (the order-2
-#   incumbent) and eval-zai-paygo-glm-5.3 - glm-5.3 NON-flash via the
-#   NORMAL z.ai API (https://api.z.ai/api/paas/v4, endpoint
-#   401-verified 2026-12-03) on the user's prepaid usage-bundle wallet:
-#   separate 1Password field zai/paygo_api_key, auto-surfaced as pod env
-#   zai_paygo_api_key by the externalsecret dataFrom zai_* rewrite (NO
-#   secret-manifest change needed). NOT the coding-plan endpoint and
-#   NOT the shared plan quota - the wallet is non-windowed prepaid
-#   capacity. Serves as the flagship comparator for the muse bench AND
-#   the probe lane for bundle billing (this lane 401s harmlessly until
-#   the 1Password field lands). PROBE-FIRST applies to all four lanes:
-#   bench gated on proxy-level 200s after flux converges.
-#   2026-12-05 cycle (user-approved in chat): registered
-#   eval-deepseek-v4.1-flash (candidate), eval-gemini-4-argon (candidate)
-#   and eval-qwen3.8-max (reference). Bench questions: (a) glm-5.3-flash
-#   vs deepseek-v4.1-flash for the coding/implementation drought rail -
-#   third-party aggregates (BenchLM 70.3 vs 57.8 overall, 77.6 vs 61.3
-#   coding) CONTEST the in-house 10-item result (GLM flash 0.952), so a
-#   properly-sized head-to-head decides; (b) gemini-4-argon vs
-#   qwen3.8-max for frontier-pool order 1 (max is mid-frontier #36/218
-#   third-party; argon is our bench ceiling at 100%). The muse-spark
-#   1.2/1.3 cycle closed 2026-12-04, so this PR re-activates the fixture
-#   (models/kustomization.yaml line) for this cycle; the muse reference
-#   lanes (eval-mimo-v2.6-flash, eval-zai-paygo-glm-5.3) stay registered
-#   as free comparators. PROBE-FIRST on all three new lanes (proxy-level
-#   200 after flux converges) before any suite row is recorded.
-#   2026-12-05 RESULT - CYCLE CLOSED: probe-first 200s on all three new
-#   lanes; registry+code lanes run on the seed-4224 harness
-#   (idea-forge/llm-bench), 32k out-budget, DEFAULT thinking, session-id
-#   header on every call. Gold audit pre-flight: 14/14 registry golds
-#   independently recomputed - no wrong golds this cycle.
-#     eval-deepseek-v4.1-flash  avg 0.889  reg 0.857  code 1.00  p50 95.4s   (1 length-cap)
-#     eval-qwen3.8-max          avg 0.833  reg 0.786  code 1.00  p50 381.3s  (2 caps + 1 timeout)
-#     (eval-gemini-4-argon NOT RUN - tabled, see below)
-#   (a) flash-vs-deepseek RESOLVED in deepseek's favor: registry 0.857 vs
-#   glm-flash 0.357 (12-03, same harness) at code 1.00 both; BenchLM
-#   third-party agrees in direction (70.3/77.6 vs 57.8/61.3
-#   overall/coding, non-overlapping intervals). The earlier in-house
-#   10-item subset (glm-flash 0.952) is explained as small-sample noise.
-#   PROMOTION: deepseek-v4.1-flash added to implementation-pool order 1
-#   at w1 - equal to glm-flash's weight, the user-directed equal-weight
-#   bridge (PR #6341) - instead of a full takeover priced at ~+$19/mo
-#   allowance and ~15x p50; the quarter-share split costs ~+$5/mo.
-#   (b) frontier argon-vs-max TABLED by user 2026-12-05 (frontier pool
-#   currently unused): argon lane never run (the $25-40 pool warning
-#   stood); qwen3.8-max keeps frontier-pool order 1 with its 0.786
-#   registry reference on record. Re-open a cycle if the frontier pool
-#   starts drawing production traffic.
-#   Fixture closed: kustomization line removed so flux GCs all 15 eval
-#   CRs. Lane JSONs + logs archived in the local llm-bench workspace
-#   clone (results/2026-12-05/).
-#   2026-12-06 cycle (user-approved in chat): registered the new-gen
-#   premium Go generation as candidates - eval-qwen4-max (2026-11-16),
-#   eval-step-5 (2026-11-30), eval-glm-5.4 + eval-minimax-m4 (both
-#   2026-12-03). None is routed in any pool; all four carry cap 60 ->
-#   4.0x burn. Bench questions: (a) which new-gen premium carries
-#   reasoning-pool order 1 (the tier's order-1 is still flash-class -
-#   the inversion the 12-06 reasoning-ceiling analysis flagged);
-#   (b) qwen4-max vs qwen3.8-max (reference lane on file, registry
-#   0.786 on record) for frontier-pool order 1 - the pool now draws
-#   production traffic (~2.2M tok/30d), which re-opens the question
-#   the 12-05 cycle tabled. Reference lanes eval-qwen3.8-max and
-#   eval-glm-5.3 stay registered so all lanes score on ONE suite
-#   (prior-gen comparators: glm-5.3 registry 0.929, deepseek-v4.1-flash
-#   0.857, same harness). Catalog envelope (live 2026-12-06): all 1M
-#   ctx, vision on all four; effort_updates FALSE on all four - the
-#   catalog effort lists are claims, ladder liveness is bench question
-#   (a0) via the one-call probe + 3-task effort sweep; minimax-m4
-#   DEFAULTS to effort max (fixed-max serving = beam-class token burn
-#   until proven otherwise) and rejects temperature/top_p; step-5 has
-#   no structured-output capability key. Effective cost per 1M at
-#   4.0x: qwen4-max $6.00/$18.00/$0.30, step-5 $4.00/$10.80/$0.40,
-#   glm-5.4 $5.60/$17.60/$1.04, minimax-m4 $3.20/$12.40/$0.20.
-#   PROBE-FIRST on all four lanes (proxy-level 200 after flux
-#   converges) before any suite row is recorded. BENCH COST WARNING:
-#   4.0x-burn premium lanes on the ~50k-ctx registry suite draw an
-#   estimated $10-30/lane of the $240 pool (argon-class warning,
-#   12-05) - sequence cheap-first (minimax-m4, step-5, glm-5.4,
-#   qwen4-max), gate each lane start on the pool's cycle position,
-#   trim the registry subset if the projection tightens. Serving
-#   mode: default thinking + 32k out-budget (the effort_updates-false
-#   accommodation). Housekeeping note: gemini-4-argon dies 2026-12-15
-#   (upstream routes to Carbon) - the tabled 12-05 eval-gemini-4-argon
-#   CR can never run and should be dropped at this cycle's close-out.
-#
+# CYCLE LOG (full records: PR history + litellm-stack skill refs)
+#   2026-11-17: hy4 + gemini-4-argon registered -> argon promoted to
+#     reasoning-pool; hy4 rejected (36% SimpleBench vs 46% workhorse-pool).
+#   2026-11-18 spend audit: gpt-6-luna, hy3, claude-haiku-5-5 registered for
+#     the implementation-pool order-3 slot.
+#   2026-11-20: hy3 promoted to reasoning-pool order 1 (bench 0.895 @ 1.00x
+#     burn, ~$0.101/1M pooled); minimax-m3 demoted; mimo weight 1->2.
+#   2026-11-22: glm-5.3 cycle (five lanes, seed 4224): glm-5.3 best registry
+#     score 0.929 at the catalog's LOWEST burn (0.60x) -> promoted to
+#     reasoning-pool order 2; haiku beat luna on quality but drew 0% provider
+#     cache hits vs luna's 93% - implementation order-3 left unresolved (haiku
+#     4.0x output vs m3.1-flash 3.0x fails the cost gate anyway).
+#   2026-12-02: iceman-free cycle DEAD before benching - catalog listed it and
+#     the console plan table showed UNLIMITED, but plan inclusion is absent
+#     upstream (400 "Model iceman-free isn't included in OpenCode Go"); the
+#     id serves only the anonymous free tier. CR removed; re-register only
+#     after a Go-key 200 for opencode_go/iceman-free.
+#   2026-12-02: headroom-compression A/B KILLED the guardrail: provider-billed
+#     prompt tokens byte-identical with/without the guardrail in 6 paired
+#     long-context requests (+0.00%), best filler case -1.22% for +0.8s
+#     latency. Removed the app, the LiteLLMGuardrail and the env wiring in
+#     the cycle-close PR. Re-open only if a future cycle measures a real
+#     saving on >=100k-token transcripts (quality-under-compression untested).
+#   2026-12-03: beam-contributor benched (seed 4224): registry 0.357 tied the
+#     glm-5.3-flash incumbent, code 0.75, but p50 84.8s (fixed effort burns
+#     18-33k reasoning tokens/task; latency is the model's character, not a
+#     cold start) -> NOT promoted to an interactive slot. User approved
+#     contributor insertion at free-pool order 2 w1 maxpar 2, merged as
+#     PR #6298 after a review HOLD corrected the data-policy scope (free-pool
+#     is every paid lane's first fallback; the training grant was
+#     re-confirmed against that real scope). free-pool was renamed cheap-pool
+#     in PR #6317 (only one rung is actually $0 now); dated entries above
+#     keep the old name as written.
+#   2026-12-04 muse cycle closed: evalmuse-2026-12-04 (23-task suite, 32k
+#     budget, lane-economics mode, 182 draws / 0 errors / 0 fallbacks / 0
+#     caps, burn $0.45). muse-1.3: math 0.875, code 1.000 corrected, tools
+#     0.917, longctx 1.000, p50 1.7-2.5s, LIVE effort ladder (rt 77->456) ->
+#     PROMOTED (user decision in chat) to cheap-pool order 2 w2. muse-1.2:
+#     math 0.625, rest tied muse-1.3 -> NOT promoted, bench-documented
+#     alternate. eval-mimo (incumbent ref) stays order 3; zai-paygo glm-5.3
+#     corrected code 1.000 at 32k (the historical 0.75 was a pure 16k cap
+#     artifact) - reasoning order-3 overflow role validated. SUITE GOLD
+#     AUDIT: 3 provably-wrong golds (code1/4/5); corrected column in
+#     graded_eval_muse.jsonl is the honest number; suite untouched mid-cycle
+#     (cross-cycle comparability) - fix queued for the NEXT cycle's rebuild.
+#   2026-12-05 flash-vs-deepseek + frontier cycle (open PR #6339, close
+#     PR #6342): probe-first 200s on all three new lanes; seed-4224 harness,
+#     32k out-budget, DEFAULT thinking, session-id header on every call;
+#     gold audit 14/14 recomputed clean. (a) flash-vs-deepseek RESOLVED in
+#     deepseek's favor: registry 0.857 / code 1.00 (p50 95.4s, 1 length-cap)
+#     vs glm-flash 0.357 (12-03, same harness); BenchLM third-party agrees in
+#     direction (70.3/77.6 vs 57.8/61.3 overall/coding, non-overlapping
+#     intervals) - the earlier in-house 10-item glm 0.952 result stands as
+#     small-sample noise. PROMOTION: deepseek-v4.1-flash to
+#     implementation-pool order 1 at w1, the user-directed equal-weight
+#     bridge (PR #6341; quarter-share ~+$5/mo allowance vs ~+$19/mo for a
+#     full takeover). (b) frontier argon-vs-max TABLED by the user (frontier
+#     pool currently unused; the $25-40 argon bench-cost warning stood;
+#     qwen3.8-max keeps frontier-pool order 1 with its 0.786 registry
+#     reference on record - re-open a cycle if frontier draws production
+#     traffic). Fixture closed: kustomization line removed, flux GCs all 15
+#     eval CRs; lane JSONs + logs archived in the llm-bench workspace
+#     (results/2026-12-05/).
+#   2026-12-06 cycle REGISTERED - RUNNING (open PR #6344): new-gen premium
+#     Go generation candidates eval-qwen4-max (2026-11-16), eval-step-5
+#     (2026-11-30), eval-glm-5.4 + eval-minimax-m4 (both 2026-12-03); none
+#     routed in any pool; all four cap 60 -> 4.0x burn. Bench questions:
+#     (a) which new-gen premium carries reasoning-pool order 1 (the tier's
+#     order-1 is still flash-class - the inversion the 12-06
+#     reasoning-ceiling analysis flagged); (b) qwen4-max vs qwen3.8-max
+#     (reference lane on file, reg 0.786) for frontier-pool order 1 - the
+#     pool now draws production traffic (~2.2M tok/30d), re-opening the
+#     question the 12-05 cycle tabled. effort_updates FALSE on all four:
+#     ladder liveness is bench question (a0) via the one-call probe + 3-task
+#     effort sweep; minimax-m4 DEFAULTS to effort max (fixed-max serving =
+#     beam-class token burn until proven otherwise) and rejects
+#     temperature/top_p; step-5 has no structured-output capability key.
+#     Serving mode: default thinking + 32k out-budget (the
+#     effort_updates-false accommodation). PROBE-FIRST on all four lanes
+#     before any suite row is recorded. BENCH COST WARNING: 4.0x-burn
+#     premium lanes draw an estimated $10-30/lane of the $240 pool
+#     (argon-class warning) - sequence cheap-first (minimax-m4, step-5,
+#     glm-5.4, qwen4-max), gate each lane start on the pool's cycle
+#     position, trim the registry subset if the projection tightens.
+#     Prior-gen comparators stay registered so all lanes score on ONE suite
+#     (glm-5.3 reg 0.929, deepseek-v4.1-flash 0.857, same harness).
+#     Housekeeping: gemini-4-argon dies 2026-12-15 (upstream routes to
+#     Carbon) - the tabled 12-05 eval-gemini-4-argon CR can never run; drop
+#     it at this cycle's close-out.
+
 ---
 
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
-# paid lineup ($0.10/$0.50 per 1M) -> effective $0.40 in / $2.00 out - below
-# minimax-m3.1-flash's effective $0.45/$1.80, the rung it targets for.
-# "OpenAI's most efficient model for focused, high-volume tasks" (Go catalog,
-# released 2026-09-22). Switch-day probe on 2026-11-17 (~$0.05) returned a
-# valid completion. Bench target: implementation-pool order 3 (the 3.0x-burn
-# overflow slot being cut in this PR). Context/vision unverified on our lane -
-# set conservative (262144 in, no vision); cache discount assumed 90%.
+# GPT-6 Luna: cap 60 -> 4.0x burn but the lowest list price in the paid lineup
+# ($0.10/$0.50 per 1M -> effective $0.40/$2.00), p50 ~2s. Conservative caps
+# (262k in, no vision): context/vision unverified on our lane; 90% cache
+# discount assumed.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -352,14 +147,14 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 1e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Claude Haiku 5.5 (Anthropic): cap 60 -> 4.0x burn, $0.10/$0.50 per 1M list -
-# IDENTICAL effective price to gpt-6-luna, so the bench is a head-to-head:
-# whichever wins carries the implementation-pool order 3 promotion. The
-# production chat-vision traffic this model served via the former go-chat
-# lane (open-webui) now rides workhorse-pool; this eval lane stays a dedicated
-# bench target. Vision + 1M context.
+# Claude Haiku 5.5: list price identical to gpt-6-luna -> head-to-head for the
+# implementation-pool order-3 slot (bench 0.889, fastest p50, but 0% provider
+# cache hits vs luna's 93% - unresolved). Vision + 1M context. The former
+# go-chat (open-webui) traffic now rides workhorse-pool; this lane is a
+# dedicated bench target.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -385,19 +180,14 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 1e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# GLM 5.3 (Zhipu, released 2026-08-14): "Flagship GLM model for long-horizon
-# coding, agents, and complex project delivery". cap 400 -> 0.60x burn -
-# LOWEST burn multiplier among flagship-class rungs in the Go catalog - at
-# $1.40/$4.40 per 1M list (cache read $0.26), so its EFFECTIVE cost is
-# $0.84 in / $2.64 out per 1M: mid-tier money at flagship class (NOT
-# flash-class, despite the prior note). Its 0.60x cap also makes it the best
-# burn-rate guard available: bulk traffic routed here drains the shared $240
-# pool 5.5x slower than a 1.33x rung and 16x slower than a 4x rung. Bench
-# target: reasoning-pool order 2 (replace or supplement the paid rungs there).
-# No context-gated price overrides. Text-only (no vision); tools + structured
-# output + reasoning effort per the live Go catalog (re-checked 2026-11-22).
+# GLM 5.3: cap 400 -> 0.60x burn, the lowest multiplier of the flagship-class
+# rungs ($1.40/$4.40 list -> effective $0.84/$2.64; cache $0.26) - also the
+# best burn-rate guard (bulk traffic here drains the shared $240 pool ~16x
+# slower than a 4x rung). Bench 2026-11-22: best registry score 0.929.
+# Text-only; tools + structured output + reasoning effort per live catalog.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -423,14 +213,12 @@ spec:
       input_cost_per_token: 1.4e-06
       output_cost_per_token: 4.4e-06
       cache_read_input_token_cost: 2.6e-07
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REFERENCE LANE (not a promotion candidate): minimax-m3 as a pinned
-# individual deployment so the suite scores it side-by-side with
-# eval-glm-5.3. It already serves reasoning-pool order 2 (w1, demoted
-# 2026-11-20; prior-suite quality 0.856 with the lane's worst p90 at
-# 11.9s). cap 180 -> 1.33x burn; $0.30/$1.20 list, cache read $0.06.
-# The >512k context override (2x prices) is out of bench range (~64k).
+# REFERENCE LANE (not a promotion candidate): minimax-m3 as it serves
+# reasoning-pool order 2 (demoted 2026-11-20). cap 180 -> 1.33x; $0.30/$1.20
+# list, cache $0.06. The >512k 2x-price override is out of bench range (~64k).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -456,14 +244,12 @@ spec:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # REFERENCE LANE (not a promotion candidate): minimax-m3.1-flash, the
-# implementation-pool order 3 incumbent the luna/haiku winner would
-# displace, scored on the same suite. cap 80 -> 3.00x burn; $0.15/$0.60
-# list, cache read $0.015; effective $0.45 in / $1.80 out - the pair it
-# is measured against prices at $0.40/$2.00 (luna) and identical
-# $0.10/$0.50 list (haiku). maxOutput 512000 per its pool doc.
+# implementation-pool order-3 incumbent the luna/haiku winner would displace.
+# cap 80 -> 3.00x; $0.15/$0.60 list -> effective $0.45/$1.80.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -489,15 +275,13 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 6e-07
       cache_read_input_token_cost: 1.5e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02 cycle REFERENCE LANE (not a candidate): glm-5.3-flash as a
-# pinned individual deployment - the classifier-pool order-1 incumbent
-# (sole rung since the 2026-12-02 rebuild) and the cheapest paid Go
-# comparator for the iceman bench. cap $180 Go Plus -> 1.33x burn;
-# $0.15/$0.50 per 1M list, cache read $0.03. 1M ctx, vision, caching,
-# tools. Measured on the classifier lane: json_schema verdicts parse
-# clean (cheap-pool/classifier-pool rebuild doc, 2026-12-02).
+# REFERENCE LANE (2026-12-02, not a candidate): glm-5.3-flash - the
+# classifier-pool order-1 incumbent and the cheapest paid Go comparator.
+# cap $180 -> 1.33x; $0.15/$0.50 list, cache $0.03. 1M ctx, vision, caching,
+# tools; json_schema verdicts parse clean on the classifier lane.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -523,15 +307,13 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02 cycle REFERENCE LANE (not a candidate): Z.AI glm-5.3-flash
-# via the Coding Plan endpoint - the cheap-pool order-1 incumbent (sole
-# order-1 rung of the 2026-12-02 rebuild; promo pricing 1.15/0.28/4 per
-# 10k tokens through 2026-12-24). NOT on the shared $240 Go pool: this
-# lane drains the separate Z.AI weekly credit window, which resets and
-# never rolls over - burn here is wanted, not avoided. Same provider,
-# apiBase and env key as the pool rung (cheap-pool order-1 doc).
+# REFERENCE LANE (2026-12-02, not a candidate): Z.AI glm-5.3-flash via the
+# Coding Plan endpoint - the cheap-pool order-1 incumbent (2026-11-24..12-24
+# promo pricing). NOT on the shared $240 Go pool: drains the separate Z.AI
+# weekly credit window, which resets and never rolls over - burn is wanted.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -558,18 +340,16 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02 beam-contributor cycle CANDIDATE: the named replacement for
-# 410-deprecated beam-free, contributor tier - free in exchange for
-# permission to train on prompts/completions (training=true, zdr=false,
-# limited_regions=true per live catalog 2026-12-02). No Go Plus cap
-# (monthly_usage null): $0 burn regardless of volume while the promo
-# lasts. Same envelope as the beam-free rung it replaces: 1M ctx /
-# 131k out, text-only (no vision), tools + reasoning + structured
-# output, chat-completions API. Probe-first rule applies (see cycle
-# history): iceman-free looked identical in the catalog and 400'd on
-# plan inclusion, so the bench is gated on the eval lane returning 200.
+# 2026-12-03 cycle CANDIDATE: beam-contributor, the named replacement for the
+# 410'd beam-free. Contributor tier - free in exchange for training on
+# prompts/completions (training=true, zdr=false); pool promotion needs an
+# explicit user decision post-bench (beam is the only contributor id approved
+# for pools so far). No Go Plus cap -> $0 at any volume while the promo
+# lasts. Envelope as beam-free: 1M ctx / 131k out, text-only, tools +
+# reasoning + structured output. Probe-first 200 gate applies.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -595,17 +375,15 @@ spec:
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-03 muse-spark cycle CANDIDATE: muse-spark-1.2-contributor -
-# coding-focused update (code generation, complex debugging, codebase
-# understanding, end-to-end developer workflows), multimodal
+# coding-focused update. Contributor tier (training=true): EVAL ONLY, pool
+# promotion needs an explicit post-bench user decision. Multimodal
 # (text/image/video/pdf/audio in), 1M ctx / 131k out, tools + structured
-# output + reasoning ladder minimal..xhigh (effort_updates null: ladder
-# liveness is bench question (a) in the cycle history). Contributor tier
-# (training=true): EVAL ONLY - pool promotion needs an explicit user
-# decision post-bench. cap 120 -> 2.0x burn; $0.10 in / $0.002 cache /
-# $0.20 out list -> effective $0.20/$0.004/$0.40 per 1M.
+# output + reasoning ladder minimal..xhigh. cap 120 -> 2.0x burn; $0.10/$0.002
+# cache/$0.20 list -> effective $0.20/$0.004/$0.40.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -631,16 +409,15 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 2e-07
       cache_read_input_token_cost: 2e-09
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-03 muse-spark cycle CANDIDATE: muse-spark-1.3-contributor -
-# multimodal reasoning model (text/image/video/pdf/audio in), 1M ctx /
-# 131k out, tools + structured output + reasoning ladder
-# minimal..xhigh (effort_updates null: ladder liveness is bench
-# question (a) in the cycle history). Contributor tier (training=true):
-# EVAL ONLY - pool promotion needs an explicit user decision post-bench.
-# cap 120 -> 2.0x burn; $0.10 in / $0.002 cache / $0.20 out list ->
-# effective $0.20/$0.004/$0.40 per 1M.
+# multimodal reasoning model. Same envelope + contributor tier (training=true,
+# EVAL ONLY) as the 1.2 sibling; cap 120 -> 2.0x burn; effective
+# $0.20/$0.004/$0.40. PROMOTED 2026-12-04 to cheap-pool order 2 w2 after the
+# bench; coder-lane placement in implementation-pool followed 2026-12-05
+# (PR #6340).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -666,14 +443,13 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 2e-07
       cache_read_input_token_cost: 2e-09
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-03 muse-spark cycle REFERENCE LANE (not a candidate):
-# mimo-v2.6-flash - the implementation-pool order-2 (w2) and cheap-pool
-# order-2 (w2) incumbent the sparks would displace, scored on the same
-# suite. cap 120 -> 2.0x burn; $0.14/$0.0028/$0.28 per 1M list ->
-# effective $0.28/$0.0056/$0.56 - the blended winner of the paid Go
-# rungs at agent cache rates. Vision + caching + tools, 1M ctx.
+# REFERENCE LANE (2026-12-03, not a candidate): mimo-v2.6-flash - the
+# implementation-pool order-2 and cheap-pool order-3 incumbent. cap 120 ->
+# 2.0x burn; $0.14/$0.0028/$0.28 list -> effective $0.28/$0.0056/$0.56, the
+# blended winner of the paid Go rungs at agent cache rates.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -699,19 +475,19 @@ spec:
       input_cost_per_token: 1.4e-07
       output_cost_per_token: 2.8e-07
       cache_read_input_token_cost: 2.8e-09
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-03 muse-spark cycle REFERENCE LANE: glm-5.3 NON-flash via the
-# NORMAL z.ai API (https://api.z.ai/api/paas/v4) - NOT the coding-plan
-# endpoint. This lane draws the user's prepaid GLM-5.3 usage-bundle
-# wallet (separate key: 1Password item zai, field paygo_api_key,
-# auto-surfaced as pod env zai_paygo_api_key by the externalsecret
-# dataFrom zai_* rewrite - no secret-manifest change). Non-windowed
-# prepaid capacity: the lane 401s harmlessly until that field lands;
-# the bench simply skips it until it 200s. Role: flagship comparator
-# for the muse bench + the live probe that bundle billing works through
-# this endpoint, and the registered lane the post-bench reasoning-pool
-# overflow placement (order 3) would promote from.
+# REFERENCE LANE (2026-12-03): glm-5.3 NON-flash via the NORMAL z.ai API
+# (https://api.z.ai/api/paas/v4) - NOT the coding-plan endpoint. Draws the
+# user's prepaid GLM-5.3 usage-bundle wallet (1Password item zai, field
+# paygo_api_key, auto-surfaced as pod env zai_paygo_api_key by the
+# externalsecret dataFrom zai_* rewrite). Non-windowed prepaid capacity: the
+# lane 401s harmlessly until the field lands; the bench skips it until it
+# 200s. Role: flagship comparator for the muse bench + the live probe that
+# bundle billing works (bundle billing verified 200 during the muse cycle,
+# $0.36 draw), and the registered lane the reasoning-pool order-3 overflow
+# placement promotes from.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -739,15 +515,17 @@ spec:
       output_cost_per_token: 4.4e-06
       cache_read_input_token_cost: 2.6e-07
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-05 flash-vs-deepseek cycle CANDIDATE: deepseek-v4.1-flash as a pinned
-# individual deployment - the third-party-contested coding partner for
-# glm-5.3-flash (BenchLM 2026-12-04: DeepSeek flash 70.3 overall / 77.6 coding
-# vs GLM flash 57.8 / 61.3, non-overlapping intervals; our 10-item subset
-# scored GLM flash 0.952 in the OPPOSITE direction). Bench question: which id
-# carries the coding/implementation drought rail. cap 200 -> 1.20x burn;
-# $0.30/$1.20 list, cache read $0.06 -> effective $0.36/$1.44/$0.072 per 1M.
+# 2026-12-05 flash-vs-deepseek cycle CANDIDATE: deepseek-v4.1-flash pinned -
+# the third-party-contested coding partner for glm-5.3-flash (BenchLM
+# 2026-12-04: 70.3 overall / 77.6 coding vs GLM flash 57.8 / 61.3,
+# non-overlapping intervals; our in-house 10-item subset scored GLM flash
+# 0.952 in the OPPOSITE direction). Bench question: which id carries the
+# coding/implementation drought rail. cap 200 -> 1.20x burn; effective
+# $0.36/$1.44/$0.072 per 1M. RESULT: reg 0.857 / code 1.00 -> PROMOTED to
+# implementation-pool order 1 (PR #6341).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -774,20 +552,18 @@ spec:
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-08
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-05 frontier-primary cycle CANDIDATE: gemini-4-argon as the
-# replacement candidate for the frontier-pool order-1 qwen3.8-max rung.
-# In-house bench ceiling: 100% on the 10-item SimpleBench subset (vs 46%
-# workhorse-pool); published frontier band ~80-82. Third-party places the
-# flagship tier above both flashes (GLM-5.3 AA 45 vs flashes 42/39) -
-# argon-class is the quality tier the Go-exclusive catalog exists for.
-# 2.00x burn at $8/$40 list -> effective $16/$80/$0.80 per 1M: premium
-# money on a rationed lane (frontier-pool max_parallel 1). BENCH COST
-# WARNING: on the full registry suite (~50k ctx x 14 tasks + code) this
-# lane draws an estimated $25-40 of the $240 pool even at the 95%
-# cached-input discount - run it LAST and trim the registry subset if the
-# allowance projection is tight.
+# 2026-12-05 frontier-primary cycle CANDIDATE: gemini-4-argon as replacement
+# for frontier-pool order-1 qwen3.8-max. In-house bench ceiling 100% on the
+# 10-item SimpleBench subset (vs 46% workhorse-pool); published frontier band
+# ~80-82; third-party places the flagship tier above both flashes. 2.00x burn
+# at $8/$40 list -> effective $16/$80/$0.80 per 1M: premium money on a
+# rationed lane (frontier-pool max_parallel 1). BENCH COST WARNING: full
+# registry suite draws an estimated $25-40 of the $240 pool even at the 95%
+# cached-input discount - run LAST, trim the registry subset if the allowance
+# projection is tight. RESULT: NOT RUN - cycle tabled by the user 2026-12-05.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -814,14 +590,17 @@ spec:
       output_cost_per_token: 4e-05
       cache_read_input_token_cost: 4e-07
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-12-05 frontier-primary cycle REFERENCE LANE (not a candidate):
 # qwen3.8-max pinned - the frontier-pool order-1 incumbent the argon
 # candidate would displace. Unbenched on our suites; mid-frontier on
-# third-party aggregates (BenchLM 65.3/100, #36 of 218). $2/$6 list,
-# cache read $0.25. max_parallel matches its pool rung (1) upstream -
-# the eval lane uses the standard 2 so all lanes share one runner.
+# third-party aggregates (BenchLM 65.3/100, #36 of 218). $2/$6 list, cache
+# read $0.25. mp 2 = the standard eval-runner value (its pool rung runs 1).
+# RESULT (12-05): reg 0.786 / code 1.00 (p50 381.3s, 2 caps + 1 timeout);
+# max keeps frontier-pool order 1. STAYS REGISTERED for the 12-06 cycle as
+# the prior-gen comparator for qwen4-max (question (b)).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -848,16 +627,16 @@ spec:
       output_cost_per_token: 6e-06
       cache_read_input_token_cost: 2.5e-07
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-06 new-gen premium cycle CANDIDATE: qwen4-max (Qwen4 Max,
-# released 2026-11-16) - the successor to frontier-pool order-1
-# incumbent qwen3.8-max (reference lane on file: registry 0.786,
-# p50 381s on the 12-05 harness). 1M ctx / 262k out; vision (images +
-# video in); tools + structured output + effort list low/high/xhigh
-# (effort_updates FALSE - ladder liveness is bench question (a0)).
-# cap 60 -> 4.0x burn; $1.50/$4.50 list, cache read $0.075 ->
-# effective $6.00/$18.00/$0.30 per 1M - cheaper per cached token
+# 2026-12-06 new-gen premium cycle CANDIDATE: qwen4-max (released
+# 2026-11-16) - successor to frontier-pool order-1 incumbent qwen3.8-max
+# (reference lane on file: reg 0.786, p50 381s on the 12-05 harness). 1M
+# ctx / 262k out; vision (images + video); tools + structured output +
+# effort list low/high/xhigh (effort_updates FALSE - ladder liveness is
+# bench question (a0)). cap 60 -> 4.0x burn; $1.50/$4.50 list, cache read
+# $0.075 -> effective $6.00/$18.00/$0.30 per 1M - cheaper per cached token
 # than the incumbent's $1.00 cache axis.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
@@ -885,18 +664,16 @@ spec:
       output_cost_per_token: 4.5e-06
       cache_read_input_token_cost: 7.5e-08
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-06 new-gen premium cycle CANDIDATE: step-5 (Step 5, released
-# 2026-11-30). 1M ctx / 64k out (smallest output cap of the four -
-# the 32k bench budget fits); vision (images + video in); tools;
-# reasoning supported with NO catalog effort list (fixed-effort
-# serving presumed); NO structured-output capability key;
-# system_updates off; cache-read is priced ($0.10) but the catalog
-# carries no cache capability block (implicit caching unverified).
-# cap 60 -> 4.0x burn; $1.00/$2.70 list -> effective
-# $4.00/$10.80/$0.40 per 1M - the cheapest flagship-class input of
-# the cycle's candidates.
+# 2026-12-06 new-gen premium cycle CANDIDATE: step-5 (released 2026-11-30).
+# 1M ctx / 64k out (smallest output cap of the four - the 32k bench budget
+# fits); vision (images + video); tools; reasoning supported with NO catalog
+# effort list (fixed-effort presumed); NO structured-output capability key;
+# cache-read priced ($0.10) but no cache capability block (implicit caching
+# unverified). cap 60 -> 4.0x burn; $1.00/$2.70 list -> effective
+# $4.00/$10.80/$0.40 per 1M - the cheapest flagship-class input of the four.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -923,19 +700,18 @@ spec:
       output_cost_per_token: 2.7e-06
       cache_read_input_token_cost: 1e-07
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-06 new-gen premium cycle CANDIDATE: glm-5.4 (released
-# 2026-12-03) - the successor to eval-glm-5.3 (reference lane on
-# file: registry 0.929, best prior-generation premium score, at the
-# catalog's LOWEST 0.60x burn). Third-party Terminal-Bench 44.2%
-# max-effort (2026-12-02, tbench.ai) vs GLM-5.3's 41.2%. 1M ctx /
-# 131k out; vision (images + pdf in); tools + structured output +
-# effort list low/high/max (effort_updates FALSE). cap 60 -> 4.0x
-# burn; $1.40/$4.40 list, cache read $0.26 -> effective
-# $5.60/$17.60/$1.04 per 1M - the priciest cache axis of the four;
-# any promotion must beat the incumbent's 0.60x-burn economics,
-# not just its score.
+# 2026-12-06 new-gen premium cycle CANDIDATE: glm-5.4 (released 2026-12-03)
+# - successor to eval-glm-5.3 (reference lane on file: reg 0.929, best
+# prior-gen premium score, at the catalog's LOWEST 0.60x burn). Third-party
+# Terminal-Bench 44.2% max-effort (2026-12-02) vs GLM-5.3's 41.2%. 1M ctx /
+# 131k out; vision (images + pdf); tools + structured output + effort list
+# low/high/max (effort_updates FALSE). cap 60 -> 4.0x burn; $1.40/$4.40
+# list, cache read $0.26 -> effective $5.60/$17.60/$1.04 per 1M - the
+# priciest cache axis of the four; any promotion must beat the incumbent's
+# 0.60x-burn economics, not just its score.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -962,18 +738,16 @@ spec:
       output_cost_per_token: 4.4e-06
       cache_read_input_token_cost: 2.6e-07
 
+
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-06 new-gen premium cycle CANDIDATE: minimax-m4 (MiniMax M4,
-# released 2026-12-03). 1M ctx / 262k out; vision (images in);
-# tools; reasoning DEFAULTS to effort max (catalog default
-# {type: effort, value: max}) - fixed-max serving burns
-# beam-class reasoning tokens per call until the ladder probe
-# proves otherwise; temperature/top_p/top_k UNSUPPORTED (the bench
-# runner must omit those params); system_updates off. cap 60 ->
-# 4.0x burn; $0.80/$3.10 list, cache read $0.05 -> effective
-# $3.20/$12.40/$0.20 per 1M - the cheapest output + cache axis of
-# the four.
+# 2026-12-06 new-gen premium cycle CANDIDATE: minimax-m4 (released
+# 2026-12-03). 1M ctx / 262k out; vision (images); tools; reasoning DEFAULTS
+# to effort max (fixed-max serving burns beam-class reasoning tokens per
+# call until the ladder probe proves otherwise); temperature/top_p/top_k
+# UNSUPPORTED (the bench runner must omit those). cap 60 -> 4.0x burn;
+# $0.80/$3.10 list, cache read $0.05 -> effective $3.20/$12.40/$0.20 per
+# 1M - the cheapest output + cache axis of the four.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
