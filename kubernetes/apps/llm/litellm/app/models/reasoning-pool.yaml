@@ -52,19 +52,17 @@
 #     (1P zai/paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
 #     endpoint, NOT the plan quota, NOT the Go pool). Fills the previously
 #     SKIPPED order-3 level: overflow lands on flagship glm-5.3 (bundle
-#     blended ~$1.0/M) instead of jumping to the 4x order-4 rungs. NEVER a
+#     blended ~$1.0/M) instead of jumping to the order-4 rungs. NEVER a
 #     primary (vs Go effective ~$0.23/M on the cached mix). maxpar 1 - the
 #     wallet is finite (user-confirmed 2026-12-03: Trial Pack, 20M tokens /
 #     $19.90, 3-month validity = weeks at maxpar 1; on exhaustion the rung
 #     402s -> cooldown -> order 4 resumes, self-limiting).
-#   Order 4 - gemini-4-argon (2.00x burn but the only 1M-class deep rung,
-#     95% cached-input discount on a 94%-cached lane; 100% on the
-#     standardized SimpleBench subset vs 46% workhorse-pool; intermittent
-#     PERMISSION_DENIED flakiness bounded by the last-resort position; the
-#     steepest effective output cost on the board) + kimi-k2.7-code (the
-#     best agentic coder but ~$5.33/1M effective out; burned ~55% of the
-#     lane's Go spend for ~18% of requests, so it was demoted to the bottom
-#     rung; on-purpose top-tier coding belongs on implementation/workhorse).
+#   Order 4 - kimi-k2.7-code (the best agentic coder but ~$5.33/1M
+#     effective out; burned ~55% of the lane's Go spend for ~18% of
+#     requests, so it was demoted to the bottom rung; on-purpose top-tier
+#     coding belongs on implementation/workhorse). gemini-4-argon was
+#     REMOVED 2026-12-06: upstream deprecates the id on 2026-12-15 and
+#     routes it to Carbon - it could never serve again.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -344,45 +342,6 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 4, w1 - NEW long-context deep rung: 2.00x burn (cap 120) but the
-# only 1M-class model in the pool, with a 95% cached-input discount on this
-# lane's 94%-cached traffic (effective cache ~$0.40/1M). 100% on the
-# standardized SimpleBench subset (10/10 x 5 runs), zero 403s in that
-# window. Fires only when orders 1-2 are all in cooldown, alongside
-# kimi-k2.7-code; the deep position bounds the blast radius of its
-# intermittent PERMISSION_DENIED flakiness. Last resort, not a primary -
-# its effective output cost ($40/1M list-x-burn) is the steepest on the
-# board.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-gemini-4-argon
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/gemini-4-argon
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 4
-      weight: 1
-      max_parallel_requests: 1
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 8e-06
-      output_cost_per_token: 4e-05
-      cache_read_input_token_cost: 4e-07
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Last resort - DEMOTED from order 3 to order 4: the best agentic coder but
 # ~$5.33/1M effective output; it accounted for ~55% of this lane's Go
 # allowance burn on ~18% of requests. On-purpose top-tier coding belongs on
@@ -460,8 +419,8 @@ spec:
 # field paygo_api_key, auto-surfaced as pod env zai_paygo_api_key by the
 # externalsecret dataFrom zai_* rewrite). Fills the previously SKIPPED
 # order-3 level: overflow lands on flagship glm-5.3 instead of jumping
-# straight to the 4x order-4 rungs (argon effective $0.80/M cache,
-# kimi-k2.7-code $5.33/M out). Blended bundle cost ~$1.0/M vs Go effective
+# straight to the last-resort order-4 rung (kimi-k2.7-code $5.33/M out).
+# Blended bundle cost ~$1.0/M vs Go effective
 # ~$0.23/M on the cached agent mix, so this is NEVER a primary. maxpar 1 -
 # the wallet is finite. MERGE GATE (closed 2026-12-03): do not merge before
 # the paygo_api_key field exists in the zai 1Password item - a missing env
