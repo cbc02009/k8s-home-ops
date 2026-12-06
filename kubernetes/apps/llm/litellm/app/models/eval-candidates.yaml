@@ -315,6 +315,34 @@
 #   accommodation). Housekeeping note: gemini-4-argon dies 2026-12-15
 #   (upstream routes to Carbon) - the tabled 12-05 eval-gemini-4-argon
 #   CR can never run and should be dropped at this cycle's close-out.
+#   2026-12-06 hy4-flash + subq-savant-1.4-free cycle (user ask in
+#   chat): registered the two new console models the user surfaced.
+#   eval-hy4-flash (paid candidate): Hy4 flash, Tencent's lower-cost
+#   Hy4 tier; console cap 200 Go Plus -> 1.20x burn, TIED with
+#   deepseek-v4.1-flash for the lowest flash-class multiplier (roster
+#   mostly 2.0-4.0x); est. 121,000 req/5h; 1M ctx (983k in) / 64k out,
+#   vision, tools, effort [none, high], 0-day retention (ZDR).
+#   UNPRICED - absent from the public catalog and the console table
+#   carries no list-price column, so its cost fields are 0 PENDING the
+#   probe-fit from usage.opencode; do NOT read the 0s as free.
+#   eval-subq-savant-1.4-free (free candidate): SubQ Savant 1.4 Free,
+#   unlimited allowance on both tiers ($0 burn), NO data training but
+#   NOT ZDR (retained + misuse review - fine for cheap/classifier
+#   service, NOT for ZDR-required workloads; every no-training-pool
+#   member is 0-day today). 4M ctx / 4M out (catalog's largest),
+#   text + image + PDF input, tools + structured output, effort
+#   [low, high, max] DEFAULT HIGH (effort_updates false), temperature
+#   unsupported. Keyless probes 2026-12-06: both ids serve the
+#   anonymous free tier (429 FreeUsageLimitError = serving, and the
+#   chat-completions surface recognizes subq's id); the old
+#   hy4-flash-free id is anonymous-only by record (see the 12-02
+#   iceman entry). PROBE-FIRST on both lanes after flux converges.
+#   Placement under study, gated on probe + bench: subq -> cheap-pool
+#   order-1 $0 rung (restores the bulk free rung the 12-02 lineup
+#   death vacated) and/or classifier-pool order-1 (json_schema verdict
+#   gate); hy4 -> flash-class order-1 rungs (implementation /
+#   workhorse). Rides the ALREADY-ACTIVE 12-06 kustomization line
+#   (PR #6344) - no fixture change in this PR.
 #
 ---
 
@@ -999,3 +1027,97 @@ spec:
       input_cost_per_token: 8e-07
       output_cost_per_token: 3.1e-06
       cache_read_input_token_cost: 5e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 hy4-flash cycle CANDIDATE: Hy4 flash (Tencent, console id
+# hy4-flash, released 2026-11-16) - "lower-cost Hy4 tier for everyday
+# agent and productivity tasks". cap 200 Go Plus -> 1.20x burn, tied
+# with deepseek-v4.1-flash for the lowest flash-class multiplier; est.
+# 121,000 req/5h. 1M ctx (983k input) / 64k out; vision (images in);
+# tools; reasoning effort [none, high] (effort_updates false); 0-day
+# retention (ZDR). NOT the retired hy4-flash-free id - its Go-plan 400
+# is on record in the 12-02 iceman entry. UNPRICED: absent from the
+# public catalog and the console table has no list-price column - the
+# cost fields below are 0 PENDING the probe-fit from usage.opencode
+# (divide list_cost by the token axes); do NOT read the 0s as free,
+# and re-fit them before any burn math. Envelope (caps/vision) is the
+# free sibling's catalog record - prompt caching is unverified on the
+# paid id, set false until the probe proves it. Bench target:
+# flash-class paid rungs (implementation-pool / workhorse-pool
+# order-1) vs eval-deepseek-v4.1-flash (0.857 registry, same harness)
+# and eval-glm-5.3-flash references.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-hy4-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-hy4-flash
+  proxyRef: litellm
+  params:
+    model: opencode_go/hy4-flash
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 983040
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 subq-savant-1.4-free cycle CANDIDATE: SubQ Savant 1.4
+# Free (Subquadratic, released 2026-12-04, beta) - unlimited allowance
+# on both tiers ($0 burn) and the ONLY policy-eligible $0 id on Go
+# right now (the other two unlimited console rows are contributor
+# tier). Free for a limited time; NO data training but NOT ZDR -
+# requests retained and may be reviewed for misuse, so acceptable for
+# cheap-pool/classifier service but NOT for ZDR-required workloads
+# (every current no-training-pool member is 0-day). 4M ctx / 4M out
+# (the catalog's largest context); text + image + PDF input; tools +
+# structured output; reasoning effort [low, high, max] with DEFAULT
+# HIGH (effort_updates false - set effort low explicitly for
+# interactive slots if the ladder probe proves it live); temperature
+# unsupported. Console lists recommended API "responses"; the
+# chat-completions surface recognizes the id (keyless 429 quota, not
+# unknown-model, 2026-12-06) but the probe must confirm a real 200
+# through litellm's chat-completions deployment. Bench questions:
+# quality/latency class for the $0 slots - cheap-pool order-1 (restore
+# the bulk free rung vacated 2026-12-02; the incumbent zai
+# glm-5.3-flash rung is metered plan quota) and classifier-pool
+# order-1 under the strict json_schema verdict gate (2048/8192
+# budget; structured-output support is promising).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-subq-savant-1.4-free
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-subq-savant-1.4-free
+  proxyRef: litellm
+  params:
+    model: opencode_go/subq-savant-1.4-free
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 4194304
+    maxOutputTokens: 4194304
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
