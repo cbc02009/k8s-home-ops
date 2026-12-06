@@ -9,6 +9,7 @@ resources:
   - ./deepseek-v4-pro.yaml
   - ./cheap-pool.yaml
   - ./embed.yaml
+  - ./eval-candidates.yaml
   - ./frontier-pool.yaml
   - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml
