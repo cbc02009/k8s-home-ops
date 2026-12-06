@@ -30,7 +30,7 @@ spec:
           main:
             image:
               repository: docker.io/prodrigestivill/postgres-backup-local
-              tag: 18@sha256:f70742ebe42b2277689b028d1fd15aa80f77cffa01da163cc9f85a6ff1866e7f
+              tag: 19@sha256:c140bd9b060456e865e432e482707f74d9df2ef660465538640bc3a7a00f0cb3
             # env.sh refuses a missing BACKUP_DIR; pre-create it (uid 2000 may write the NFS export)
             command: ['sh', '-c', 'mkdir -p "$BACKUP_DIR" && exec /backup.sh']
             envFrom:
