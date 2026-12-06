@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
 # *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (ACTIVE: muse-spark 1.2/1.3 cycle, opened
-# 2026-12-03 - see cycle history below; prior: beam-contributor, closed
-# 2026-12-03).
+# bench cycle is running (DORMANT now: the 2026-12-05 flash-vs-deepseek +
+# frontier cycle CLOSED 2026-12-05 - see cycle history below; prior:
+# muse-spark 1.2/1.3, closed 2026-12-04).
 # This file holds the transient eval-pool fixture: the eval-* models below are
 # registered on the live litellm proxy only during an active cycle and flux
 # GCs them when the kustomization line is removed.
@@ -257,6 +257,31 @@
 #   lanes (eval-mimo-v2.6-flash, eval-zai-paygo-glm-5.3) stay registered
 #   as free comparators. PROBE-FIRST on all three new lanes (proxy-level
 #   200 after flux converges) before any suite row is recorded.
+#   2026-12-05 RESULT - CYCLE CLOSED: probe-first 200s on all three new
+#   lanes; registry+code lanes run on the seed-4224 harness
+#   (idea-forge/llm-bench), 32k out-budget, DEFAULT thinking, session-id
+#   header on every call. Gold audit pre-flight: 14/14 registry golds
+#   independently recomputed - no wrong golds this cycle.
+#     eval-deepseek-v4.1-flash  avg 0.889  reg 0.857  code 1.00  p50 95.4s   (1 length-cap)
+#     eval-qwen3.8-max          avg 0.833  reg 0.786  code 1.00  p50 381.3s  (2 caps + 1 timeout)
+#     (eval-gemini-4-argon NOT RUN - tabled, see below)
+#   (a) flash-vs-deepseek RESOLVED in deepseek's favor: registry 0.857 vs
+#   glm-flash 0.357 (12-03, same harness) at code 1.00 both; BenchLM
+#   third-party agrees in direction (70.3/77.6 vs 57.8/61.3
+#   overall/coding, non-overlapping intervals). The earlier in-house
+#   10-item subset (glm-flash 0.952) is explained as small-sample noise.
+#   PROMOTION: deepseek-v4.1-flash added to implementation-pool order 1
+#   at w1 - equal to glm-flash's weight, the user-directed equal-weight
+#   bridge (PR #6341) - instead of a full takeover priced at ~+$19/mo
+#   allowance and ~15x p50; the quarter-share split costs ~+$5/mo.
+#   (b) frontier argon-vs-max TABLED by user 2026-12-05 (frontier pool
+#   currently unused): argon lane never run (the $25-40 pool warning
+#   stood); qwen3.8-max keeps frontier-pool order 1 with its 0.786
+#   registry reference on record. Re-open a cycle if the frontier pool
+#   starts drawing production traffic.
+#   Fixture closed: kustomization line removed so flux GCs all 15 eval
+#   CRs. Lane JSONs + logs archived in the local llm-bench workspace
+#   clone (results/2026-12-05/).
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
