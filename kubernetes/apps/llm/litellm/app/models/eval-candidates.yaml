@@ -1,9 +1,9 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 #
 # *** DORMANT by default - listed in models/kustomization.yaml ONLY while a
-# bench cycle is running (DORMANT now: the 2026-12-05 flash-vs-deepseek +
-# frontier cycle CLOSED 2026-12-05 - see cycle history below; prior:
-# muse-spark 1.2/1.3, closed 2026-12-04).
+# bench cycle is running (ACTIVE now: the 2026-12-06 new-gen premium
+# cycle - see cycle history below; prior: flash-vs-deepseek + frontier,
+# closed 2026-12-05).
 # This file holds the transient eval-pool fixture: the eval-* models below are
 # registered on the live litellm proxy only during an active cycle and flux
 # GCs them when the kustomization line is removed.
@@ -282,7 +282,42 @@
 #   Fixture closed: kustomization line removed so flux GCs all 15 eval
 #   CRs. Lane JSONs + logs archived in the local llm-bench workspace
 #   clone (results/2026-12-05/).
+#   2026-12-06 cycle (user-approved in chat): registered the new-gen
+#   premium Go generation as candidates - eval-qwen4-max (2026-11-16),
+#   eval-step-5 (2026-11-30), eval-glm-5.4 + eval-minimax-m4 (both
+#   2026-12-03). None is routed in any pool; all four carry cap 60 ->
+#   4.0x burn. Bench questions: (a) which new-gen premium carries
+#   reasoning-pool order 1 (the tier's order-1 is still flash-class -
+#   the inversion the 12-06 reasoning-ceiling analysis flagged);
+#   (b) qwen4-max vs qwen3.8-max (reference lane on file, registry
+#   0.786 on record) for frontier-pool order 1 - the pool now draws
+#   production traffic (~2.2M tok/30d), which re-opens the question
+#   the 12-05 cycle tabled. Reference lanes eval-qwen3.8-max and
+#   eval-glm-5.3 stay registered so all lanes score on ONE suite
+#   (prior-gen comparators: glm-5.3 registry 0.929, deepseek-v4.1-flash
+#   0.857, same harness). Catalog envelope (live 2026-12-06): all 1M
+#   ctx, vision on all four; effort_updates FALSE on all four - the
+#   catalog effort lists are claims, ladder liveness is bench question
+#   (a0) via the one-call probe + 3-task effort sweep; minimax-m4
+#   DEFAULTS to effort max (fixed-max serving = beam-class token burn
+#   until proven otherwise) and rejects temperature/top_p; step-5 has
+#   no structured-output capability key. Effective cost per 1M at
+#   4.0x: qwen4-max $6.00/$18.00/$0.30, step-5 $4.00/$10.80/$0.40,
+#   glm-5.4 $5.60/$17.60/$1.04, minimax-m4 $3.20/$12.40/$0.20.
+#   PROBE-FIRST on all four lanes (proxy-level 200 after flux
+#   converges) before any suite row is recorded. BENCH COST WARNING:
+#   4.0x-burn premium lanes on the ~50k-ctx registry suite draw an
+#   estimated $10-30/lane of the $240 pool (argon-class warning,
+#   12-05) - sequence cheap-first (minimax-m4, step-5, glm-5.4,
+#   qwen4-max), gate each lane start on the pool's cycle position,
+#   trim the registry subset if the projection tightens. Serving
+#   mode: default thinking + 32k out-budget (the effort_updates-false
+#   accommodation). Housekeeping note: gemini-4-argon dies 2026-12-15
+#   (upstream routes to Carbon) - the tabled 12-05 eval-gemini-4-argon
+#   CR can never run and should be dropped at this cycle's close-out.
+#
 ---
+
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # GPT-6 Luna (OpenAI): cap 60 -> 4.0x burn, but the lowest list price in the
 # paid lineup ($0.10/$0.50 per 1M) -> effective $0.40 in / $2.00 out - below
@@ -812,3 +847,155 @@ spec:
       input_cost_per_token: 2e-06
       output_cost_per_token: 6e-06
       cache_read_input_token_cost: 2.5e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 new-gen premium cycle CANDIDATE: qwen4-max (Qwen4 Max,
+# released 2026-11-16) - the successor to frontier-pool order-1
+# incumbent qwen3.8-max (reference lane on file: registry 0.786,
+# p50 381s on the 12-05 harness). 1M ctx / 262k out; vision (images +
+# video in); tools + structured output + effort list low/high/xhigh
+# (effort_updates FALSE - ladder liveness is bench question (a0)).
+# cap 60 -> 4.0x burn; $1.50/$4.50 list, cache read $0.075 ->
+# effective $6.00/$18.00/$0.30 per 1M - cheaper per cached token
+# than the incumbent's $1.00 cache axis.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-qwen4-max
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-qwen4-max
+  proxyRef: litellm
+  params:
+    model: opencode_go/qwen4-max
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-06
+      output_cost_per_token: 4.5e-06
+      cache_read_input_token_cost: 7.5e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 new-gen premium cycle CANDIDATE: step-5 (Step 5, released
+# 2026-11-30). 1M ctx / 64k out (smallest output cap of the four -
+# the 32k bench budget fits); vision (images + video in); tools;
+# reasoning supported with NO catalog effort list (fixed-effort
+# serving presumed); NO structured-output capability key;
+# system_updates off; cache-read is priced ($0.10) but the catalog
+# carries no cache capability block (implicit caching unverified).
+# cap 60 -> 4.0x burn; $1.00/$2.70 list -> effective
+# $4.00/$10.80/$0.40 per 1M - the cheapest flagship-class input of
+# the cycle's candidates.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-step-5
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-step-5
+  proxyRef: litellm
+  params:
+    model: opencode_go/step-5
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-06
+      output_cost_per_token: 2.7e-06
+      cache_read_input_token_cost: 1e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 new-gen premium cycle CANDIDATE: glm-5.4 (released
+# 2026-12-03) - the successor to eval-glm-5.3 (reference lane on
+# file: registry 0.929, best prior-generation premium score, at the
+# catalog's LOWEST 0.60x burn). Third-party Terminal-Bench 44.2%
+# max-effort (2026-12-02, tbench.ai) vs GLM-5.3's 41.2%. 1M ctx /
+# 131k out; vision (images + pdf in); tools + structured output +
+# effort list low/high/max (effort_updates FALSE). cap 60 -> 4.0x
+# burn; $1.40/$4.40 list, cache read $0.26 -> effective
+# $5.60/$17.60/$1.04 per 1M - the priciest cache axis of the four;
+# any promotion must beat the incumbent's 0.60x-burn economics,
+# not just its score.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-glm-5.4
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-glm-5.4
+  proxyRef: litellm
+  params:
+    model: opencode_go/glm-5.4
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-06
+      output_cost_per_token: 4.4e-06
+      cache_read_input_token_cost: 2.6e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-06 new-gen premium cycle CANDIDATE: minimax-m4 (MiniMax M4,
+# released 2026-12-03). 1M ctx / 262k out; vision (images in);
+# tools; reasoning DEFAULTS to effort max (catalog default
+# {type: effort, value: max}) - fixed-max serving burns
+# beam-class reasoning tokens per call until the ladder probe
+# proves otherwise; temperature/top_p/top_k UNSUPPORTED (the bench
+# runner must omit those params); system_updates off. cap 60 ->
+# 4.0x burn; $0.80/$3.10 list, cache read $0.05 -> effective
+# $3.20/$12.40/$0.20 per 1M - the cheapest output + cache axis of
+# the four.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-minimax-m4
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-minimax-m4
+  proxyRef: litellm
+  params:
+    model: opencode_go/minimax-m4
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
