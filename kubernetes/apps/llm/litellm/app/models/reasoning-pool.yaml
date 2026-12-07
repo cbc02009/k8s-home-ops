@@ -1,70 +1,52 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # REASONING lane for the auto router's hardest tier (deep reasoning, advanced
-# math, intricate multi-step logic). COMPLEX/coding traffic uses
-# implementation-pool (see auto.yaml).
+# math, intricate multi-step logic). COMPLEX/coding traffic rides
+# minimax-pool (see auto.yaml).
 #
-# Every opencode_go rung draws from the ONE shared $240 Go Plus allowance; the
-# per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap), NOT a
-# budget slice. Rank by effective cost = list x multiplier: glm-5.3-flash
-# 1.33x (0.952), glm-5.3 0.60x (reg 0.929),
-# mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash 3.00x,
-# gpt-6-luna 4.00x, kimi-k2.7-code 1.33x (0.867, demoted; live-catalog check
-# 2026-12-03: its Go Plus cap is gone - monthly_usage null, so its pool burn
-# is $0 until the catalog says otherwise and the "cap 180 -> 1.33x" line is
-# STALE). zai/glm-5.3 (bench 0.625, worst value) was REMOVED from the Go
-# ladder; deepseek-v4.1-flash was admitted at order 2 (the original
-# "Invalid model name" 400s were the proxy rejecting an unregistered name,
-# not the Go provider). Documented landmines from the 2026-11-21 Go Plus
-# usage report: gemini's 2x off-peak multiplier, deepseek's off-peak pricing.
+# Every opencode_go rung draws from the ONE shared $240 Go Plus allowance;
+# the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),
+# NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, glm-5.3 0.60x,
+# mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash
+# 3.00x, gpt-6-luna 4.00x, kimi-k2.7-code 1.33x (its Go Plus cap is gone -
+# monthly_usage null - so its pool burn is $0 until the catalog says
+# otherwise). Off-peak landmines on record: gemini's 2x multiplier,
+# deepseek's off-peak pricing (rates on the cheap-pool direct rung).
 #
 # Ladder (order is a priority FILTER: only the lowest healthy level is
-# eligible; weight splits traffic WITHIN a level. A 429 puts a rung in 300s
-# cooldown and the next eligible level carries the request. Every rung after
-# the order-1 primaries must be cheap enough that a mid-conversation failover
-# does not silently become the session's model):
-#   (hy3 was REMOVED 2026-12-07: retired upstream - every request 410s
-#     since 2026-12-07 13:48 UTC, the id is gone from the public catalog and
-#     the Go console (family survivor hy4-flash-free is anonymous-only, not
-#     plan-included). It had been the order-1 primary since 2026-11-20:
-#     bench 0.895 at 1.00x burn, p50 5.5s / p90 14.7s.)
-#   Order 1 - glm-5.3-flash (w1; cheapest high-scoring rung,
-#     ~$0.67/1M effective out, sub-second TTFT; weight live-tuned 3->1 and
-#     mpr 3->2 on 2026-11-18 to spread the lane across the three primaries),
-#     zai/glm-5.3-flash (w1): cheap high-scoring primaries; the Z.AI rung is
-#     the flat-plan half that drains non-rolling weekly credits before they
-#     expire (a dried window 429s, cools 300s, and the Go rungs carry on).
-#   Order 2 - glm-5.3 (w1; promoted 2026-11-22: best registry score 0.929 of
-#     the five-lane suite at the catalog's LOWEST burn 0.60x; latency caveat
-#     p50 14.4s / p90 93.1s, acceptable for second-wave overflow),
-#     deepseek-v4.1-flash (w2, 1.20x - the only sub-2x burn left; KEPT below
-#     the primaries: on multi-hop and whole-scan aggregation tasks it runs
-#     hidden reasoning to its 2048-token ceiling and returns 200 with EMPTY
-#     content - a silent failure the 429/5xx failover cannot see), mimo (w2,
-#     2.0x - no deterministic bench in the reasoning set, a low-order cost
-#     floor rather than a primary), minimax-m3.1-flash (w2 - the designated
-#     cache vehicle: 4x cheaper cache-read than m3 on the list, half the
-#     fresh-input price, same measured latency, on a lane whose input is
-#     ~93% cache-read), gpt-6-luna (w1 - the fast lane, p50 ~2s / p90 ~5s;
-#     on the 93%-cached mix its pooled cost ~$0.12/1M input is
-#     burn-neutral-or-better; quality caveat: NEVER scored on the 23-task
-#     deterministic bench - a second-wave add on latency + pooled
-#     economics, bench before any order-1 promotion).
-#   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, added 2026-12-03):
-#     flagship glm-5.3 NON-flash on the user's prepaid usage-bundle wallet
-#     (1P zai/paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
-#     endpoint, NOT the plan quota, NOT the Go pool). Fills the previously
-#     SKIPPED order-3 level: overflow lands on flagship glm-5.3 (bundle
-#     blended ~$1.0/M) instead of jumping to the order-4 rungs. NEVER a
-#     primary (vs Go effective ~$0.23/M on the cached mix). maxpar 1 - the
-#     wallet is finite (user-confirmed 2026-12-03: Trial Pack, 20M tokens /
-#     $19.90, 3-month validity = weeks at maxpar 1; on exhaustion the rung
-#     402s -> cooldown -> order 4 resumes, self-limiting).
-#   Order 4 - kimi-k2.7-code (the best agentic coder but ~$5.33/1M
-#     effective out; burned ~55% of the lane's Go spend for ~18% of
-#     requests, so it was demoted to the bottom rung; on-purpose top-tier
-#     coding belongs on implementation/workhorse). gemini-4-argon was
-#     REMOVED 2026-12-06: upstream deprecates the id on 2026-12-15 and
-#     routes it to Carbon - it could never serve again.
+# eligible; weight splits traffic WITHIN a level. A 429 puts a rung in the
+# router's 300s cooldown and the next eligible level carries the request.
+# Every rung after the order-1 primaries must be cheap enough that a
+# mid-conversation failover does not silently become the session's model):
+#   Order 1 - glm-5.3-flash (w1) + zai/glm-5.3-flash (w1): cheap
+#     high-scoring primaries; the Z.AI rung is the flat-plan half that
+#     drains non-rolling weekly credits before they expire (a dried window
+#     429s, cools 300s, and the Go rungs carry on). The coding endpoint's
+#     training/retention terms differ from OpenCode Go's no-training pool.
+#   Order 2 - glm-5.3 (w1: best registry score 0.929 at the lowest 0.60x
+#     burn; latency p50 14.4s / p90 93.1s accepted for second-wave
+#     overflow), deepseek-v4.1-flash (w2: KEPT below the primaries - on
+#     multi-hop/whole-scan aggregation it runs hidden reasoning to its
+#     2048-token ceiling and returns 200 with EMPTY content, a silent
+#     failure the 429/5xx failover cannot see), mimo-v2.6-flash (w2: the
+#     cost floor - no deterministic bench in this set), minimax-m3.1-flash
+#     (w2: the cache vehicle - 4x cheaper cache-read, half the fresh-input
+#     price, same latency, on a lane ~93% cache-read), gpt-6-luna (w1: the
+#     fast lane, p50 ~2s; on the cached mix pooled cost ~$0.12/1M input is
+#     burn-neutral-or-better; NEVER scored on the 23-task deterministic
+#     bench - bench before any order-1 promotion).
+#   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, maxpar 1): flagship
+#     NON-flash on the user's prepaid usage-bundle wallet (1P item zai,
+#     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
+#     endpoint, NOT the plan quota, NOT the Go pool). Blended ~$1.0/M vs
+#     Go effective ~$0.23/M - NEVER a primary; the finite wallet
+#     self-limits (exhaustion 402s -> cooldown -> order 4 resumes).
+#   Order 4 - kimi-k2.7-code (maxpar 1): the best agentic coder but
+#     ~$5.33/1M effective out - demoted to last resort after it burned
+#     ~55% of the lane's Go spend on ~18% of requests; on-purpose top-tier
+#     coding belongs on implementation/workhorse.
+#   Removed rungs: hy3 (2026-12-07, retired upstream - every request 410s;
+#     had been the order-1 primary since 2026-11-20, bench 0.895),
+#     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15).
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -89,17 +71,11 @@ spec:
     model: opencode_go/glm-5.3
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      # 2026-11-22 bench-cycle promotion (PR replaces minimax-m3's order 2
-      # w1 slot): best registry score of the five-lane suite (0.929 vs m3's
-      # 0.500 on the same suite; suite history in eval-candidates.yaml) at
-      # 0.60x burn - effective $0.84/$2.64 per 1M vs m3's $0.40/$1.60 - so
-      # it wins the equal-or-lower-effective-cost gate on BOTH axes. m3 is
-      # now fully out of this pool and out of the workhorse-pool ladder
-      # (superseded there by
-      # m3.1-flash). Latency is the accepted trade: bench p50 14.4s / p90
-      # 93.1s (one reasoning runaway capped at 16k out) vs m3's 2.1s/4.0s -
-      # acceptable for an order-2 overflow rung; the order-1 primaries and
-      # luna's fast lane stay the latency paths.
+      # Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
+      # registry score of the five-lane suite (0.929 vs m3's 0.500; suite
+      # history in the eval-candidates cycle log) at 0.60x burn. Latency is
+      # the accepted trade (p50 14.4s / p90 93.1s) - the order-1 primaries
+      # and luna stay the latency paths.
       order: 2
       weight: 1
       max_parallel_requests: 2
@@ -117,11 +93,8 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 primary: the cheapest of the high-scoring Go rungs - 1.33x burn,
-# ~$0.67/1M effective output, deterministic bench 0.952, 1M context,
-# sub-second TTFT. Weight live-tuned 3->1 on 2026-11-18 (spreading the lane
-# across the three order-1 primaries) with mpr 3->2, matching the running
-# proxy.
+# Order-1 primary: the cheapest of the high-scoring Go rungs (1.33x burn,
+# ~$0.67/1M effective out, bench 0.952, sub-second TTFT).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -189,13 +162,9 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w2 (demoted from order 1 for its 3.0x burn - the most expensive
-# top scorer per token; weight cut 2->1 on the 2026-11-18 burn audit, then
-# 1->2 on 2026-11-21 as the designated cache vehicle): cache-read price 4x
-# cheaper than m3's on the list ($0.015 vs $0.06/1M), fresh input half m3's,
-# same measured latency. This lane's input is ~93% cache-read, so measured
-# mixed cost per 1M input is ~$0.12 vs m3's ~$0.14 - the traffic that rode
-# m3 moves here, m3 becomes the overflow rung.
+# Order 2, w2: the designated cache vehicle - cache-read 4x cheaper than m3
+# on the list, fresh input half m3's, same measured latency; this lane's
+# input is ~93% cache-read, so mixed cost ~$0.12/1M input vs m3's ~$0.14.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -261,15 +230,10 @@ spec:
 ---
 
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w2 (2026-11-17 production-shape eval, 69k ctx / 5 targets /
-# 6 tasks: passed the fast class with modest reasoning overhead and sub-9s
-# latency; cheapest burn of any Go Plus model at 1.20x). KEPT BELOW the
-# primaries: on multi-hop and whole-scan aggregation it runs hidden
-# reasoning to the 2048-token ceiling and returns 200 with EMPTY content -
-# a silent failure the pool's 429/5xx failover cannot see (the glm-5.3-flash
-# primary answers the same q3 in 10 tokens with zero reasoning). Second
-# wave: fires only when order 1 saturates or cools, ahead of the 2.0x/3.0x
-# rungs. Peak-rate cost block mirrors the eval candidate (PR #6016).
+# Order 2, w2: 1.20x burn (the only sub-2x left) but KEPT below the
+# primaries - on multi-hop/whole-scan tasks it can return 200 with EMPTY
+# content after burning hidden reasoning to its 2048 ceiling, a silent
+# failure the pool's failover cannot see.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -293,9 +257,8 @@ spec:
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
-    # cache_read_input_token_cost is the real $0.06/M list price (6e-08; was 6e-09,
-    # 10x low until 2026-11-20 - material because ~94% of deepseek traffic is
-    # cache-read on the 11-18 bench).
+    # cache_read_input_token_cost is the real $0.06/M list price (6e-08;
+    # a 10x-low value stood until 2026-11-20).
     extra:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
@@ -303,17 +266,13 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w1 (2026-11-21 fast lane): the plan's fastest paid rung (p50 ~2s
-# / p90 ~5s, ~5x ahead of the minimax family's 10s p50), so the second wave
-# stops being this lane's slowest tier. 4.0x burn (cap 60), but on this
-# lane's measured 93%-cached input mix its pooled cost is ~$0.12/1M input -
-# below both minimax rungs - so it is burn-neutral-or-better, not a new cost
-# center. The 5x price tier only starts above 272k context (the largest
-# agent loop); the $12 5h window plus the 300s cooldown bound a window 429
-# to the rest of order 2. Quality caveat: NOT scored on the 23-task
-# deterministic bench (left UNTESTED by the 2026-11-18 audit) - a
-# second-wave add on measured latency + pooled economics, not a quality
-# promotion; bench it before it may ever become an order-1 primary.
+# Order 2, w1: the plan's fastest paid rung (p50 ~2s / p90 ~5s) so the
+# second wave stops being this lane's slowest tier. 4.0x burn, but on this
+# lane's ~93%-cached mix its pooled cost is ~$0.12/1M input -
+# burn-neutral-or-better. The 5x price tier only starts above 272k context;
+# the $12 5h window plus the 300s cooldown bound a window 429 to the rest
+# of order 2. Quality caveat: NEVER scored on the deterministic bench -
+# bench before it may ever become an order-1 primary.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -344,11 +303,9 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Last resort - DEMOTED from order 3 to order 4: the best agentic coder but
-# ~$5.33/1M effective output; it accounted for ~55% of this lane's Go
-# allowance burn on ~18% of requests. On-purpose top-tier coding belongs on
-# the dedicated coding lanes (implementation-pool / workhorse-pool); here it
-# only fires when every cheaper rung is in cooldown.
+# Last resort (order 4, demoted from 3): the best agentic coder but
+# ~$5.33/1M effective output - it only fires when every cheaper rung is in
+# cooldown; on-purpose top-tier coding belongs on implementation/workhorse.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -378,20 +335,14 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3, w1, maxpar 1 (2026-12-03): glm-5.3 NON-flash via the NORMAL z.ai
-# API - NOT the coding-plan endpoint, NOT the plan quota, NOT the Go pool.
-# Draws the user's prepaid GLM-5.3 usage-bundle wallet (1Password item zai,
-# field paygo_api_key, auto-surfaced as pod env zai_paygo_api_key by the
-# externalsecret dataFrom zai_* rewrite). Fills the previously SKIPPED
-# order-3 level: overflow lands on flagship glm-5.3 instead of jumping
-# straight to the last-resort order-4 rung (kimi-k2.7-code $5.33/M out).
-# Blended bundle cost ~$1.0/M vs Go effective
-# ~$0.23/M on the cached agent mix, so this is NEVER a primary. maxpar 1 -
-# the wallet is finite. MERGE GATE (closed 2026-12-03): do not merge before
-# the paygo_api_key field exists in the zai 1Password item - a missing env
-# var breaks this deployment's init. Same model id as the production-proven
-# opencode_go/glm-5.3 rung (bench reg 0.929, seed 4224), so no bench was
-# required; the eval lane eval-zai-paygo-glm-5.3 is the billing probe.
+# Order 3, w1, maxpar 1: glm-5.3 NON-flash via the NORMAL z.ai API - the
+# user's prepaid usage-bundle wallet (1P zai/paygo_api_key -> env
+# zai_paygo_api_key), not the coding-plan endpoint, not the plan quota, not
+# the Go pool. Same model id as the production-proven opencode_go/glm-5.3
+# rung (bench reg 0.929, seed 4224), so no bench was required; the billing
+# path was probed via its eval lane in the 12-05 cycle (bundle billing
+# verified 200, $0.36 draw). The finite wallet self-limits: on exhaustion
+# the rung 402s -> cooldown -> order 4 resumes.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
