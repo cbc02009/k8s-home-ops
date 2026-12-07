@@ -2,14 +2,16 @@
 #
 # TRANSIENT eval-pool fixture: it is live only while
 # `- ./eval-candidates.yaml` is listed in models/kustomization.yaml during a
-# bench cycle (flux GCs the eval-* CRs when the line is removed). NO
-# cycle RUNNING: the 2026-12-06 new-gen premium cycle CLOSED 2026-12-06
-# (registered in PR #6344; results in the cycle log) and this close-out
-# removes the kustomization line, GC-ing all eval CRs - including the
+# bench cycle (flux GCs the eval-* CRs when the line is removed). CYCLE
+# RUNNING (2026-12-07): the minimax-mplan M-Plan-rail parity smoke
+# (registration in PR #6366) re-added the fixture line - see the cycle log.
+# The re-activation diff re-adds EVERY doc in this file (21), including the
 # registered-but-unbenched #6351 lanes (eval-hy4-flash,
-# eval-subq-savant-1.4-free; re-register if the wave is pursued); prior:
-# 2026-12-05 flash-vs-deepseek + frontier cycle, CLOSED 2026-12-05; before
-# that muse-spark 1.2/1.3, closed 2026-12-04. The models
+# eval-subq-savant-1.4-free) whose docs stayed here - that resurrection is
+# documented arithmetic, not an error. Prior: the 2026-12-06 new-gen premium
+# cycle CLOSED 2026-12-06 (registered in PR #6344; results in the cycle
+# log); before that the 2026-12-05 flash-vs-deepseek + frontier cycle,
+# CLOSED 2026-12-05; then muse-spark 1.2/1.3, closed 2026-12-04. The models
 # are individual (non-pool) opencode_go deployments because a pool's shuffle
 # router ignores a pinned model_id - per-model attribution requires separate
 # eval-* names, never a shared pool modelName. Promote a winner only after a
@@ -164,6 +166,21 @@
 #   16k counterfactual; pool at 61.4% entering the final lane.
 #   Close-out: fixture line removed from kustomization.yaml, flux GCs all
 #   eval CRs incl. the dead argon one (dropped from this file too).
+#   2026-12-07 minimax-mplan parity smoke (registration inside PR #6366):
+#     the user directed eval-FIRST for the M Plan rail: eval-minimax-mplan
+#     is the SAME MiniMax-M4 the 12-06 cycle benched through opencode_go
+#     (reg 0.929 / code 0.969, p50 98.1s, 0 caps @32k) served DIRECT by
+#     api.minimax.io on the sk-cp- M Plan subscription key. This wave tests
+#     the ENDPOINT, not a new model: (a) parity smoke vs those Go-rail
+#     numbers on a small task subset - full suite only if parity looks off
+#     or a promotion is on the table; (b) the plan's TEXT burn factor is
+#     unpublished - fit it from a remains-endpoint / `mmx quota` diff
+#     around a live probe (hermes env MM_USAGE_READER); (c) paired latency
+#     vs the Go rail. Fixture line re-added for the wave; re-activation
+#     re-adds all 21 docs (documented arithmetic). Integration, if parity
+#     + economics hold, lands as a proper pool file under the
+#     *-pool.yaml filename template (user-directed) or a rung in an
+#     existing pool - never from the fixture (it GCs at cycle close).
 
 ---
 
@@ -865,3 +882,49 @@ spec:
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-07 PARITY-SMOKE candidate: MiniMax-M4 on the M PLAN direct rail
+# (https://api.minimax.io/v1, OpenAI-compatible wire; key MINIMAX_API_KEY -
+# 1Password item minimax, the sk-cp- M Plan subscription key, NOT paygo;
+# billed separately from any pay-as-you-go key). NOT a new model: the same
+# MiniMax-M4 the 2026-12-06 cycle benched through opencode_go (reg 0.929 /
+# code 0.969, p50 98.1s, 0 caps at the 32k budget) - this lane tests the
+# ENDPOINT before any pool placement: (a) parity smoke vs those Go-rail
+# numbers on a small task subset; (b) the plan's TEXT burn factor is
+# UNPUBLISHED - fit it from a remains-endpoint (GET
+# https://www.minimax.io/v1/token_plan/remains, Bearer MM_USAGE_READER on
+# the hermes pod) or `mmx quota` diff around a probe; (c) paired latency vs
+# the Go rail. Probe gate: the lane 401/400s until the key lands in the
+# proxy env (ESO sync after PR #6366's manifest merges + reloader roll) -
+# probe-first before any suite row is recorded. Thinking always on (no
+# effort ladder); temperature/top_p accepted-but-ignored per the 12-06
+# bench. Cost fields carry list rates ($0.80/$3.10/$0.05 per 1M); the quota
+# draw is assumed 1x list UNTIL the burn fit says otherwise.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-minimax-mplan
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-minimax-mplan
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M4
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
