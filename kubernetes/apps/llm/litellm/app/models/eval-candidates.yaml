@@ -5,7 +5,7 @@
 # bench cycle (flux GCs the eval-* CRs when the line is removed). CYCLE
 # RUNNING (2026-12-07): the minimax-mplan M-Plan-rail parity smoke
 # (registration in PR #6366) re-added the fixture line - see the cycle log.
-# The re-activation diff re-adds EVERY doc in this file (21), including the
+# The re-activation diff re-adds EVERY doc in this file (22), including the
 # registered-but-unbenched #6351 lanes (eval-hy4-flash,
 # eval-subq-savant-1.4-free) whose docs stayed here - that resurrection is
 # documented arithmetic, not an error. Prior: the 2026-12-06 new-gen premium
@@ -166,21 +166,24 @@
 #   16k counterfactual; pool at 61.4% entering the final lane.
 #   Close-out: fixture line removed from kustomization.yaml, flux GCs all
 #   eval CRs incl. the dead argon one (dropped from this file too).
-#   2026-12-07 minimax-mplan parity smoke (registration inside PR #6366):
+#   2026-12-07 minimax M-PLAN parity smoke - TWO lanes (registration inside
+#     PR #6366; second lane added on user approval same day):
 #     the user directed eval-FIRST for the M Plan rail: eval-minimax-mplan
 #     is the SAME MiniMax-M4 the 12-06 cycle benched through opencode_go
 #     (reg 0.929 / code 0.969, p50 98.1s, 0 caps @32k) served DIRECT by
-#     api.minimax.io on the sk-cp- M Plan subscription key. This wave tests
-#     the ENDPOINT, not a new model: (a) parity smoke vs those Go-rail
-#     numbers on a small task subset - full suite only if parity looks off
-#     or a promotion is on the table; (b) the plan's TEXT burn factor is
-#     unpublished - fit it from a remains-endpoint / `mmx quota` diff
-#     around a live probe (hermes env MM_USAGE_READER); (c) paired latency
-#     vs the Go rail. Fixture line re-added for the wave; re-activation
-#     re-adds all 21 docs (documented arithmetic). Integration, if parity
-#     + economics hold, lands as a proper pool file under the
-#     *-pool.yaml filename template (user-directed) or a rung in an
-#     existing pool - never from the fixture (it GCs at cycle close).
+#     api.minimax.io on the sk-cp- M Plan subscription key; added same day:
+#     eval-minimax-m3.1-flash-mplan (M3.1 Flash on the plan rail - 3.00x
+#     Go-burn vs ~1x list assumed, ~$0.085/1M sample blend, both-windows
+#     caveat). These waves test the ENDPOINT, not new models: (a) parity
+#     smoke vs the Go-rail records on a small task subset - full suite only
+#     if parity looks off or a promotion is on the table; (b) the plan's
+#     TEXT burn factor is unpublished - fit it from a remains-endpoint /
+#     `mmx quota` diff around a live probe (hermes env MM_USAGE_READER);
+#     (c) paired latency vs the Go rail. Fixture line re-added for the
+#     wave; re-activation re-adds all 22 docs (documented arithmetic).
+#     Integration, if parity + economics hold, lands as a proper pool file
+#     under the *-pool.yaml filename template (user-directed) or a rung in
+#     an existing pool - never from the fixture (it GCs at cycle close).
 
 ---
 
@@ -928,3 +931,49 @@ spec:
       input_cost_per_token: 8e-07
       output_cost_per_token: 3.1e-06
       cache_read_input_token_cost: 5e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-07 PARITY-SMOKE candidate #2 (same wave, user-approved): M3.1
+# Flash on the M PLAN direct rail (same endpoint/key as eval-minimax-mplan
+# above). NOT a new model either - the id already holds Go rungs
+# (reasoning-pool + workhorse-pool order 2) and a reference lane here
+# (eval-minimax-m3.1-flash). What the plan rail changes: quota draw at
+# ~1x LIST (assumed until the burn fit) vs the Go rail's 3.00x burn
+# (cap 80 -> effective $0.45/$1.80) - ~$0.085 per 1M-token sample on our
+# blend (fresh 388k / cached 582k / 30k out), comparable to zai-paygo
+# flash territory, i.e. a cheap DIVERSITY rail, not a clear cost win over
+# glm-5.3-flash (bench 0.952, the workhorse incumbent). WINDOW CAVEAT:
+# unlike M4, flash draws BOTH the 5h and weekly plan windows - heavy use
+# competes with M4 for the same weekly bucket; secondary rail by
+# construction. Bench history already exists in the fixture - this wave
+# needs only the smoke treatment (parity vs its Go-rail behavior, paired
+# latency, the shared burn-factor fit). Thinking always on; effort ladder
+# low/medium/high/xhigh/max, no `none` (ladder liveness = one-call probe,
+# per precedent). Probe-first: 401/400 until the key lands post-merge.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-minimax-m3.1-flash-mplan
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-minimax-m3.1-flash-mplan
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M3.1-Flash
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 512000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
+      cache_read_input_token_cost: 1.5e-08
