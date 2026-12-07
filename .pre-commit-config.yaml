@@ -48,3 +48,13 @@ repos:
         files: ^(.+\.json5)$
         types:
           - file
+
+  - repo: local
+    hooks:
+      - id: render-pool-rungs
+        name: render pool rung ladder tables (*-pool-rungs.md)
+        entry: python tools/verify_pool_rungs.py
+        language: python
+        additional_dependencies: [ruamel.yaml]
+        files: ^kubernetes/apps/llm/litellm/app/models/.*(-pool\.yaml|-rungs\.md)$
+        pass_filenames: true

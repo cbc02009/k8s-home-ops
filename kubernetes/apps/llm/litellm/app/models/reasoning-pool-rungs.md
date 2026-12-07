@@ -1,10 +1,10 @@
 # reasoning-pool — pool rung graph
 
-> ⚠️ **Auto-generated** from `reasoning-pool.yaml` — do not hand-edit.
+> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/reasoning-pool.yaml` — do not hand-edit.
 > Regenerate after any change to the pool YAML:
 >
 > ```bash
-> python3 tools/render_pool_rung_graphs.py reasoning-pool.yaml
+> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/reasoning-pool.yaml
 > ```
 >
 > Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.

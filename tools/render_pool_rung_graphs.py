@@ -30,6 +30,7 @@ Stays read-only on the source YAML; only writes the .md sibling.
 """
 import argparse
 import pathlib
+import subprocess
 
 from ruamel.yaml import YAML
 
@@ -203,6 +204,17 @@ def render(pools, base_name, src_rel):
     return "\n".join(cleaned) + "\n"
 
 
+def _repo_relative(p: pathlib.Path) -> str:
+    """Header display path: relative to the git repo root regardless of cwd."""
+    try:
+        root = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"], cwd=p.parent, text=True
+        ).strip()
+        return str(p.resolve().relative_to(pathlib.Path(root).resolve()))
+    except Exception:
+        return str(p)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("files", nargs="+", help="pool YAML file(s); a sibling <base>-rungs.md is written for each")
@@ -214,7 +226,7 @@ def main():
             continue
         pools = load_pool(p)
         out_path = p.with_name(p.stem + "-rungs.md")
-        text = render(pools, p.stem, str(p))
+        text = render(pools, p.stem, _repo_relative(p))
         out_path.write_text(text, encoding="utf-8")
         print(f"wrote {out_path} ({sum(len(v) for v in pools.values())} rungs, {len(pools)} pools)")
 
