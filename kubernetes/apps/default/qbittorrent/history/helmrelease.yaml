@@ -1,0 +1,131 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app qbt-history
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    # Secret and postgres bootstrap credentials travel in the release itself:
+    # app-template renders the ExternalSecret, so there is no separate
+    # externalsecret.yaml to keep in step with these values.
+    externalSecrets:
+      *app :
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: *app
+          creationPolicy: Owner
+          template:
+            engineVersion: v2
+            data:
+              # Application
+              POSTGRES_USER: &dbuser "{{ .pg_user }}"
+              POSTGRES_PASSWORD: &dbpass "{{ .pg_pass }}"
+              POSTGRES_SERVER: &dbhost "{{ .postgres_host }}"
+              POSTGRES_PORT: "5432"
+              POSTGRES_DB: &dbname qbt-history
+              API_TOKEN: "{{ .api_token }}"
+              # Postgres Init (01-init-db)
+              INIT_POSTGRES_DBNAME: *dbname
+              INIT_POSTGRES_HOST: *dbhost
+              INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
+              INIT_POSTGRES_USER: *dbuser
+              INIT_POSTGRES_PASS: *dbpass
+        dataFrom:
+          - extract:
+              key: postgres
+            rewrite:
+              - regexp:
+                  source: "(.*)"
+                  target: "postgres_$1"
+          - extract:
+              key: qbt-history
+
+    controllers:
+      *app :
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Creates the database and role on first boot; no-op afterwards.
+          01-init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: "19.0.0"
+            envFrom: &envFrom
+              - secretRef:
+                  name: *app
+        containers:
+          app:
+            image:
+              # Bumped by hand: the registry is not covered by Renovate, and
+              # the tag is the upstream commit SHA rather than a version.
+              repository: git.ctec.run/idea-forge/qbt-history
+              tag: d19bbb19aab00c0430a845273b13e20dbdbcd865@sha256:4b45798e024d1b5274071dd1d05967afd97945cc4696ed1d850caf25d54cdf58
+            env:
+              TZ: America/New_York
+              # readOnlyRootFilesystem is on; keep the interpreter from trying
+              # to drop __pycache__ next to the (read-only) package.
+              PYTHONDONTWRITEBYTECODE: "1"
+            envFrom: *envFrom
+            probes:
+              # /healthz is deliberately unauthenticated so kubelet can reach it
+              # without the API token.
+              liveness: &probe
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: &port 8080
+                  initialDelaySeconds: 5
+                  periodSeconds: 30
+              readiness: *probe
+            securityContext:
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 128Mi
+
+    defaultPodOptions:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 568
+        runAsGroup: 568
+        fsGroup: 568
+        fsGroupChangePolicy: OnRootMismatch
+
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: *port
+
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https

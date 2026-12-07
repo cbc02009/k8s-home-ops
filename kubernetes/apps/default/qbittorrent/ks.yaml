@@ -36,3 +36,36 @@ spec:
     namespace: flux-system
   targetNamespace: *namespace
   wait: false
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+# Companion workload: gallery-identity service with its own Postgres database.
+# Separate Kustomization (own OCIRepository/HelmRelease) so it can be
+# reconciled, suspended or removed without touching qBittorrent itself.
+# No PVC and no kopiur component — its only state is the Postgres database.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app qbt-history
+  namespace: &namespace default
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  dependsOn:
+    - name: postgres-cluster
+      namespace: databases
+    - name: external-secrets
+      namespace: security
+  interval: 30m
+  path: ./kubernetes/apps/default/qbittorrent/history
+  postBuild:
+    substitute:
+      HOSTNAME: qbt-history.ctec.run
+      APP: *app
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  wait: false
