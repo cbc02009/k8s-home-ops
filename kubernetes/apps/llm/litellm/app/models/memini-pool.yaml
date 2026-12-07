@@ -38,8 +38,6 @@ spec:
       max_parallel_requests: 2
       thinking:
         type: disabled
-      allowed_openai_params:
-        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1000000
