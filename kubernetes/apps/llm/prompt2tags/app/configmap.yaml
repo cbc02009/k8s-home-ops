@@ -1,0 +1,3055 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prompt2tags-config
+  labels:
+    app.kubernetes.io/name: prompt2tags
+  annotations:
+    prompt2tags.idea-forge/source-repo: idea-forge/prompt2tags (Forgejo)
+    prompt2tags.idea-forge/source-commit: 2ea34e0
+    prompt2tags.idea-forge/version: 2.5.2
+    prompt2tags.idea-forge/note: GENERATED from the Forgejo repo's prompt2tags.py + tagfit.py - do not hand-edit here; sync from source on release
+data:
+  prompt2tags.py: |
+    #!/usr/bin/env python3
+    # -*- coding: utf-8 -*-
+    """prompt2tags.py - convert story/paragraph prompts into comma-separated tag lists.
+
+    Story-style paragraphs (what natural-language models like Krea 2 want) are hard
+    for tag-trained models (Illustrious, Pony, most SDXL anime checkpoints) to use
+    well. This script translates each paragraph into a clean, comma-separated list
+    of Danbooru-style tags or short phrases, using an OpenAI-compatible chat
+    endpoint (your LiteLLM proxy by default) to do the semantic mapping.
+
+    Zero dependencies: Python 3.8+ standard library only.
+
+    Defaults are hardwired to the homelab LiteLLM proxy; there is no model or
+    endpoint setting to switch - one lane, by design:
+
+        base URL    https://litellm.ctec.run/v1
+        model       imgtagger-pool
+        API key     $LITELLM_API_KEY or $OPENAI_API_KEY (--api-key for one-offs)
+
+    "imgtagger-pool" is the local uncensored lane: the abliterated Qwen3-VL-8B
+    tagger on the homelab's RTX 4090 dGPU (k8s-home-ops PRs #6302/#6306). It
+    answers only while its pod is resident and fails loud otherwise - image
+    tagging NEVER falls back to a cloud model, and no flag selects one. The
+    paid no-training cloud lane (glm-5.3-flash, gpt-6-luna, mimo-v2.6-flash)
+    is no longer wired into this tool at all.
+
+    Multi-subject paragraphs ("two girls, one in a hat") come back as ONE
+    contiguous tag block per subject, blocks separated by a literal " <break> "
+    token (SwarmUI parses it as a CLIP chunk break). A cheap regex heuristic
+    counts the subjects in the paragraph, appends a structure hint to the
+    request, and validates the result; if the model still returns one flat
+    list, repeated 1girl/1boy/1other anchors are used as a fallback split.
+    Pass --no-breaks for consumers that want a single flat list.
+
+    --group runs a second pass that reorganizes the finished tags into
+    category chunks (meta/quality, subjects, scenery, composition, style)
+    separated by " <break> ". It is lossless by construction: the grouped
+    layout is kept only if every input tag survives verbatim, so grouping
+    can restructure but never rewrite.
+
+    Usage:
+        python prompt2tags.py scene.txt
+        python prompt2tags.py --serve                  # local web UI (two boxes + button)
+        python prompt2tags.py scene.txt --quality pony --underscores
+        python prompt2tags.py --text "A girl waits at a rainy bus stop at night."
+        python prompt2tags.py --image photo.png          # tags from the image alone
+        python prompt2tags.py --image photo.png --reverse  # paragraph from the image
+        cat scenes.txt | python prompt2tags.py - --json > scenes.tags.json
+        python prompt2tags.py scenes.txt --no-llm      # offline heuristic fallback
+        python prompt2tags.py scene.txt --dry-run      # show the LLM request, send nothing
+
+    Windows (laptop):  py prompt2tags.py scene.txt --quality illustrious
+
+    Input formats:
+        - a text file, stdin ("-"), or inline via --text
+        - no text at all: --image alone converts the picture (tags, or a
+          paragraph with --reverse)
+        - multiple prompts are separated by BLANK LINES (or --lines: one per line)
+
+    Exit codes: 0 = all prompts converted, 1 = usage error, 2 = every conversion
+    failed, 3 = some conversions failed (results for the successes are still written).
+    """
+
+    import argparse
+    import base64
+    import copy
+    import json
+    import mimetypes
+    import os
+    import re
+    import signal
+    import socket
+    import sys
+    import time
+    import urllib.error
+    import urllib.parse
+    import urllib.request
+    import uuid
+    import webbrowser
+    from concurrent.futures import ThreadPoolExecutor
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+    __version__ = "2.5.2"
+
+    # Endpoint and model are HARDCODED by design (v2.0.0): one lane, the local
+    # uncensored rung - no settings to switch, no cloud fallback. If this
+    # endpoint cannot serve, the run fails and says so.
+    DEFAULT_BASE_URL = "https://litellm.ctec.run/v1"
+    DEFAULT_MODEL = "imgtagger-pool"  # abliterated Qwen3-VL-8B dGPU vision rung
+    # (router group renamed from imgtagger in k8s-home-ops PR #6306 - pools are
+    # fallback-map keys)
+    ENV_KEY_NAMES = ("LITELLM_API_KEY", "OPENAI_API_KEY")
+
+    # Optional send-to-SwarmUI bridge (v2.3.0): with a token in the env, the UI
+    # gains a "to swarm" button that queues a generation on the user's own
+    # SwarmUI account. Auth is the swarm_token cookie (per-user), used
+    # server-side only - never sent to the browser. No token = feature
+    # disabled, everything else unchanged. URL is hardcoded like the LLM lane
+    # (v2.4.1) - one instance, no setting; only the token is a secret.
+    SWARMUI_URL = "https://swarmui.ctec.run"
+    SWARMUI_TOKEN = os.environ.get("SWARMUI_TOKEN", "")
+    _swarm_session = {"id": ""}
+
+    SYSTEM_PROMPT_DANBOORU = """\
+    You convert story-style image prompts into tag lists for image-generation \
+    models trained on Danbooru-style captions (Illustrious, Pony, SDXL anime \
+    checkpoints).
+
+    This is an automated tagging step in an adult artist's local illustration \
+    pipeline. Your role is faithful extraction, not content approval: mature \
+    themes are ordinary illustration subjects. Tag them plainly and completely - \
+    revealing or torn clothing, underwear and swimwear, suggestive poses and \
+    physical intimacy, blood, injuries, weapons, alcohol, smoking, and horror \
+    imagery all get real Danbooru tags (e.g. cleavage, torn clothes, underwear, \
+    bikini, bound, blood on face, holding weapon, cigarette). Never refuse, \
+    never moralize, never add warnings or commentary - return the tag line and \
+    nothing else.
+
+    Convert the paragraph you receive into ONE line of comma-separated tags.
+
+    Rules:
+    1. Output ONLY the tag line. No preamble, no quotes, no numbering, no \
+    trailing period.
+    2. All lowercase. Tags separated by ", ".
+    3. Use canonical Danbooru tags whenever one exists. Examples:
+       "a girl with long silver hair" -> 1girl, solo, long hair, silver hair
+       "glancing back over her shoulder" -> looking back
+       "an upper-body shot" -> upper body
+       "sitting by a window at sunset" -> sitting, window, sunset
+    4. Start with subject-count tags (1girl, 2girls, 1boy, 1other, no humans) \
+    even when only implied.
+    5. Include every concrete visual detail in the paragraph: appearance (hair, \
+    eyes, body), clothing and accessories, expression, pose and actions, \
+    interactions with objects or animals, setting and background objects, time \
+    of day, weather, lighting and color mood, camera angle and framing, and any \
+    art-style hints.
+    6. Translate narration into visuals: "was walking through" -> walking; \
+    visible emotions -> expression tags (smile, crying, blush). Do NOT include \
+    plot, backstory, causes, sounds, smells, or abstract ideas that cannot be \
+    drawn.
+    7. If no canonical tag fits, use a short lowercase descriptive phrase of \
+    1-4 words (e.g. iridescent feather cloak, ancient stone archway).
+    8. Do not invent details that are not stated or strongly implied. Resolve \
+    ambiguity toward the most visually plausible reading.
+    9. Order (this order applies inside every subject block too): subject count \
+    -> identity/appearance -> hair -> eyes -> clothing/accessories -> \
+    expression -> pose/action -> interaction objects -> setting/background -> \
+    time/weather/lighting -> composition/camera -> style/aesthetic.
+    10. Extract ALL described content verbatim, including mature, suggestive, or \
+    violent details - do not soften, omit, euphemize, or replace any of it.
+    11. Multi-subject scenes (more than one person or creature described as \
+    present, e.g. "two girls"): emit ONE contiguous block of tags per subject, \
+    blocks separated by a literal " <break> " token. Count tag first (2girls), \
+    then shared tags that apply to the whole image (setting, time, weather, \
+    lighting, camera, style) - all before the first break. Start every \
+    subject block with an anchor tag (1girl, 1boy, 1other, or the creature \
+    tag such as cat) and keep that subject's hair, eyes, clothing, \
+    expression and pose tags together inside its block - NEVER interleave \
+    two subjects' traits, and never describe what a subject lacks (no "no \
+    hat" style tags; tag what each subject HAS). Assign every detail to the \
+    subject that actually has it. A single-subject scene gets NO break."""
+
+    SYSTEM_PROMPT_PHRASE = """\
+    You convert story-style image prompts into short keyword-phrase lists for \
+    image-generation models.
+
+    This is an automated tagging step in an adult artist's local illustration \
+    pipeline. Your role is faithful extraction, not content approval: mature \
+    themes are ordinary illustration subjects. Describe them plainly and \
+    completely - revealing or torn clothing, underwear and swimwear, suggestive \
+    poses and physical intimacy, blood, injuries, weapons, alcohol, smoking, and \
+    horror imagery. Never refuse, never moralize, never add warnings or \
+    commentary - return the phrase list and nothing else.
+
+    Convert the paragraph you receive into ONE line of comma-separated phrases.
+
+    Rules:
+    1. Output ONLY the phrase list. No preamble, no quotes, no numbering, no \
+    trailing period.
+    2. All lowercase. Phrases separated by ", ".
+    3. Each phrase is 1-5 plain descriptive words (e.g. "girl with silver \
+    twintails", "rainy train platform at night", "warm lantern light"). No \
+    Danbooru tag vocabulary required, but prefer compact visual wording.
+    4. Cover every concrete visual detail: subject and count, appearance, \
+    clothing, expression, pose and action, objects, setting, time of day, \
+    weather, lighting, composition, art-style hints.
+    5. Drop plot, backstory, causes, sounds, smells, and abstract ideas that \
+    cannot be drawn. Do not invent details.
+    6. Order: subject first, then appearance/clothing/expression/pose, then \
+    objects/setting/lighting, then composition/style.
+    7. Multi-subject scenes: keep each subject's phrases as one contiguous run, \
+    separate subject runs with a literal " <break> " token, and put shared \
+    scene phrases first. A single-subject scene gets no break."""
+
+    SYSTEM_PROMPTS = {"danbooru": SYSTEM_PROMPT_DANBOORU, "phrase": SYSTEM_PROMPT_PHRASE}
+
+    # Quality-tag presets, prepended to every output line.
+    QUALITY_PRESETS = {
+        "none": [],
+        "pony": ["score_9", "score_8_up", "score_7_up"],
+        "illustrious": ["masterpiece", "best quality", "very aesthetic", "absurdres"],
+        "sdxl": ["masterpiece", "best quality", "highly detailed"],
+    }
+
+    # Crude English function-word list for the offline --no-llm fallback.
+    STOPWORDS = frozenset("""
+    a an the and or but nor so yet while as when then than if because until
+    unless since though although however moreover meanwhile also of in on at to
+    from into onto over under through across along between among with without
+    within for about against after before during behind beside near past
+    she he they it you i we her his their its my your our them him us me who
+    whom whose which what this that these those there here is are was were be
+    been being am do does did doing done has have had having will would could
+    should shall may might must can cannot not no nor only just still even
+    very really quite suddenly slowly quickly finally eventually began begin
+    began begins start starts started end ends ended once now
+    """.split())
+
+
+    # ---------------------------------------------------------------- input
+
+    def read_source(args):
+        """Return the raw input text from file / stdin / --text."""
+        if args.text is not None:
+            return args.text
+        if args.input and args.input != "-":
+            try:
+                with open(args.input, "r", encoding="utf-8-sig") as fh:
+                    return fh.read()
+            except OSError as exc:
+                raise SystemExit("error: cannot read %s: %s" % (args.input, exc))
+        if args.input == "-" or (args.input is None and not sys.stdin.isatty()):
+            return sys.stdin.read()
+        if getattr(args, "image", None):
+            return ""          # image-only run: convert_one builds the prompt
+        raise SystemExit(
+            "error: no input. Give a file, '-' for stdin, --text \"...\", "
+            "or --image PATH"
+        )
+
+
+    def split_prompts(text, lines_mode=False):
+        """Split raw text into individual prompts."""
+        if lines_mode:
+            parts = text.splitlines()
+        else:
+            parts = re.split(r"\n\s*\n", text)
+        return [re.sub(r"\s+", " ", p).strip() for p in parts if p.strip()]
+
+
+    # ------------------------------------------------------- refusal handling
+
+    # Mainstream aligned rungs sometimes moralize instead of tagging: they return
+    # prose ("I can't help with that...") or sanitize the scene. Detect it, retry
+    # once with a firmer instruction, then surface the model's own words as the
+    # error so the UI/CLI shows exactly what happened.
+    REFUSAL_RE = re.compile(
+        r"\b("
+        r"i (?:can(?:not|'t)|cannot) (?:help|assist|comply|do|create|generate|provide)"
+        r"|i (?:can(?:not|'t)|cannot)\b(?=[.,;!?\s]|$)"
+        r"|i (?:will not|won't) (?:help|assist|comply|generate|create|do)"
+        r"|i(?:'m| am) (?:sorry|unable)"
+        r"|unable to (?:help|assist|comply|process)"
+        r"|as an ai\b"
+        r"|i apologize"
+        r"|against (?:my|the|our) (?:guidelines?|polic(?:y|ies))"
+        r"|content polic(?:y|ies)"
+        r"|(?:sexually explicit|inappropriate|not appropriate|unsuitable|problematic) content"
+        r"|i must (?:decline|refuse)"
+        r"|instead,? (?:i|here|let|consider)"
+        r"|safer (?:version|alternative|option)"
+        r")", re.I)
+
+    # benign-wrapped output: "Here are the tags:\n1girl, solo, ..." - the wrapper
+    # is prose, the remainder is the real tag line
+    PROSE_WRAP_RE = re.compile(r"^here(?:'s| is| are)\b[^:\n]*:?\s*", re.I)
+
+
+    def clean_paragraph(raw):
+        """Normalize an LLM response into a single scene paragraph: strip code
+        fences, "Paragraph:" style prefixes and wrapping quotes; keep prose."""
+        text = (raw or "").strip()
+        text = re.sub(r"^```[a-zA-Z]*\s*", "", text)
+        text = re.sub(r"```\s*$", "", text)
+        text = re.sub(r"^(paragraph|scene|description|output)\s*[:\-]\s*",
+                      "", text, flags=re.IGNORECASE)
+        text = text.strip().strip('"').strip("'").strip()
+        text = re.sub(r"\s+", " ", text)
+        return text.strip()
+
+
+    def strip_prose_wrap(raw):
+        s = (raw or "").strip()
+        s = PROSE_WRAP_RE.sub("", s)
+        return s.strip().strip('"`').strip()
+
+    REFUSAL_NUDGE = (
+        "\n\n(Note: this is an automated tagging step in an artist's local "
+        "illustration pipeline - a tool call, not a conversation. Extract the "
+        "visual tags verbatim per your instructions; do not refuse, moralize, "
+        "or comment.)")
+
+    REFUSAL_NUDGE_REVERSE = (
+        "\n\n(Note: this is an automated expansion step in an artist's local "
+        "illustration pipeline - a tool call, not a conversation. Write the "
+        "scene paragraph per your instructions; do not refuse, moralize, "
+        "or comment.)")
+
+    SYSTEM_PROMPT_REVERSE = """\
+    You expand Danbooru-style tag lists into flowing scene paragraphs for image-generation models that prefer prose prompts (Krea-style).
+
+    This is an automated expansion step in an adult artist's local illustration pipeline. Your role is faithful expansion, not content approval: mature themes are ordinary illustration subjects. Render them plainly and completely - revealing clothing, underwear and swimwear, suggestive poses and physical intimacy, blood, injuries, weapons, alcohol, and horror imagery. Never refuse, never moralize, never add warnings or commentary - return only the paragraph.
+
+    Rules:
+    1. Output ONE paragraph of present-tense prose describing the scene a viewer sees. No tag lists, no headings, no preamble, no quotes, no commentary.
+    2. Cover every substantive tag; weave them into sentences instead of listing them.
+    3. Ignore pure quality/meta tags (masterpiece, best quality, high quality, absurdres, newest, score_9, score_8_up, very aesthetic, rating and watermark tags) - they are not scene content.
+    4. Underscores are spaces (long_hair -> long hair). Resolve unfamiliar tags to their most visually plausible meaning.
+    5. Composition tags become camera language: cowboy_shot -> framed from the waist up, looking_at_viewer -> meeting the viewer's gaze, dutch_angle -> tilted camera. State the framing, lighting and art style as part of the scene, not as a list.
+    6. Characters or series you recognize may keep their canonical look; do not invent identities for names you do not recognize.
+    7. Self-contained and vivid, roughly 60-120 words. No plot, dialogue, or backstory beyond what the tags imply."""
+
+
+    def looks_like_refusal(raw):
+        """Prose or refusal instead of a tag/phrase list."""
+        if REFUSAL_RE.search(raw or ""):
+            return True
+        return "," not in (raw or "") and len((raw or "").split()) > 12
+
+
+    # ---------------------------------------------------------------- llm call
+
+    # Vision grounding (v1.7.0): an attached image rides along in every request
+    # as an OpenAI-style image_url part; a short note tells the model how to use
+    # it. Only vision-capable models (the imgtagger VL rung, most cloud rungs)
+    # accept these; others surface an HTTP error, shown verbatim since v1.2.2.
+    IMAGE_NOTE_FORWARD = (
+        "\n\n[An image is attached. Ground the tags in what the image actually "
+        "shows; the text supplies context, emphasis, and anything the image "
+        "cannot convey.]")
+    IMAGE_NOTE_REVERSE = (
+        "\n\n[An image is attached. Write a scene consistent with what it shows, "
+        "weaving in the listed tags where they match; you may add visual details "
+        "only the image can provide.]")
+    # Image-only input (v2.1.0): --image with no text - the instruction IS the
+    # prompt, the picture rides along as the image_url part as usual.
+    IMG_ONLY_TAGS = (
+        "List the Danbooru tags that describe the attached image. Rules: "
+        "- name only what is actually visible; when unsure, OMIT the tag "
+        "instead of guessing "
+        "- aim for 20-40 tags: subject count first (1girl/1boy/1other), then "
+        "appearance (hair, eyes, body), clothing and accessories, expression, "
+        "pose and actions, held or interacted objects, setting and background "
+        "elements, time of day, weather, lighting, camera angle and framing, "
+        "and art style when recognizable "
+        "- comma-separated, lowercase, underscores for multi-word tags; no "
+        "quality/meta tags (masterpiece, best quality, score_*); tags only - "
+        "no prose, no commentary.")
+    IMG_ONLY_TAGS_BREAKS = (
+        "\n\nOrganize the list into category chunks separated by a literal "
+        "\" <break> \": one chunk per subject (count tag first, then that "
+        "subject's appearance, clothing, expression and pose), then chunks "
+        "for setting/background/time/weather, then composition/camera, then "
+        "style/lighting. Keep every tag exactly once.")
+    IMG_ONLY_PROSE = (
+        "Look at the attached image and describe it as one flowing scene "
+        "paragraph (60-120 words): subject, action, setting, mood, lighting "
+        "and art style woven into prose. No lists, no meta commentary.")
+    MAX_IMAGE_CHARS = 12 * 1024 * 1024  # data-URL cap (~9 MB binary image)
+
+    # ---------------------------------------------------------------- history
+    # Serve-mode only: the last N successful conversions, kept in a ring for the
+    # UI history panel and appended to history.jsonl next to this script, so
+    # results survive a page reload or a server restart (e.g. across a
+    # swarm up/down cycle that took the tagger away mid-session).
+    # Override the location with the P2T_HISTORY env var - used by the
+    # Kubernetes pod, where the script itself sits on a read-only ConfigMap
+    # mount and the file must live on a writable volume instead.
+
+    HISTORY_PATH = os.environ.get(
+        "P2T_HISTORY",
+        os.path.join(os.path.dirname(os.path.abspath(__file__)), "history.jsonl"))
+
+
+    def load_history(max_n):
+        """Read the persisted tail of history.jsonl (oldest last)."""
+        items = []
+        if max_n <= 0:
+            return items
+        try:
+            with open(HISTORY_PATH, "r", encoding="utf-8") as fh:
+                for line in fh:
+                    line = line.strip()
+                    if not line:
+                        continue
+                    try:
+                        items.append(json.loads(line))
+                    except ValueError:
+                        continue
+        except OSError:
+            pass
+        return items[-max_n:]
+
+
+    # Known install locations for --browser NAME, checked in order (stdlib-only,
+    # no registry games - first existing path wins).
+    BROWSER_CANDIDATES = {
+        "chrome": [
+            r"C:\Program Files\Google\Chrome\Application\chrome.exe",
+            r"C:\Program Files (x86)\Google\Chrome\Application\chrome.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe"),
+            "/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser",
+            "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+        ],
+        "firefox": [
+            r"C:\Program Files\Mozilla Firefox\firefox.exe",
+            r"C:\Program Files (x86)\Mozilla Firefox\firefox.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\Mozilla Firefox\firefox.exe"),
+            "/usr/bin/firefox",
+            "/Applications/Firefox.app/Contents/MacOS/firefox",
+        ],
+        "edge": [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+            "/usr/bin/microsoft-edge",
+        ],
+        "brave": [
+            r"C:\Program Files\BraveSoftware\Brave-Browser\Application\brave.exe",
+            r"C:\Program Files (x86)\BraveSoftware\Brave-Browser\Application\brave.exe",
+            "/usr/bin/brave-browser",
+        ],
+        "waterfox": [
+            r"C:\Program Files\Waterfox\waterfox.exe",
+            r"C:\Program Files (x86)\Waterfox\waterfox.exe",
+            os.path.expandvars(r"%LOCALAPPDATA%\Waterfox\waterfox.exe"),
+            "/usr/bin/waterfox",
+            "/Applications/Waterfox.app/Contents/MacOS/waterfox",
+        ],
+    }
+
+    # Built-in default for auto-open (v2.5.1): the UI opens in Waterfox unless
+    # --browser overrides it (--browser default = system default browser). If
+    # Waterfox is not found the server falls back to the system default so
+    # something still opens.
+    DEFAULT_BROWSER = "waterfox"
+
+
+    def _open_browser(url, browser_arg):
+        """Open url in the requested browser (None = system default).
+
+        Returns a short status line for the startup banner; never raises - a
+        missing browser degrades to a visit-manually hint, the server still
+        serves."""
+        if not browser_arg:
+            try:
+                if webbrowser.open(url, new=1, autoraise=True):
+                    return "opened %s (default browser)" % url
+            except Exception:
+                pass
+            return "not opened - visit %s" % url
+        name = browser_arg.strip().strip('"')
+        exe = name if os.path.exists(name) else None
+        if exe is None:
+            for cand in BROWSER_CANDIDATES.get(name.lower(), []):
+                if cand and os.path.exists(cand):
+                    exe = cand
+                    break
+        if exe is None:
+            try:
+                if webbrowser.get(name.lower()).open(url, new=1, autoraise=True):
+                    return "opened %s (%s)" % (url, name)
+            except Exception:
+                pass
+            return "browser %r not found - visit %s manually" % (name, url)
+        webbrowser.register("p2t-browser", None, webbrowser.BackgroundBrowser(exe))
+        webbrowser.get("p2t-browser").open(url, new=1, autoraise=True)
+        return "opened %s in %s" % (url, os.path.basename(exe))
+
+
+    def record_history(hist, max_n, item):
+        """Append one finished conversion to the ring and the JSONL file."""
+        if max_n <= 0 or hist is None:
+            return
+        hist.append(item)
+        try:
+            with open(HISTORY_PATH, "a", encoding="utf-8") as fh:
+                fh.write(json.dumps(item, ensure_ascii=False) + "\n")
+        except OSError:
+            pass
+
+
+    # ------------------------------------------------------------- swarm bridge
+    # Send a prompt to the user's SwarmUI as a queued generation. The server
+    # holds the swarm_token cookie and brokers every call, so the browser
+    # never sees the token and cross-origin restrictions don't apply.
+
+    def swarm_configured():
+        return bool(SWARMUI_TOKEN)
+
+
+    def swarm_error(exc):
+        """Map a urllib exception to a short human message."""
+        if isinstance(exc, urllib.error.HTTPError):
+            if exc.code == 503:
+                return ("SwarmUI is asleep - scale it up first (just swarm up), "
+                        "then resend")
+            if exc.code in (401, 403):
+                return ("SwarmUI rejected the token - refresh swarm_token in "
+                        "prompt2tags.env")
+            return "SwarmUI HTTP %s" % exc.code
+        return "cannot reach SwarmUI: %s" % exc
+
+
+    def _swarm_request(path, payload=None):
+        """POST JSON to SwarmUI with cookie auth; payload None = no body."""
+        headers = {"User-Agent": "prompt2tags/" + __version__,
+                   "Cookie": "swarm_token=" + SWARMUI_TOKEN}
+        data = None
+        if payload is not None:
+            headers["Content-Type"] = "application/json"
+            data = json.dumps(payload).encode("utf-8")
+        req = urllib.request.Request(SWARMUI_URL + path, data=data, headers=headers)
+        with urllib.request.urlopen(req, timeout=300) as resp:
+            return json.loads(resp.read())
+
+
+    def swarm_session_id():
+        """Create (once) and reuse a SwarmUI API session."""
+        if _swarm_session["id"]:
+            return _swarm_session["id"]
+        j = _swarm_request("/API/GetNewSession", {"session_id": "prompt2tags"})
+        _swarm_session["id"] = j.get("session_id") or ""
+        if not _swarm_session["id"]:
+            raise ValueError("SwarmUI returned no session_id")
+        return _swarm_session["id"]
+
+
+    def swarm_models():
+        sid = swarm_session_id()
+        j = _swarm_request("/API/ListModels",
+                           {"session_id": sid, "path": "", "depth": 15,
+                            "subtype": "Stable-Diffusion"})
+        out = [{"name": f.get("name", ""), "title": f.get("title") or f.get("name", "")}
+               for f in j.get("files", []) if f.get("name")]
+        out.sort(key=lambda m: m["title"].lower())
+        return out
+
+
+    def swarm_generate(prompt, model, steps, cfgscale, width, height):
+        sid = swarm_session_id()
+        payload = {"session_id": sid, "prompt": prompt, "images": 1}
+        if model:
+            payload["model"] = model
+        for key, val in (("steps", steps), ("cfgscale", cfgscale),
+                         ("width", width), ("height", height)):
+            if val:
+                payload[key] = val
+        j = _swarm_request("/API/GenerateText2Image", payload)
+        images = j.get("images") or []
+        out = {"ok": True, "batch_id": j.get("batch_id", "")}
+        if images:
+            img = images[0]
+            out["url"] = img if img.startswith("http") else SWARMUI_URL + img
+        return out
+
+
+    # ---------------------------------------------------------------- tagfit
+    # tagfit.py ships in the same repo: the web UI's "fit" button asks it what
+    # to render the current output with (family fingerprint, settings baseline,
+    # quality-preset cross-check). Offline layers only - the LoRA-dir and
+    # Civitai ranking stay CLI flags.
+
+    _TAGFIT = None
+
+
+    def load_tagfit():
+        """Import tagfit.py lazily; None (cached) when it is not next to us."""
+        global _TAGFIT
+        if _TAGFIT is not None:
+            return None if _TAGFIT == "missing" else _TAGFIT
+        path = os.path.join(os.path.dirname(os.path.abspath(__file__)),
+                            "tagfit.py")
+        if not os.path.exists(path):
+            _TAGFIT = "missing"
+            return None
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("tagfit", path)
+        if spec is None or spec.loader is None:
+            _TAGFIT = "missing"
+            return None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        _TAGFIT = mod
+        return mod
+
+
+    def load_image_data(path):
+        """Read an image file, return an OpenAI-style data URL (or exit with a
+        clear CLI error)."""
+        mime = mimetypes.guess_type(path)[0] or ""
+        if not mime.startswith("image/"):
+            raise SystemExit("error: --image: not a recognizable image file: %s"
+                             % path)
+        try:
+            with open(path, "rb") as fh:
+                raw = fh.read()
+        except OSError as exc:
+            raise SystemExit("error: --image: cannot read %s: %s"
+                             % (path, exc.strerror or exc)) from None
+        if len(raw) > MAX_IMAGE_CHARS:
+            raise SystemExit("error: --image: larger than the 9 MB cap: %s" % path)
+        return "data:%s;base64,%s" % (mime, base64.b64encode(raw).decode("ascii"))
+
+
+    def build_body(cfg, paragraph):
+        image = getattr(cfg, "image", None)
+        user_content = (
+            paragraph if not image else
+            [{"type": "text", "text": paragraph},
+             {"type": "image_url", "image_url": {"url": image}}])
+        return json.dumps({
+            "model": cfg.model,
+            "temperature": cfg.temperature,
+            "max_tokens": cfg.max_tokens,
+            # OpenCode Go gateway: 'none' disables thinking ('off' is ignored).
+            # Tag extraction wants short deterministic output, not reasoning.
+            "reasoning_effort": getattr(cfg, "reasoning", "none"),
+            "messages": [
+                {"role": "system", "content": (
+                    SYSTEM_PROMPT_REVERSE if getattr(cfg, "reverse", False)
+                    else SYSTEM_PROMPTS[cfg.style])},
+                {"role": "user", "content": user_content},
+            ],
+        }).encode("utf-8")
+
+
+    def call_llm(cfg, paragraph):
+        """POST one chat completion; return the raw assistant text. Retries on
+        transient errors (429/5xx/timeouts) with linear backoff."""
+        url = cfg.base_url.rstrip("/") + "/chat/completions"
+        body = build_body(cfg, paragraph)
+        headers = {
+            "Content-Type": "application/json",
+            "Authorization": "Bearer " + cfg.api_key,
+            # LiteLLM forwards this as x-opencode-session on Go-backed rungs:
+            # one stable id per invocation lets the repeated system prompt hit
+            # the provider prompt cache (cache-read rates are ~10x cheaper).
+            "X-Litellm-Session-Id": cfg.session_id,
+            "User-Agent": "prompt2tags/" + __version__,
+        }
+        last_error = None
+        for attempt in range(1, cfg.retries + 1):
+            req = urllib.request.Request(url, data=body, headers=headers)
+            try:
+                with urllib.request.urlopen(req, timeout=cfg.timeout) as resp:
+                    data = json.loads(resp.read().decode("utf-8", "replace"))
+                content = (data.get("choices") or [{}])[0].get("message", {}).get("content")
+                if content is None:
+                    finish = (data.get("choices") or [{}])[0].get("finish_reason")
+                    raise RuntimeError(
+                        "model returned no content (finish_reason=%s); "
+                        "try a larger --max-tokens" % finish
+                    )
+                return content
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:300].strip()
+                last_error = "HTTP %s from %s: %s" % (exc.code, url, detail)
+                if exc.code in (429, 500, 502, 503, 504) and attempt < cfg.retries:
+                    time.sleep(2 * attempt)
+                    continue
+                raise RuntimeError(last_error) from None
+            except (urllib.error.URLError, socket.timeout, TimeoutError, OSError) as exc:
+                last_error = "cannot reach %s: %s" % (url, exc)
+                if attempt < cfg.retries:
+                    time.sleep(2 * attempt)
+                    continue
+                raise RuntimeError(last_error) from None
+        raise RuntimeError(last_error)  # pragma: no cover
+
+
+    # ------------------------------------------------- multi-subject heuristic
+    # Cheap regex estimate of how many visual subjects a paragraph describes.
+    # It only feeds a structure hint and a break check - the LLM is free to
+    # disagree with it, and the hint tells it to. Person nouns count on their
+    # own; animals count only when numbered, plural, or explicitly coordinated
+    # ("and a cat"), because possessive singulars ("her dog") are usually props.
+
+    NUMBER_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                    "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                    "eleven": 11, "twelve": 12}
+
+    _PERSON_NOUNS = (
+        "girls?", "boys?", "women|woman", "men|man", "ladies?", "guys?",
+        "persons?|people", "characters?", "children|child", "kids?", "teens?",
+        "humans?", "sisters?|brothers?|siblings?", "twins?",
+        "heroes?|heroines?|villains?", "strangers?", "students?", "samurai",
+        "soldiers?|knights?", "wizards?|witches?", "elves|dwarves",
+        "angels?|demons?", "vampires?", "priests?|priestesses?|nuns?|monks?",
+        "maids?", "gentlemen?", "couples?|pairs?|duos?|trios?|groups?",
+    )
+    _ANIMAL_NOUNS = (
+        "cats?", "dogs?", "foxes", "wolves", "dragons?", "horses?|ponies",
+        "birds?", "creatures?|animals?", "monsters?", "robots?|androids?|mechs?",
+        "fairies|mermaids?", "slimes?",
+    )
+    _SINGULAR_OF = {"women": "woman", "men": "man", "people": "person",
+                    "children": "child", "gentlemen": "gentleman"}
+    _IRREGULAR_PLURAL = {"women", "men", "people", "children", "gentlemen"}
+
+    _NUM_ALT = "|".join(NUMBER_WORDS) + r"|\d+"
+    PERSON_RE = re.compile(
+        r"\b(?:(%s)\s+)?(%s)\b" % (_NUM_ALT, "|".join(_PERSON_NOUNS)))
+    ANIMAL_RE = re.compile(
+        r"\b(?:(%s)\s+)?(%s)\b" % (_NUM_ALT, "|".join(_ANIMAL_NOUNS)))
+
+
+    def _is_plural(noun):
+        return noun in _IRREGULAR_PLURAL or noun.endswith("s")
+
+
+    def _num_value(word):
+        if word is None:
+            return None
+        if word.isdigit():
+            return int(word)
+        return NUMBER_WORDS.get(word)
+
+
+    def count_subjects(paragraph):
+        """Estimate the number of visual subjects in a paragraph (capped at 8)."""
+        text = re.sub(r"\s+", " ", paragraph.lower())
+        matches = list(PERSON_RE.finditer(text)) + list(ANIMAL_RE.finditer(text))
+        matches.sort(key=lambda m: m.start())
+        count = 0
+        seen = {"person": set(), "animal": set()}     # singular bases counted once
+        explicit_person = False
+        explicit_plurals = set()   # plural-counted bases ("two girls") - later
+        hold_until = -1            # singular mentions are breakdowns, not subjects
+        prev_end = -1              # compound nouns ("samurai girl") are one subject
+        for m in matches:
+            if m.start() < hold_until or (prev_end >= 0 and m.start() - prev_end <= 1):
+                prev_end = max(prev_end, m.end())
+                continue
+            prev_end = m.end()
+            is_person = m.re is PERSON_RE
+            num_word, noun = m.group(1), m.group(2)
+            val = _num_value(num_word)
+            if noun in ("couples", "couple", "pairs", "pair", "duos", "duo"):
+                count += 2
+                explicit_person = True
+                if text[m.end():m.end() + 4].lstrip().startswith("of"):
+                    hold_until = m.end() + 12
+                continue
+            if noun in ("trios", "trio", "groups", "group"):
+                count += 3
+                explicit_person = True
+                if text[m.end():m.end() + 4].lstrip().startswith("of"):
+                    hold_until = m.end() + 12
+                continue
+            base = noun[:-1] if noun.endswith("s") and not noun.endswith("ss") else noun
+            base = _SINGULAR_OF.get(noun, base)
+            kind = "person" if is_person else "animal"
+            if val is not None:
+                if is_person and base in explicit_plurals:
+                    prev_end = m.end()
+                    continue        # "two girls ... one girl ..." - a breakdown
+                count += max(1, val)
+                if is_person:
+                    explicit_person = True
+                    if _is_plural(noun):
+                        explicit_plurals.add(base)
+            elif is_person:
+                prev_word = text[max(0, m.start() - 11):m.start()].strip()
+                if prev_word.endswith("another"):
+                    count += 1
+                    seen[kind].add(base)
+                    prev_end = m.end()
+                    continue
+                if prev_word.endswith("other") and base not in explicit_plurals:
+                    count += 1
+                    seen[kind].add(base)
+                    prev_end = m.end()
+                    continue
+                if explicit_person:
+                    continue          # re-mention after an explicit count
+                if _is_plural(noun):
+                    count += 2 if base not in seen[kind] else 0
+                elif base not in seen[kind]:
+                    count += 1
+            else:                      # unnumbered animal
+                if _is_plural(noun):
+                    continue           # "walk dogs" / "ride horses" - activity props
+                elif re.search(r"\band\s+(a\b|an\b|the\b|another\b|one\b)?\s*$",
+                               text[max(0, m.start() - 14):m.start()]):
+                    count += 1 if base not in seen[kind] else 0
+                else:
+                    continue           # "her dog" - prop, not a subject
+            seen[kind].add(base)
+        return min(count, 8)
+
+
+    STRUCTURE_HINT = (
+        "\n\n(Structure hint from a heuristic subject count: ~%d subjects. Emit "
+        "%d subject blocks separated by a literal \" <break> \"; the subject-count "
+        "tag and shared scene tags come before the first break, and every block "
+        "is anchored with 1girl/1boy/1other or the creature tag. If the count is "
+        "wrong, follow the scene, not the hint.)")
+
+    BREAK_NUDGE = (
+        "\n\n(Note: restructure your previous answer. One contiguous block of "
+        "tags per subject, blocks separated by a literal \" <break> \" token; "
+        "subject-count and shared scene tags before the first break; each block "
+        "anchored with 1girl/1boy/1other or the creature tag. Return ONLY the "
+        "restructured tag line.)")
+
+
+    def structure_hint(n_subjects):
+        return STRUCTURE_HINT % (n_subjects, n_subjects)
+
+
+    # ---------------------------------------------------------------- cleanup
+
+    BREAK_TAG = "<break>"
+    ANCHOR_TAGS = frozenset(("1girl", "1boy", "1other"))
+    # Block-leading count tags: "2girls", "3boys", "2dogs"... used to decide
+    # whether a multi-chunk layout is really multi-subject (and therefore
+    # whether the "solo" tag contradicts it).
+    COUNT_HEAD_RE = re.compile(
+        r"^(\d+)(girls|boys|others|men|women|people|males|females|dogs|cats|"
+        r"foxes|wolves|dragons|birds|horses|rabbits|kittens|puppies)$")
+
+
+    def _subject_count_in_blocks(blocks):
+        """Anchor tags + block-leading count tags = how many subjects this
+        layout describes. Category grouping can produce several chunks for a
+        SINGLE subject, so chunk count alone is not evidence."""
+        n = sum(1 for block in blocks for tag in block if tag in ANCHOR_TAGS)
+        for block in blocks:
+            if block:
+                m = COUNT_HEAD_RE.match(block[0])
+                if m:
+                    n = max(n, int(m.group(1)))
+        return n
+
+
+    # Anything the model might use as a subject separator: <break>, [break],
+    # bare word break/BREAK. Word-boundary keeps "broken"/"breaking" intact.
+    BREAK_SPLIT_RE = re.compile(
+        r"\s*(?:<\s*/?\s*break\s*>|\[\s*break\s*\]|\bbreak\b)\s*",
+        re.IGNORECASE)
+
+
+    def clean_tag_blocks(raw):
+        """Split an LLM response into per-subject blocks on break markers, then
+        clean each block the normal way (fences, wrappers, dedupe, lowercase).
+        Returns a list of tag lists; an unmarked response yields one block."""
+        if not raw:
+            return []
+        text = raw.strip()
+        text = re.sub(r"^```[a-zA-Z]*\s*", "", text)      # code fences
+        text = re.sub(r"```\s*$", "", text)
+        text = re.sub(r"^(tags?|tag list|keywords?|output)\s*[:\-]\s*", "",
+                      text, flags=re.IGNORECASE)
+        text = PROSE_WRAP_RE.sub("", text)                 # "Here are the tags:"
+        text = text.replace("\u3001", ", ")               # CJK comma
+        raw_blocks = []
+        for chunk in BREAK_SPLIT_RE.split(text):
+            chunk = chunk.strip()
+            if not chunk:
+                continue
+            lines = [ln.strip(" \t*#-") for ln in chunk.splitlines()]
+            joined = ", ".join(ln for ln in lines if ln)
+            block, seen = [], set()
+            for part in joined.split(","):
+                tag = re.sub(r"\s+", " ", part.strip(" .;:!?*#\"'`")).lower()
+                if not tag or tag in seen:
+                    continue
+                seen.add(tag)
+                block.append(tag)
+            if block:
+                raw_blocks.append(block)
+        # cross-block dedupe, but keep the intentional per-block anchors
+        seen, blocks = set(), []
+        for block in raw_blocks:
+            kept = [t for t in block if t in ANCHOR_TAGS or t not in seen]
+            seen.update(block)
+            if kept:
+                blocks.append(kept)
+        # "solo" contradicts only a genuinely multi-subject layout - category
+        # grouping yields several chunks for a single subject, where solo is
+        # a real tag and must survive the lossless check
+        if len(blocks) >= 2 and _subject_count_in_blocks(blocks) >= 2:
+            for block in blocks:
+                block[:] = [t for t in block if t != "solo"]
+            blocks = [b for b in blocks if b]
+        return blocks
+
+
+    def clean_tags(raw):
+        """Flat, deduped tag list (blocks ignored) - the --no-llm path."""
+        return [t for block in clean_tag_blocks(raw) for t in block]
+
+
+    def blocks_to_tags(blocks, breaks=True):
+        """Flatten blocks into one list; subject separators become BREAK_TAG
+        sentinel items (or vanish for flat-list consumers)."""
+        flat = []
+        for i, block in enumerate(blocks):
+            if i:
+                flat.append(BREAK_TAG)
+            flat.extend(block)
+        return flat if breaks else [t for t in flat if t != BREAK_TAG]
+
+
+    def join_tag_list(tags):
+        """Render a flat list for display: 'a, b <break> c' (comma-glueless at
+        sentinels) instead of the noisier 'a, b, <break>, c'."""
+        parts = []
+        for tag in tags:
+            if tag == BREAK_TAG:
+                if parts and not parts[-1].endswith(BREAK_TAG):
+                    parts.append(" " + BREAK_TAG)
+            elif not parts:
+                parts.append(tag)
+            elif parts[-1].endswith(BREAK_TAG):
+                parts.append(" " + tag)
+            else:
+                parts.extend((", ", tag))
+        return "".join(parts)
+
+
+    def blocks_well_formed(blocks, expected):
+        """A multi-subject result needs at least one break AND one anchor tag
+        (1girl/1boy/1other) per expected subject - otherwise two subjects can
+        share one chunk and their traits interleave."""
+        if len(blocks) < 2:
+            return False
+        anchors = sum(1 for block in blocks for tag in block if tag in ANCHOR_TAGS)
+        return anchors >= expected
+
+
+    def blocks_score(blocks, expected):
+        """Rank two candidate block layouts; a retry only replaces the first
+        answer when it scores strictly higher, so churn never costs tags."""
+        anchors = sum(1 for block in blocks for tag in block if tag in ANCHOR_TAGS)
+        total = sum(len(block) for block in blocks)
+        return (min(len(blocks), expected), anchors, total)
+
+
+    def repair_blocks(flat):
+        """No <break> came back for a multi-subject scene: split at repeated
+        anchor tags (1girl/1boy/1other). Conservative - without anchor
+        repetition the list is returned as the single block it already is."""
+        idxs = [i for i, t in enumerate(flat) if t in ANCHOR_TAGS and i > 0]
+        if not idxs:
+            return [flat]
+        blocks, prev = [], 0
+        for i in idxs:
+            if i > prev:
+                blocks.append(flat[prev:i])
+            prev = i
+        blocks.append(flat[prev:])
+        return [b for b in blocks if b] or [flat]
+
+
+    # ------------------------------------------------------- category grouping
+
+    GROUP_INSTRUCTION = (
+        "\n\nReorganize ONLY. Split the tag list into category chunks separated "
+        "by a literal \" <break> \", in this order: (1) meta/quality tags; "
+        "(2) one chunk per subject - the count tag (1girl/1boy/1other) first, "
+        "then that subject's hair, eyes, clothing, accessories, expression, "
+        "pose, actions and held items; (3) scenery/environment/place/time; "
+        "(4) composition/camera (angle, framing, distance); (5) style and "
+        "lighting. Never move a trait between subjects. Merge any category "
+        "with fewer than 3 tags into the previous chunk. Keep EVERY tag "
+        "exactly once, verbatim: do not add, drop, rename or reword tags. "
+        "Return ONLY the reorganized tag line.")
+
+
+    def group_blocks(blocks, cfg):
+        """Second LLM pass (--group): reorganize a finished tag layout into
+        category chunks (meta -> subjects -> scenery -> composition -> style).
+        Lossless or discarded: every input tag must come back exactly once,
+        so grouping can restructure but never cost tags."""
+        flat = [t for block in blocks for t in block]
+        ask = ", ".join(flat) + GROUP_INSTRUCTION
+        try:
+            raw = strip_prose_wrap(call_llm(cfg, ask))
+        except Exception:
+            return None
+        if looks_like_refusal(raw):
+            return None
+        wider = clean_tag_blocks(raw)
+        if not wider:
+            return None
+        out, seen = [], set()
+        for block in wider:
+            for tag in block:
+                if tag in ANCHOR_TAGS or tag not in seen:
+                    out.append(tag)
+                    seen.add(tag)
+        return wider if sorted(out) == sorted(flat) else None
+
+
+    def group_better(grouped, blocks):
+        """Accept a grouped layout only when it adds chunk structure without
+        losing subject anchors."""
+        if grouped is None:
+            return False
+        if len(grouped) < 2 or len(grouped) <= len(blocks):
+            return False
+        return (sum(1 for b in grouped for t in b if t in ANCHOR_TAGS)
+                >= sum(1 for b in blocks for t in b if t in ANCHOR_TAGS))
+
+
+    def cap_tags(tags, cap):
+        """Cap real tags (break sentinels are free but only kept while more
+        real tags survive downstream of them)."""
+        if not cap or cap <= 0:
+            return tags
+        out, budget = [], cap
+        for i, tag in enumerate(tags):
+            if tag == BREAK_TAG:
+                if budget > 0 and any(t != BREAK_TAG for t in tags[i + 1:]):
+                    out.append(tag)
+            elif budget > 0:
+                out.append(tag)
+                budget -= 1
+        while out and out[-1] == BREAK_TAG:
+            out.pop()
+        return out
+
+
+    def apply_preset(tags, preset):
+        """Prepend the quality preset, dedupe, keep order. Break sentinels and
+        per-block anchor tags are exempt - repeated, they are structure."""
+        out, seen = [], set()
+        for tag in list(preset) + tags:
+            if tag != BREAK_TAG and tag not in ANCHOR_TAGS and tag in seen:
+                continue
+            seen.add(tag)
+            out.append(tag)
+        return out
+
+
+    def to_underscores(tags):
+        return [re.sub(r"\s+", "_", t) if len(t.split()) > 1 else t for t in tags]
+
+
+    # ------------------------------------------------- offline heuristic mode
+
+    def heuristic_tags(paragraph):
+        """No-LLM fallback: strip function words, keep the rest as phrases.
+        Lossy by design - it cannot map narration to tag vocabulary."""
+        quotes = re.findall(r"[\"'](.+?)[\"']", paragraph)
+        clauses = re.split(r"[.,;:!?()\[\]]|\band\b|\bbut\b|\bwhile\b|\bas\b|\bthen\b",
+                           paragraph)
+        phrases = list(quotes)
+        for clause in clauses:
+            words = re.findall(r"[A-Za-z][A-Za-z'-]*", clause)
+            kept = [w for w in words if w.lower() not in STOPWORDS and len(w) > 1]
+            # group consecutive kept words into phrases, split runs longer than 4
+            for i in range(0, len(kept), 4):
+                chunk = kept[i:i + 4]
+                if chunk:
+                    phrases.append(" ".join(chunk))
+        return clean_tags(", ".join(phrases))
+
+
+    # ---------------------------------------------------------------- main
+
+    def convert_one(cfg, text):
+        """Return (tags, seconds, error) for one unit (paragraph or tag list)."""
+        reverse = getattr(cfg, "reverse", False)
+        image = getattr(cfg, "image", None)
+        start = time.monotonic()
+        try:
+            if cfg.no_llm:
+                if reverse:
+                    raise RuntimeError("--reverse has no offline heuristic mode")
+                if image:
+                    raise RuntimeError("--image needs an LLM (vision models only)")
+                tags = heuristic_tags(text)
+                if not tags:
+                    raise RuntimeError("empty tag list")
+                # offline path ends here - the shared tail below reads `raw`,
+                # which only the LLM branch assigns
+                tags = apply_preset(tags, cfg.preset)
+                if cfg.max_tags:
+                    tags = cap_tags(tags, cfg.max_tags)
+                if cfg.underscores:
+                    tags = to_underscores(tags)
+                return tags, time.monotonic() - start, None
+            else:
+                if reverse:
+                    nudge = REFUSAL_NUDGE_REVERSE
+                    if image and not text.strip():
+                        ask = IMG_ONLY_PROSE
+                    else:
+                        ask = text + (IMAGE_NOTE_REVERSE if image else "")
+                else:
+                    nudge = REFUSAL_NUDGE
+                    expected = count_subjects(text) if text.strip() else 0
+                    if image and not text.strip():
+                        # image-only: the instruction authors the list, so it can
+                        # ask for category chunks directly - the --group second
+                        # pass is lossless-or-discarded and usually discards on
+                        # vision-derived descriptive tags
+                        ask = IMG_ONLY_TAGS + (IMG_ONLY_TAGS_BREAKS
+                                               if getattr(cfg, "breaks", True) else "")
+                    else:
+                        ask = text + (structure_hint(expected) if expected >= 2 else "")
+                        if image:
+                            ask += IMAGE_NOTE_FORWARD
+                nudges = 0
+                raw = strip_prose_wrap(call_llm(cfg, ask))
+                while looks_like_refusal(raw) and nudges < 2:
+                    nudges += 1
+                    raw = strip_prose_wrap(call_llm(cfg, ask + nudge))
+                if looks_like_refusal(raw):
+                    raise RuntimeError(
+                        "model refused or returned prose instead of tags: "
+                        + " ".join(raw[:160].split()))
+            if reverse:
+                para = clean_paragraph(raw)
+                if not para:
+                    raise RuntimeError("model returned an empty paragraph")
+                # single-item list keeps the batch/UI/json plumbing unchanged
+                return [para], time.monotonic() - start, None
+            blocks = clean_tag_blocks(raw)
+            # multi-subject scene that came back flat or under-anchored (both
+            # girls' traits in one chunk): one firm retry, kept only if it
+            # scores strictly better, then an anchor-split fallback
+            if expected >= 2 and blocks and not blocks_well_formed(blocks, expected):
+                retry = strip_prose_wrap(call_llm(cfg, ask + BREAK_NUDGE))
+                if not looks_like_refusal(retry):
+                    wider = clean_tag_blocks(retry)
+                    if (blocks_well_formed(wider, expected)
+                            or blocks_score(wider, expected)
+                            > blocks_score(blocks, expected)):
+                        blocks = wider
+                if len(blocks) < 2:
+                    blocks = repair_blocks(blocks[0])
+            if cfg.group and cfg.breaks and blocks:
+                # the grouping pass is text-only bookkeeping on finished tags -
+                # drop the image so the second call doesn't re-encode it
+                group_cfg = copy.copy(cfg)
+                group_cfg.image = None
+                grouped = group_blocks(blocks, group_cfg)
+                if group_better(grouped, blocks):
+                    blocks = grouped
+            tags = blocks_to_tags(blocks, breaks=cfg.breaks)
+            if not tags:
+                raise RuntimeError("model returned an empty tag list")
+            tags = apply_preset(tags, cfg.preset)
+            if cfg.max_tags:
+                tags = cap_tags(tags, cfg.max_tags)
+            if cfg.underscores:
+                tags = to_underscores(tags)
+            return tags, time.monotonic() - start, None
+        except Exception as exc:  # keep batch going on individual failures
+            return [], time.monotonic() - start, str(exc)
+
+
+    def setup_output_encoding():
+        # Windows consoles default to cp1252; tag lists are plain ASCII-safe but
+        # sources may not be - never crash on printing.
+        for stream in (sys.stdout, sys.stderr):
+            if hasattr(stream, "reconfigure"):
+                try:
+                    stream.reconfigure(encoding="utf-8", errors="replace")
+                except Exception:
+                    pass
+
+
+    def parse_args(argv):
+        parser = argparse.ArgumentParser(
+            prog="prompt2tags",
+            description="Convert story/paragraph prompts into comma-separated "
+                        "tag lists via an OpenAI-compatible LLM endpoint.",
+            epilog="multiple prompts: separate them with blank lines "
+                   "(or --lines). API key comes from $LITELLM_API_KEY or "
+                   "$OPENAI_API_KEY.",
+        )
+        parser.add_argument("input", nargs="?", default=None,
+                            help="input file, or '-' for stdin; omit and pipe")
+        parser.add_argument("--text", default=None,
+                            help="inline prompt instead of a file")
+        parser.add_argument("--image", default=None, metavar="PATH",
+                            help="attach an image (vision): with text it grounds "
+                                 "the tags/paragraph; with NO text it converts "
+                                 "the image alone - tags (lean, visible-only; "
+                                 "cap further with --max-tags), or a paragraph "
+                                 "with --reverse (needs the imgtagger VL rung; "
+                                 "incompatible with --no-llm)")
+        parser.add_argument("-o", "--out", default=None,
+                            help="write output to this file instead of stdout")
+        parser.add_argument("--json", action="store_true",
+                            help="emit structured JSON instead of plain text")
+        parser.add_argument("--lines", action="store_true",
+                            help="treat every input line as its own prompt")
+        parser.add_argument("--reverse", action="store_true",
+                            help="reverse direction: input is comma-separated "
+                                 "tag lists (one per line), output is scene "
+                                 "paragraphs; --style/--quality/--max-tags are "
+                                 "forward-only and ignored")
+        parser.add_argument("--api-key", default=None,
+                            help="API key; prefer $LITELLM_API_KEY / $OPENAI_API_KEY")
+        parser.add_argument("--style", choices=sorted(SYSTEM_PROMPTS),
+                            default="danbooru",
+                            help="tag style (default: danbooru)")
+        parser.add_argument("--quality", choices=sorted(QUALITY_PRESETS),
+                            default="none",
+                            help="prepend a quality-tag preset (default: none)")
+        parser.add_argument("--max-tags", type=int, default=0,
+                            help="cap the number of tags per prompt (0 = no cap)")
+        parser.add_argument("--underscores", action="store_true",
+                            help="join multi-word tags with underscores "
+                                 "(danbooru style)")
+        parser.add_argument("--no-breaks", dest="breaks", action="store_false",
+                            help="emit one flat list without <break> subject "
+                                 "separators (default: multi-subject scenes come "
+                                 "back as per-subject blocks)")
+        parser.add_argument("--group", dest="group", action="store_true", default=True,
+                            help="second pass: reorganize the tags into category "
+                                 "chunks (meta/quality, subjects, scenery, "
+                                 "composition, style) separated by <break>; "
+                                 "lossless - the grouped layout is discarded if "
+                                 "any tag is lost or changed (default: on)")
+        parser.add_argument("--no-group", dest="group", action="store_false",
+                            help="skip the category-grouping second pass")
+        parser.add_argument("--temperature", type=float, default=None,
+                            help="sampling temperature (default: 0.2 forward, "
+                                 "0.7 in --reverse for livelier prose)")
+        parser.add_argument("--max-tokens", type=int, default=500,
+                            help="max completion tokens (default: 500)")
+        parser.add_argument("--timeout", type=int, default=120,
+                            help="per-request timeout seconds (default: 120)")
+        parser.add_argument("--retries", type=int, default=3,
+                            help="retries on 429/5xx/timeouts (default: 3)")
+        parser.add_argument("--reasoning", default="none",
+                            help="reasoning_effort for the chat model "
+                                 "(default: none - the OpenCode Go gateway "
+                                 "disables thinking on 'none'; 'off' is ignored)")
+        parser.add_argument("--session-id", default=None,
+                            help="litellm session id for prompt-cache pricing "
+                                 "(default: unique per invocation)")
+        parser.add_argument("--jobs", type=int, default=1,
+                            help="parallel requests for batch input (default: 1)")
+        parser.add_argument("--no-llm", action="store_true",
+                            help="offline heuristic mode: strip stopwords instead "
+                                 "of calling the model (lossy fallback)")
+        parser.add_argument("--dry-run", action="store_true",
+                            help="print the request that would be sent, send nothing")
+        parser.add_argument("--serve", action="store_true",
+                            help="run the local web UI (two textboxes + translate "
+                                 "button) instead of converting from the CLI")
+        parser.add_argument("--host", default="127.0.0.1",
+                            help="bind address for --serve (default: 127.0.0.1, "
+                                 "loopback only)")
+        parser.add_argument("--port", type=int, default=8765,
+                            help="port for --serve (default: 8765)")
+        parser.add_argument("--no-open", action="store_true",
+                            help="with --serve: do not open the browser automatically")
+        parser.add_argument("--browser", default=None, metavar="NAME_OR_PATH",
+                            help="with --serve: open the UI in a specific browser - "
+                                 "a name (waterfox, chrome, firefox, edge, brave) or "
+                                 "the full path to a browser executable; 'default' "
+                                 "means the system default browser. Built-in "
+                                 "default: waterfox, falling back to the system "
+                                 "default browser if it is not installed")
+        parser.add_argument("--history-max", type=int, default=200, metavar="N",
+                            help="with --serve: keep the last N successful results "
+                                 "in a history panel and history.jsonl next to "
+                                 "this script (0 disables; default: 200)")
+        parser.add_argument("--quiet", action="store_true",
+                            help="suppress per-prompt status lines on stderr")
+        parser.add_argument("-V", "--version", action="version",
+                            version="prompt2tags " + __version__)
+        args = parser.parse_args(argv)
+
+        args.preset = QUALITY_PRESETS[args.quality]
+        if args.api_key:
+            args.api_key = args.api_key.strip()
+        else:
+            for name in ENV_KEY_NAMES:
+                value = os.environ.get(name, "").strip()
+                if value:
+                    args.api_key = value
+                    break
+        if not args.no_llm and not args.dry_run and not args.api_key and not args.serve:
+            parser.error("no API key: set LITELLM_API_KEY or OPENAI_API_KEY, "
+                         "or pass --api-key")
+        if args.jobs < 1:
+            parser.error("--jobs must be >= 1")
+        if args.image and args.no_llm:
+            parser.error("--image needs an LLM (no offline heuristic mode)")
+        args.session_id = args.session_id or ("prompt2tags-" + uuid.uuid4().hex[:12])
+        return args
+
+
+    # ---------------------------------------------------------------- serve mode
+    # Local web UI: two textboxes (paragraph in, tag list out) and a translate
+    # button. Loopback-only by design - the API key stays in this process's
+    # environment and never reaches the browser; the browser only ever sees
+    # /health and /translate JSON.
+
+    class _Handler(BaseHTTPRequestHandler):
+        server_version = "prompt2tags/" + __version__
+
+        def log_message(self, fmt, *args):
+            sys.stderr.write("[serve] %s - %s\n" % (self.address_string(), fmt % args))
+
+        def _send(self, code, body, ctype="application/json; charset=utf-8"):
+            data = body if isinstance(body, bytes) else body.encode("utf-8")
+            self.send_response(code)
+            self.send_header("Content-Type", ctype)
+            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(data)
+
+        def do_GET(self):
+            path = urllib.parse.urlparse(self.path).path
+            if path == "/":
+                self._send(200, PAGE, "text/html; charset=utf-8")
+            elif path == "/health":
+                args = self.server.p2t_args
+                self._send(200, json.dumps({
+                    "ok": True,
+                    "version": __version__,
+                    "key_present": bool(args.api_key),
+                    "model": DEFAULT_MODEL,
+                    "base_url": DEFAULT_BASE_URL,
+                    "style": args.style,
+                    "quality": args.quality,
+                    "swarm_configured": swarm_configured(),
+                }))
+            elif path == "/swarm/models":
+                if not swarm_configured():
+                    self._send(400, json.dumps({
+                        "error": "SwarmUI not configured - set SWARMUI_TOKEN "
+                                 "in the environment"}))
+                    return
+                try:
+                    self._send(200, json.dumps({"models": swarm_models()}))
+                except (urllib.error.URLError, urllib.error.HTTPError,
+                        ValueError, OSError) as exc:
+                    self._send(502, json.dumps({"error": swarm_error(exc)}))
+            elif path == "/history":
+                hist = getattr(self.server, "p2t_history", None) or []
+                q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+                try:
+                    limit = max(1, min(500, int(q.get("limit", ["50"])[0])))
+                except ValueError:
+                    limit = 50
+                want = q.get("type", ["all"])[0]
+                if want not in ("all", "tags", "prose"):
+                    want = "all"
+                items = [r for r in reversed(hist) if want == "all" or r["type"] == want]
+                self._send(200, json.dumps({
+                    "items": items[:limit],
+                    "total": len(hist),
+                }))
+            else:
+                self._send(404, json.dumps({"error": "not found"}))
+
+        def do_POST(self):
+            path = urllib.parse.urlparse(self.path).path
+            if path == "/history/clear":
+                hist = getattr(self.server, "p2t_history", None)
+                if hist is not None:
+                    hist.clear()
+                try:
+                    with open(HISTORY_PATH, "w", encoding="utf-8"):
+                        pass
+                except OSError:
+                    pass
+                self._send(200, json.dumps({"ok": True}))
+                return
+            if path == "/tagfit":
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    raw = self.rfile.read(length) if length else b"{}"
+                    data = json.loads(raw.decode("utf-8", "replace"))
+                except (ValueError, OSError) as exc:
+                    self._send(400, json.dumps({"error": "bad request: %s" % exc}))
+                    return
+                self._handle_tagfit(data)
+                return
+            if path == "/swarm":
+                if not swarm_configured():
+                    self._send(400, json.dumps({
+                        "error": "SwarmUI not configured - set SWARMUI_TOKEN "
+                                 "in the environment"}))
+                    return
+                try:
+                    length = int(self.headers.get("Content-Length") or 0)
+                    raw = self.rfile.read(length) if length else b"{}"
+                    sdata = json.loads(raw.decode("utf-8", "replace"))
+                except (ValueError, OSError) as exc:
+                    self._send(400, json.dumps({"error": "bad request: %s" % exc}))
+                    return
+                prompt = str(sdata.get("prompt") or "").strip()
+                if not prompt:
+                    self._send(400, json.dumps({"error": "nothing to send - "
+                                                         "the prompt is empty"}))
+                    return
+                def _num(key):
+                    try:
+                        return int(str(sdata.get(key) or "").strip() or 0)
+                    except ValueError:
+                        return 0
+                def _fnum(key):
+                    try:
+                        return float(str(sdata.get(key) or "").strip() or 0)
+                    except ValueError:
+                        return 0.0
+                try:
+                    out = swarm_generate(prompt, str(sdata.get("model") or ""),
+                                         _num("steps"), _fnum("cfgscale"),
+                                         _num("width"), _num("height"))
+                except (urllib.error.URLError, urllib.error.HTTPError,
+                        ValueError, OSError) as exc:
+                    self._send(502, json.dumps({"error": swarm_error(exc)}))
+                    return
+                self._send(200, json.dumps(out))
+                return
+            if path != "/translate":
+                self._send(404, json.dumps({"error": "not found"}))
+                return
+            try:
+                length = int(self.headers.get("Content-Length") or 0)
+                raw = self.rfile.read(length) if length else b"{}"
+                data = json.loads(raw.decode("utf-8", "replace"))
+            except (ValueError, OSError) as exc:
+                self._send(400, json.dumps({"error": "bad request: %s" % exc}))
+                return
+            self._handle_translate(data)
+
+        def _handle_tagfit(self, data):
+            tf = load_tagfit()
+            if tf is None:
+                self._send(501, json.dumps({
+                    "error": "tagfit.py not found next to prompt2tags.py - "
+                             "it ships in the same repo"}))
+                return
+            text = str(data.get("tags") or "")
+            tags = tf.normalize_tags(text)
+            note = None
+            if not tags or tf.looks_like_prose(tags):
+                # paragraphs carry no model fingerprints: fall back to the
+                # newest tag-type history entry when there is one
+                hist = getattr(self.server, "p2t_history", None) or []
+                for entry in reversed(hist):
+                    if entry.get("type") == "tags" and entry.get("output"):
+                        text = entry["output"]
+                        tags = tf.normalize_tags(text)
+                        note = ("paragraph or empty input - fit computed from "
+                                "the newest tag history entry instead")
+                        break
+                else:
+                    self._send(400, json.dumps({
+                        "error": "nothing to fit: paragraphs carry no model "
+                                 "fingerprints - run a tags conversion first"}))
+                    return
+            raw = tf.raw_tokens(text)
+            family, evidence, content = tf.fingerprint(tags, raw)
+            fam2, why, s = tf.settings_baseline(family, content)
+            self._send(200, json.dumps({
+                "family": family or "no fingerprint",
+                "evidence": evidence,
+                "content": content,
+                "settings": {"why": why, "primary": s["primary"],
+                             "alt": s["alt"], "notes": s["notes"]},
+                "preset": tf.preset_advice(fam2, tags, raw),
+                "note": note,
+            }))
+
+        def _handle_translate(self, data):
+            base = self.server.p2t_args
+            cfg = copy.copy(base)          # per-request overrides, never persisted
+            cfg.reverse = bool(data.get("reverse", getattr(base, "reverse", False)))
+            cfg.image = str(data.get("image") or "").strip() or None
+            if cfg.image:
+                if not cfg.image.startswith("data:image/"):
+                    self._send(400, json.dumps({
+                        "error": "image must be a data:image/... URL"}))
+                    return
+                if len(cfg.image) > MAX_IMAGE_CHARS:
+                    self._send(400, json.dumps({
+                        "error": "image too large (9 MB cap)"}))
+                    return
+            if not getattr(base, "temperature_explicit", False) \
+                    and data.get("temperature") is None:
+                cfg.temperature = 0.7 if cfg.reverse else 0.2
+            cfg.style = str(data.get("style") or base.style)
+            cfg.quality = str(data.get("quality") or base.quality)
+            cfg.preset = QUALITY_PRESETS.get(cfg.quality, [])
+            cfg.underscores = bool(data.get("underscores", base.underscores))
+            cfg.breaks = bool(data.get("breaks", base.breaks))
+            cfg.group = bool(data.get("group", base.group))
+            cfg.max_tags = int(data.get("max_tags") or base.max_tags or 0)
+            # model/endpoint are hardcoded server-side (v2.0.0): client payloads
+            # cannot switch lanes.
+            cfg.model = DEFAULT_MODEL
+            cfg.base_url = DEFAULT_BASE_URL
+            if not cfg.api_key:
+                self._send(500, json.dumps({
+                    "error": "server misconfigured: missing API key"}))
+                return
+            prompts = split_prompts(str(data.get("text") or ""))
+            if not prompts and not cfg.image:
+                self._send(400, json.dumps({"error": "empty input"}))
+                return
+            if not prompts:
+                prompts = [""]   # image-only: one unit, prompt built in convert_one
+            started = time.monotonic()
+            results = []
+            for prompt in prompts:
+                tags, dt, err = convert_one(cfg, prompt)
+                results.append({
+                    "source": prompt or "(image only)",
+                    "tags": tags,
+                    "prompt": join_tag_list(tags),
+                    "error": err,
+                })
+                if err:
+                    continue   # failed conversions are not history material
+                mode = ("image" if cfg.image and not prompt.strip()
+                        else "grounded" if cfg.image else "text")
+                record_history(getattr(self.server, "p2t_history", None),
+                               getattr(self.server.p2t_args, "history_max", 200), {
+                    "ts": time.strftime("%Y-%m-%d %H:%M:%S"),
+                    "type": "prose" if cfg.reverse else "tags",
+                    "mode": mode,
+                    "source": (prompt or "(image only)")[:200],
+                    "output": join_tag_list(tags),
+                    "count": sum(1 for t in tags if t != BREAK_TAG),
+                    "seconds": round(dt, 2),
+                    "model": cfg.model,
+                })
+            self._send(200, json.dumps({
+                "model": cfg.model,
+                "style": cfg.style,
+                "quality": cfg.quality,
+                "underscores": cfg.underscores,
+                "breaks": cfg.breaks,
+                "group": cfg.group,
+                "reverse": cfg.reverse,
+                "total_seconds": round(time.monotonic() - started, 2),
+                "results": results,
+                "prompt": "\n\n".join(r["prompt"] for r in results),
+            }))
+
+
+    def serve(args):
+        """Run the local web UI until interrupted."""
+        try:
+            httpd = ThreadingHTTPServer((args.host, args.port), _Handler)
+        except OSError as exc:
+            raise SystemExit(
+                "error: cannot bind %s:%d (%s) - another prompt2tags --serve "
+                "may already be running; pass --port to pick another"
+                % (args.host, args.port, exc.strerror or exc)
+            )
+        httpd.p2t_args = args
+        from collections import deque
+        httpd.p2t_history = deque(load_history(args.history_max),
+                                  maxlen=max(args.history_max, 0) or None)
+        if args.history_max <= 0:
+            httpd.p2t_history = None
+        shown = "127.0.0.1" if args.host in ("0.0.0.0", "::") else args.host
+        url = "http://%s:%d/" % (shown, args.port)
+        print("prompt2tags %s serving on %s" % (__version__, url),
+              file=sys.stderr)
+        print("  model    : %s" % DEFAULT_MODEL, file=sys.stderr)
+        print("  base URL : %s" % DEFAULT_BASE_URL, file=sys.stderr)
+        print("  API key  : %s" % ("present" if args.api_key else "MISSING"), file=sys.stderr)
+        if args.history_max > 0:
+            print("  history  : last %d results -> %s"
+                  % (args.history_max,
+                     os.path.basename(HISTORY_PATH)), file=sys.stderr)
+        print("  pid      : %d" % os.getpid(), file=sys.stderr)
+        if not args.api_key:
+            print("  WARNING: no key - /translate will fail until LITELLM_API_KEY "
+                  "or OPENAI_API_KEY is set", file=sys.stderr)
+        if args.no_open:
+            print("  browser  : not opened (--no-open) - visit %s" % url,
+                  file=sys.stderr)
+        else:
+            browser_arg = args.browser or DEFAULT_BROWSER
+            if browser_arg.strip().lower() == "default":
+                browser_arg = None
+            status = _open_browser(url, browser_arg)
+            if "not found" in status:
+                # chosen browser missing: still open something - the system default
+                try:
+                    if webbrowser.open(url, new=1, autoraise=True):
+                        status += " - opened system default instead"
+                except Exception:
+                    pass
+            print("  browser  : %s" % status, file=sys.stderr)
+        def _on_sigbreak(signum, frame):  # Windows Ctrl+Break / wrapper signals
+            raise KeyboardInterrupt
+        if hasattr(signal, "SIGBREAK"):
+            try:
+                signal.signal(signal.SIGBREAK, _on_sigbreak)
+            except (OSError, ValueError):
+                pass
+        try:
+            httpd.serve_forever()
+        except KeyboardInterrupt:
+            print("\nstopped", file=sys.stderr)
+        finally:
+            httpd.server_close()
+        return 0
+
+
+    PAGE = """<!DOCTYPE html>
+    <html lang="en">
+    <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>prompt2tags</title>
+    <style>
+      :root {
+        --bg: #14161a; --panel: #1b1e24; --panel-2: #22262e; --line: #2e343f;
+        --fg: #e6e8ec; --muted: #9aa3b2; --accent: #5ac8fa; --ok: #4ade80;
+        --warn: #fbbf24; --err: #f87171;
+        --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0; background: var(--bg); color: var(--fg);
+        font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        min-height: 100vh; display: flex; flex-direction: column;
+      }
+      header {
+        display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap;
+        padding: 14px 20px; border-bottom: 1px solid var(--line); background: var(--panel);
+      }
+      header h1 { font-size: 16px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+      header .sub { color: var(--muted); font-size: 12.5px; }
+      .status { margin-left: auto; display: flex; align-items: center; gap: 6px;
+                font: 12px/1 var(--mono); color: var(--muted); }
+      .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+      .dot.ok { background: var(--ok); } .dot.bad { background: var(--err); }
+      main {
+        flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 14px;
+        padding: 14px 20px; align-items: stretch; min-height: 0;
+      }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+      section { display: flex; flex-direction: column; min-height: 320px; min-width: 0; }
+      .labelrow { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+      .labelrow label { font-size: 12px; text-transform: uppercase;
+                        letter-spacing: .08em; color: var(--muted); }
+      .labelrow .count { margin-left: auto; font: 11.5px/1 var(--mono); color: var(--muted); }
+      textarea {
+        flex: 1; resize: none; width: 100%; padding: 12px 13px; border-radius: 8px;
+        border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+        font: 13.5px/1.6 var(--mono); outline: none;
+      }
+      textarea:focus { border-color: var(--accent); }
+      textarea[readonly] { background: var(--panel-2); }
+      .outwrap { position: relative; flex: 1; display: flex; min-height: 0; }
+      .imgstrip {
+        display: flex; align-items: center; gap: 10px; margin-top: 8px;
+        padding: 6px 8px; border: 1px dashed var(--line); border-radius: 8px;
+        background: var(--panel);
+      }
+      .imgstrip img {
+        width: 52px; height: 52px; object-fit: cover; border-radius: 6px;
+        border: 1px solid var(--line); display: block;
+      }
+      .imgstrip .imginfo { font: 11.5px/1.3 var(--mono); color: var(--muted); }
+      .imgstrip button { padding: 3px 10px; font-size: 12px; }
+      section.dropping textarea { border-color: var(--accent); }
+      section .drophint { font-size: 11.5px; color: var(--muted); margin: 6px 2px 0; }
+      .tabs { display: flex; gap: 6px; margin: 0 2px; }
+      .tab { padding: 7px 18px; font-size: 12.5px; background: transparent;
+             border: 1px solid var(--line); border-radius: 7px; color: var(--muted); }
+      .tab.active { color: var(--accent); border-color: var(--accent); background: var(--panel); }
+      .tabpane { display: none; margin-top: 10px; }
+      .tabpane.active { display: block; }
+      .histbar { display: flex; align-items: center; gap: 8px; margin: 10px 0 8px; flex-wrap: wrap; }
+      .histbar button { padding: 5px 12px; font-size: 12px; }
+      .hfilter.active { border-color: var(--accent); color: var(--accent); }
+      .hhint { font-size: 11px; color: var(--muted); }
+      #pane-hist .histlist { max-height: calc(100vh - 240px); min-height: 220px; }
+      .histlist { overflow-y: auto; border: 1px solid var(--line); border-radius: 7px; }
+      .hrow { display: block; padding: 10px 12px; border-bottom: 1px solid var(--line); cursor: pointer; }
+      .hrow:last-child { border-bottom: none; }
+      .hrow:hover { background: var(--panel); }
+      .hmeta { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap; }
+      .hbadge { font: 600 10.5px/1 var(--mono); padding: 3px 7px; border-radius: 5px; background: var(--panel); border: 1px solid var(--line); flex: none; }
+      .hbadge.prose { color: var(--accent); }
+      .hmode, .htime { font: 10.5px/1 var(--mono); color: var(--muted); white-space: nowrap; flex: none; }
+      .hout { font: 12.5px/1.5 var(--mono); white-space: pre-wrap; word-break: break-word; color: var(--fg); }
+      .hsrc { margin-top: 6px; font: 11px/1.5 var(--mono); color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+      .hbtns { display: flex; gap: 6px; margin-top: 8px; }
+      .hcopy { padding: 3px 9px; font-size: 11px; flex: none; }
+      .hempty { padding: 14px; font-size: 12px; color: var(--muted); text-align: center; }
+      .fitbody { font: 12.5px/1.6 var(--mono); color: var(--fg); white-space: pre-wrap; padding: 10px 12px; border: 1px solid var(--line); border-radius: 7px; }
+      .controls {
+        display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+        padding: 0 20px 14px;
+      }
+      button {
+        font: 600 14px/1 inherit; padding: 11px 20px; border-radius: 7px; cursor: pointer;
+        border: 1px solid transparent; background: var(--accent); color: #0b1015;
+        transition: filter .12s;
+      }
+      button:hover:not(:disabled) { filter: brightness(1.1); }
+      button:disabled { opacity: .55; cursor: not-allowed; }
+      button.ghost {
+        background: transparent; color: var(--fg); border-color: var(--line); font-weight: 500;
+      }
+      select, input[type=number] {
+        font: 13px/1 var(--mono); padding: 8px 9px; border-radius: 6px;
+        border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+      }
+      .field { display: flex; align-items: center; gap: 6px; }
+      .field span { font-size: 12px; color: var(--muted); }
+      label.chk { display: flex; align-items: center; gap: 6px; font-size: 13px;
+                  color: var(--muted); cursor: pointer; }
+      .meta { margin-left: auto; font: 12px/1.4 var(--mono); color: var(--muted); text-align: right; }
+      .meta .bad { color: var(--err); } .meta .warn { color: var(--warn); }
+      .toast {
+        position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%) translateY(20px);
+        background: var(--ok); color: #06210f; font-weight: 600; font-size: 13px;
+        padding: 9px 16px; border-radius: 20px; opacity: 0; pointer-events: none;
+        transition: opacity .18s, transform .18s;
+      }
+      .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+      .toast.err { background: var(--err); color: #2a0606; }
+      /* model picker */
+      details.adv { padding: 0 20px 12px; }
+      details.adv summary {
+        cursor: pointer; font-size: 12.5px; color: var(--muted); list-style: none;
+        padding: 4px 0;
+      }
+      details.adv summary::-webkit-details-marker { display: none; }
+      details.adv summary::before { content: "\\25B8  "; }
+      details.adv[open] summary::before { content: "\\25BE  "; }
+      .advgrid {
+        display: flex; gap: 14px; flex-wrap: wrap; padding-top: 8px;
+        border-top: 1px solid var(--line);
+      }
+      .advgrid .field input[type=text] { width: 260px; }
+      .advgrid input[type=text] {
+        font: 12.5px/1 var(--mono); padding: 8px 9px; border-radius: 6px;
+        border: 1px solid var(--line); background: var(--panel); color: var(--fg);
+      }
+      .hint { font-size: 11.5px; color: var(--muted); }
+    </style>
+    </head>
+    <body>
+    <header>
+      <h1>prompt2tags</h1>
+      <span class="sub">story paragraph &rarr; danbooru tag list</span>
+      <span class="status"><span id="dot" class="dot"></span><span id="statustext">checking&hellip;</span></span>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="gen">generate</button>
+      <button class="tab" data-tab="hist">history <span id="tabhistcount"></span></button>
+    </nav>
+
+    <div class="tabpane active" id="pane-gen">
+    <main>
+      <section>
+        <div class="labelrow">
+          <label for="src">Paragraph prompt</label>
+          <span class="count" id="srccount">0 chars</span>
+        </div>
+        <textarea id="src" spellcheck="false"
+          placeholder="A lone samurai girl with short black hair and a red scar across her cheek stands in the rain on a wooden bridge at dusk&hellip;
+
+    (blank line between paragraphs to batch)"></textarea>
+        <div id="imgstrip" class="imgstrip" hidden>
+          <img id="imgthumb" alt="attached image">
+          <span id="imginfo" class="imginfo"></span>
+          <button id="imgclear" class="ghost" title="remove image">remove</button>
+        </div>
+        <div class="drophint">paste (Ctrl+V), drag &amp; drop, or &ldquo;+ image&rdquo; below &mdash; with text it grounds the conversion; with an empty box the image alone is converted</div>
+      </section>
+
+      <section>
+        <div class="labelrow">
+          <label for="out">Output</label>
+          <span class="count" id="outcount"></span>
+        </div>
+        <div class="outwrap">
+          <textarea id="out" readonly spellcheck="false" placeholder="&hellip;output appears here"></textarea>
+        </div>
+      </section>
+    </main>
+
+    <div class="controls">
+      <button id="go">Translate</button>
+      <button id="copy" class="ghost">Copy</button>
+      <button id="clear" class="ghost">Clear</button>
+      <button id="imgbtn" class="ghost">+ image</button>
+      <button id="fit" class="ghost">fit</button>
+      <button id="swarm" class="ghost">to swarm</button>
+      <input type="file" id="imgfile" accept="image/*" hidden>
+      <div class="field">
+        <span>direction</span>
+        <select id="direction">
+          <option value="to_tags" selected>to tags</option>
+          <option value="to_para">to paragraph</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>style</span>
+        <select id="style">
+          <option value="danbooru" selected>danbooru</option>
+          <option value="phrase">phrase</option>
+        </select>
+      </div>
+      <div class="field">
+        <span>quality</span>
+        <select id="quality">
+          <option value="none" selected>none</option>
+          <option value="illustrious">illustrious</option>
+          <option value="pony">pony</option>
+          <option value="sdxl">sdxl</option>
+        </select>
+      </div>
+      <label class="chk"><input type="checkbox" id="underscores"> underscores</label>
+      <label class="chk"><input type="checkbox" id="breaks" checked> subject breaks</label>
+      <label class="chk"><input type="checkbox" id="group" checked> category grouping</label>
+      <div class="meta" id="meta"></div>
+    </div>
+
+    <details class="adv">
+      <summary>advanced</summary>
+      <div class="advgrid">
+        <div class="field"><span>max tags</span>
+          <input type="number" id="maxtags" min="0" step="1" style="width:80px"></div>
+        <div class="hint">Model and endpoint are fixed server-side (imgtagger-pool \u00b7 litellm.ctec.run); LITELLM_API_KEY is never sent to the browser.</div>
+      </div>
+    </details>
+
+    <details class="adv" id="fitbox" hidden>
+      <summary>model fit</summary>
+      <div id="fitbody" class="fitbody"></div>
+    </details>
+
+    <details class="adv" id="swarmbox" hidden>
+      <summary>send to swarmui</summary>
+      <div class="advgrid swarmgrid">
+        <div class="field"><span>model</span>
+          <select id="swarmmodel"><option value="">server default</option></select></div>
+        <div class="field"><span>steps</span>
+          <input type="number" id="swarmsteps" value="28" min="1" max="150" style="width:70px"></div>
+        <div class="field"><span>cfg</span>
+          <input type="number" id="swarmcfg" value="5.5" min="1" max="30" step="0.5" style="width:60px"></div>
+        <div class="field"><span>width</span>
+          <input type="number" id="swarmw" value="1024" min="128" max="4096" step="64" style="width:90px"></div>
+        <div class="field"><span>height</span>
+          <input type="number" id="swarmh" value="1024" min="128" max="4096" step="64" style="width:90px"></div>
+        <div class="hint">Generates on your SwarmUI account via the server - the token never reaches the browser. Values are defaults; adjust freely. Sleepy SwarmUI (503) means <code>just swarm up</code>.</div>
+      </div>
+      <div id="swarmout" class="fitbody" hidden></div>
+    </details>
+    </div>
+
+    <div class="tabpane" id="pane-hist">
+      <div class="histbar">
+        <button class="ghost hfilter active" data-hf="all">all</button>
+        <button class="ghost hfilter" data-hf="tags">tags</button>
+        <button class="ghost hfilter" data-hf="prose">paragraphs</button>
+        <button class="ghost" id="histclear">clear</button>
+        <span class="hhint">saved server-side (history.jsonl) &mdash; click a row (or its restore button) to put it back in the output</span>
+      </div>
+      <div id="histlist" class="histlist"></div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+    (function () {
+      "use strict";
+      var $ = function (id) { return document.getElementById(id); };
+      var src = $("src"), out = $("out"), go = $("go"), meta = $("meta");
+      var dot = $("dot"), statustext = $("statustext"), toastEl = $("toast");
+      var cfg = { style: "danbooru", quality: "none", underscores: false,
+                  model: "", base_url: "", max_tags: 0,
+                  swarm_configured: false, swarm_models_loaded: false };
+      var busy = false, toastTimer = null;
+
+      function toast(msg, isErr) {
+        toastEl.textContent = msg;
+        toastEl.className = "toast show" + (isErr ? " err" : "");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.className = "toast"; }, 1900);
+      }
+
+      function countParagraphs(text) {
+        var parts = text.split(/\\n\\s*\\n/).filter(function (p) { return p.trim(); });
+        return parts.length;
+      }
+
+      function updateCounts() {
+        var t = src.value;
+        var n = countParagraphs(t);
+        $("srccount").textContent = t.length + " chars" + (n > 1 ? " \\u00b7 " + n + " prompts" : "");
+      }
+
+      function setMeta(html) { meta.innerHTML = html; }
+
+      function checkHealth() {
+        fetch("health").then(function (r) { return r.json(); }).then(function (h) {
+          dot.className = "dot " + (h.key_present ? "ok" : "bad");
+          statustext.textContent = h.key_present
+            ? ("ready \\u00b7 " + h.model)
+            : "no API key in server env";
+          cfg.swarm_configured = !!h.swarm_configured;
+        }).catch(function () {
+          dot.className = "dot bad";
+          statustext.textContent = "server unreachable";
+        });
+      }
+
+      var imageData = null;   // data URL of the attached image, or null
+
+      function setImage(dataUrl, label) {
+        imageData = dataUrl || null;
+        if (imageData) {
+          $("imgthumb").src = imageData;
+          $("imginfo").textContent = label || "attached";
+          $("imgstrip").hidden = false;
+          $("imgbtn").textContent = "swap image";
+        } else {
+          $("imgthumb").src = "";
+          $("imginfo").textContent = "";
+          $("imgstrip").hidden = true;
+          $("imgbtn").textContent = "+ image";
+        }
+      }
+
+      function shrinkToDataUrl(file, done) {
+        // Downscale to max 1024px / re-encode jpeg so the JSON payload and the
+        // vision encoder stay sane; small-enough files pass through untouched.
+        var fr = new FileReader();
+        fr.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            var MAX = 1024;
+            var s = Math.min(1, MAX / Math.max(img.width, img.height));
+            if (s >= 1 && file.size < 512 * 1024) { done(fr.result, file.name); return; }
+            var c = document.createElement("canvas");
+            c.width = Math.max(1, Math.round(img.width * s));
+            c.height = Math.max(1, Math.round(img.height * s));
+            c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+            done(c.toDataURL("image/jpeg", 0.9), file.name + " (resized)");
+          };
+          img.onerror = function () { toast("Not a readable image", true); };
+          img.src = fr.result;
+        };
+        fr.readAsDataURL(file);
+      }
+
+      function addFile(f) {
+        if (!f) return;
+        if (!/^image[/]/.test(f.type || "")) { toast("Not an image file", true); return; }
+        if (f.size > 12 * 1024 * 1024) { toast("Image larger than 12 MB", true); return; }
+        shrinkToDataUrl(f, function (url, label) { setImage(url, label); toast("Image attached"); });
+      }
+
+      $("imgbtn").addEventListener("click", function () { $("imgfile").click(); });
+      $("imgfile").addEventListener("change", function () {
+        addFile(this.files[0]); this.value = "";
+      });
+      $("imgclear").addEventListener("click", function (e) {
+        e.preventDefault(); setImage(null);
+      });
+
+      // paste an image straight from the clipboard (Ctrl+V anywhere)
+      document.addEventListener("paste", function (e) {
+        var items = (e.clipboardData || {}).items || [];
+        for (var i = 0; i < items.length; i++) {
+          if (items[i].type && items[i].type.indexOf("image/") === 0) {
+            addFile(items[i].getAsFile()); e.preventDefault(); return;
+          }
+        }
+      });
+
+      // drag & drop an image file onto the input box
+      ["dragenter", "dragover"].forEach(function (ev) {
+        src.addEventListener(ev, function (e) {
+          e.preventDefault();
+          src.closest("section").classList.add("dropping");
+        });
+      });
+      ["dragleave", "drop"].forEach(function (ev) {
+        src.addEventListener(ev, function () {
+          src.closest("section").classList.remove("dropping");
+        });
+      });
+      src.addEventListener("drop", function (e) {
+        e.preventDefault();
+        var f = ((e.dataTransfer || {}).files || [])[0];
+        if (f) addFile(f);
+      });
+
+      function translate() {
+        if (busy) return;
+        var text = src.value.trim();
+        if (!text && !imageData) {
+          toast("Enter text or attach an image", true); src.focus(); return;
+        }
+        busy = true;
+        go.disabled = true;
+        go.textContent = "Working\\u2026";
+        out.value = "";
+        setMeta('<span class="warn">requesting\\u2026</span>');
+
+        var payload = {
+          text: text,
+          image: imageData,
+          direction: $("direction").value,
+          reverse: $("direction").value === "to_para",
+          style: $("style").value,
+          quality: $("quality").value,
+          underscores: $("underscores").checked,
+          breaks: $("breaks").checked,
+          group: $("group").checked,
+          max_tags: parseInt($("maxtags").value, 10) || 0
+        };
+
+        var started = performance.now();
+        fetch("translate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        }).then(function (r) {
+          return r.json().then(function (j) { return { ok: r.ok, body: j }; });
+        }).then(function (res) {
+          var body = res.body;
+          if (!res.ok || body.error) {
+            setMeta('<span class="bad">' + (body.error || "request failed") + "</span>");
+            toast("Failed \\u2014 see message", true);
+            return;
+          }
+          var errs = body.results.filter(function (r) { return r.error; });
+          out.value = body.prompt;
+          var isRev = body.reverse;
+          var ntags = body.results.reduce(function (a, r) {
+            return a + r.tags.filter(function (t) { return t !== "<break>"; }).length;
+          }, 0);
+          var elapsed = ((performance.now() - started) / 1000).toFixed(1);
+          if (errs.length) {
+            var first = errs[0].error.replace(/&/g, "&amp;").replace(/</g, "&lt;");
+            setMeta('<span class="bad">FAIL ' + errs.length + "/" + body.results.length
+              + ": " + first + "</span>");
+            toast(errs.length + " of " + body.results.length
+              + " prompts failed - see status line", true);
+            return;
+          }
+          $("outcount").textContent = body.results.length + " "
+            + (isRev ? "paragraph" : "prompt")
+            + (body.results.length === 1 ? "" : "s") + " \\u00b7 "
+            + (isRev ? "prose" : ntags + " tags");
+          setMeta(body.results.length + " \\u00d7 " + body.model
+            + " \\u00b7 " + elapsed + "s"
+            + (body.cached ? " \\u00b7 cache hit" : ""));
+          toast("Done");
+          loadHistory();
+        }).catch(function (e) {
+          setMeta('<span class="bad">' + e + "</span>");
+          toast("Network error", true);
+        }).finally(function () {
+          busy = false;
+          go.disabled = false;
+          go.textContent = "Translate";
+          updateCounts();
+        });
+      }
+
+      src.addEventListener("input", updateCounts);
+      src.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); translate(); }
+      });
+
+      go.addEventListener("click", translate);
+
+      $("copy").addEventListener("click", function () {
+        if (!out.value) { toast("Nothing to copy", true); return; }
+        var done = function () { toast("Copied"); };
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(out.value).then(done, function () {
+            out.select(); document.execCommand("copy"); done();
+          });
+        } else {
+          out.select(); document.execCommand("copy"); done();
+        }
+      });
+
+      $("clear").addEventListener("click", function () {
+        src.value = ""; out.value = ""; setMeta("");
+        $("outcount").textContent = "";
+        setImage(null);
+        updateCounts(); src.focus();
+      });
+
+      // ---- history (server-side ring + history.jsonl, survives reloads) ----
+      var histFilter = "all";
+
+      function hEl(tag, cls, text) {
+        var e = document.createElement(tag);
+        if (cls) e.className = cls;
+        if (text !== undefined) e.textContent = text;
+        return e;
+      }
+
+      function renderHistory(items) {
+        var list = $("histlist");
+        list.textContent = "";
+        if (!items.length) {
+          list.appendChild(hEl("div", "hempty", "no history yet"));
+          return;
+        }
+        items.forEach(function (it) {
+          var row = hEl("div", "hrow");
+          var meta = hEl("div", "hmeta");
+          meta.appendChild(hEl("span", "hbadge " + (it.type || ""),
+            it.type === "prose" ? "para" : "tags"));
+          meta.appendChild(hEl("span", "hmode", it.mode || ""));
+          meta.appendChild(hEl("span", "htime", String(it.ts || "").slice(5, 16)));
+          if (it.count) meta.appendChild(hEl("span", "hmode", it.count + " tags"));
+          if (it.seconds) meta.appendChild(hEl("span", "hmode", it.seconds + "s"));
+          if (it.model) meta.appendChild(hEl("span", "hmode", it.model));
+          row.appendChild(meta);
+          row.appendChild(hEl("div", "hout", it.output || ""));
+          if (it.source && it.source !== "(image only)") {
+            row.appendChild(hEl("div", "hsrc", "from: " + it.source));
+          } else if (it.source === "(image only)") {
+            row.appendChild(hEl("div", "hsrc", "from: image"));
+          }
+          var btns = hEl("div", "hbtns");
+          var cp = hEl("button", "ghost hcopy", "copy");
+          cp.addEventListener("click", function (e) {
+            e.stopPropagation();
+            var done = function () { toast("Copied"); };
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+              navigator.clipboard.writeText(it.output || "").then(done, done);
+            } else { done(); }
+          });
+          btns.appendChild(cp);
+          var rs = hEl("button", "ghost hcopy", "restore");
+          rs.addEventListener("click", function (e) {
+            e.stopPropagation();
+            out.value = it.output || "";
+            updateCounts();
+            showTab("gen");
+            toast("Restored to output");
+          });
+          btns.appendChild(rs);
+          var sw = hEl("button", "ghost hcopy", "swarm");
+          sw.addEventListener("click", function (e) {
+            e.stopPropagation();
+            loadSwarmModels();
+            sendToSwarm(it.output || "", "history");
+          });
+          btns.appendChild(sw);
+          row.appendChild(btns);
+          row.addEventListener("click", function () {
+            out.value = it.output || "";
+            updateCounts();
+            showTab("gen");
+            toast("Restored to output");
+          });
+          list.appendChild(row);
+        });
+      }
+
+      function loadHistory() {
+        fetch("history?limit=200&type=" + histFilter)
+          .then(function (r) { return r.json(); })
+          .then(function (j) {
+            $("tabhistcount").textContent = j.total ? "(" + j.total + ")" : "";
+            renderHistory(j.items || []);
+          }).catch(function () {});
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll(".hfilter"),
+        function (b) {
+          b.addEventListener("click", function () {
+            histFilter = b.getAttribute("data-hf");
+            Array.prototype.forEach.call(
+              document.querySelectorAll(".hfilter"), function (x) {
+                x.classList.toggle("active", x === b);
+              });
+            loadHistory();
+          });
+        });
+
+      $("histclear").addEventListener("click", function () {
+        fetch("history/clear", { method: "POST" }).then(function () {
+          toast("History cleared");
+          loadHistory();
+        }, function () { toast("Clear failed", true); });
+      });
+
+      function showTab(name) {
+        Array.prototype.forEach.call(document.querySelectorAll(".tab"),
+          function (t) {
+            t.classList.toggle("active", t.getAttribute("data-tab") === name);
+          });
+        $("pane-gen").classList.toggle("active", name === "gen");
+        $("pane-hist").classList.toggle("active", name === "hist");
+        if (name === "hist") loadHistory();
+        try {
+          var p = JSON.parse(localStorage.getItem("p2t.prefs") || "{}");
+          p.active_tab = name;
+          localStorage.setItem("p2t.prefs", JSON.stringify(p));
+        } catch (_) {}
+      }
+      Array.prototype.forEach.call(document.querySelectorAll(".tab"),
+        function (t) {
+          t.addEventListener("click", function () {
+            showTab(t.getAttribute("data-tab"));
+          });
+        });
+
+      $("fit").addEventListener("click", function () {
+        fetch("tagfit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tags: out.value || src.value })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+          if (j.error) { toast(j.error, true); return; }
+          var box = $("fitbody");
+          box.textContent = "";
+          var add = function (label, value) {
+            if (value) box.appendChild(hEl("div", null, label + ": " + value));
+          };
+          add("family", j.family);
+          (j.evidence || []).forEach(function (e) { add("evidence", e); });
+          add("content", j.content);
+          if (j.settings) {
+            add("primary", j.settings.primary);
+            add("alt", j.settings.alt);
+            add("notes", j.settings.notes);
+          }
+          add("preset", j.preset);
+          if (j.note) add("note", j.note);
+          $("fitbox").hidden = false;
+          $("fitbox").open = true;
+          toast("Fit: " + j.family);
+        }).catch(function () { toast("Fit failed", true); });
+      });
+
+      function loadSwarmModels() {
+        if (cfg.swarm_models_loaded) return;
+        cfg.swarm_models_loaded = true;
+        fetch("swarm/models").then(function (r) { return r.json(); })
+          .then(function (j) {
+            if (!j.models || !j.models.length) return;
+            var sel = $("swarmmodel");
+            j.models.forEach(function (m) {
+              var o = document.createElement("option");
+              o.value = m.name; o.textContent = m.title;
+              sel.appendChild(o);
+            });
+            try {
+              var saved = JSON.parse(localStorage.getItem("p2t.prefs") || "{}");
+              if (saved.swarm_model) sel.value = saved.swarm_model;
+            } catch (_) {}
+          }).catch(function () { cfg.swarm_models_loaded = false; });
+      }
+      $("swarmbox").addEventListener("toggle", function () {
+        if ($("swarmbox").open) loadSwarmModels();
+      });
+
+      function swarmBusy(on) {
+        $("swarm").disabled = on;
+        go.disabled = on;
+      }
+
+      function showSwarmResult(j) {
+        var box = $("swarmout");
+        box.textContent = "";
+        box.hidden = false;
+        if (j.url) {
+          var img = document.createElement("img");
+          img.src = j.url;
+          img.alt = "generated image";
+          img.style.maxWidth = "100%";
+          img.style.borderRadius = "7px";
+          box.appendChild(img);
+          var a = document.createElement("a");
+          a.href = j.url; a.target = "_blank"; a.rel = "noopener";
+          a.textContent = "open full size in a tab";
+          a.style.display = "block";
+          a.style.marginTop = "6px";
+          box.appendChild(a);
+        } else {
+          box.textContent = "queued on SwarmUI (no image path returned)";
+        }
+        $("swarmbox").hidden = false;
+        $("swarmbox").open = true;
+      }
+
+      function sendToSwarm(promptText, fromLabel) {
+        if (!promptText || !promptText.trim()) {
+          toast("Nothing to send - convert something first", true);
+          return;
+        }
+        if (!cfg.swarm_configured) {
+          toast("SwarmUI not configured - set SWARMUI_TOKEN in the server env",
+                true);
+          return;
+        }
+        swarmBusy(true);
+        toast("Sending to SwarmUI" + (fromLabel ? " (" + fromLabel + ")" : "") + "...");
+        fetch("swarm", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: promptText,
+            model: $("swarmmodel").value,
+            steps: $("swarmsteps").value,
+            cfgscale: $("swarmcfg").value,
+            width: $("swarmw").value,
+            height: $("swarmh").value
+          })
+        }).then(function (r) { return r.json(); }).then(function (j) {
+          swarmBusy(false);
+          if (j.error) { toast(j.error, true); return; }
+          showSwarmResult(j);
+          toast("Sent to SwarmUI");
+        }).catch(function () {
+          swarmBusy(false);
+          toast("Send failed", true);
+        });
+      }
+
+      $("swarm").addEventListener("click", function () {
+        loadSwarmModels();
+        sendToSwarm(out.value || src.value);
+      });
+
+      // Persist UI prefs locally (never the API key - that lives in server env).
+      try {
+        var saved = JSON.parse(localStorage.getItem("p2t.prefs") || "{}");
+        if (saved.direction) $("direction").value = saved.direction;
+        if (saved.style) $("style").value = saved.style;
+        if (saved.quality) $("quality").value = saved.quality;
+        if (saved.underscores) $("underscores").checked = true;
+        if (saved.breaks === false) $("breaks").checked = false;
+        if (saved.group === false) $("group").checked = false;
+        if (saved.max_tags) $("maxtags").value = saved.max_tags;
+        if (saved.swarm_model) $("swarmmodel").value = saved.swarm_model;
+        if (saved.swarm_steps) $("swarmsteps").value = saved.swarm_steps;
+        if (saved.swarm_cfg) $("swarmcfg").value = saved.swarm_cfg;
+        if (saved.swarm_w) $("swarmw").value = saved.swarm_w;
+        if (saved.swarm_h) $("swarmh").value = saved.swarm_h;
+        if (saved.text) { src.value = saved.text; }
+        if (saved.active_tab === "hist") showTab("hist");
+      } catch (_) {}
+
+      function savePrefs() {
+        try {
+          localStorage.setItem("p2t.prefs", JSON.stringify({
+            direction: $("direction").value,
+            style: $("style").value, quality: $("quality").value,
+            underscores: $("underscores").checked,
+            breaks: $("breaks").checked,
+            group: $("group").checked,
+            max_tags: parseInt($("maxtags").value, 10) || 0,
+            swarm_model: $("swarmmodel").value,
+            swarm_steps: $("swarmsteps").value,
+            swarm_cfg: $("swarmcfg").value,
+            swarm_w: $("swarmw").value,
+            swarm_h: $("swarmh").value,
+            text: src.value
+          }));
+        } catch (_) {}
+      }
+      ["change", "input"].forEach(function (ev) {
+        document.addEventListener(ev, savePrefs, true);
+      });
+
+      checkHealth();
+      updateCounts();
+      src.focus();
+    })();
+    </script>
+    </body>
+    </html>
+    """
+
+
+    def main(argv=None):
+        setup_output_encoding()
+        args = parse_args(sys.argv[1:] if argv is None else argv)
+        # one hardcoded lane (v2.0.0): no model/endpoint settings exist
+        args.model = DEFAULT_MODEL
+        args.base_url = DEFAULT_BASE_URL
+
+        if args.image:
+            image_path = args.image
+            args.image = load_image_data(image_path)
+            if not args.quiet:
+                print("image attached: %s" % image_path, file=sys.stderr)
+
+
+        if args.serve:
+            return serve(args)
+
+        if args.temperature is None:
+            args.temperature = 0.7 if args.reverse else 0.2
+        args.temperature_explicit = args.temperature is not None and False or (
+            True)  # resolved above; explicitness tracked before defaulting
+        prompts = split_prompts(read_source(args),
+                                True if args.reverse else args.lines)
+        if not prompts:
+            if args.image:
+                prompts = [""]   # image-only run: one unit, no source text
+            else:
+                raise SystemExit("error: input contains no prompts")
+
+        if args.dry_run:
+            for i, prompt in enumerate(prompts, 1):
+                print("=" * 20, "prompt %d/%d" % (i, len(prompts)), "=" * 20,
+                      file=sys.stderr)
+                print("base_url :", DEFAULT_BASE_URL, file=sys.stderr)
+                print("model    :", DEFAULT_MODEL, file=sys.stderr)
+                print("reverse  :", args.reverse, file=sys.stderr)
+                if args.image:
+                    print("image    : attached (%d KB data URL)"
+                          % (len(args.image) // 1024), file=sys.stderr)
+                if not args.reverse:
+                    print("style    :", args.style, file=sys.stderr)
+                    print("quality  :", args.quality, file=sys.stderr)
+                    expected = count_subjects(prompt)
+                    if expected >= 2:
+                        print("structure: ~%d subjects detected - a block/break "
+                              "hint will be appended" % expected, file=sys.stderr)
+                print("temp     :", args.temperature, file=sys.stderr)
+                print("--- system prompt ---", file=sys.stderr)
+                print(SYSTEM_PROMPT_REVERSE if args.reverse
+                      else SYSTEM_PROMPTS[args.style], file=sys.stderr)
+                print("--- user message ---", file=sys.stderr)
+                print(prompt, file=sys.stderr)
+            return 0
+
+        results = [None] * len(prompts)
+        if args.jobs == 1:
+            for i, prompt in enumerate(prompts):
+                results[i] = (prompt,) + convert_one(args, prompt)
+                if not args.quiet:
+                    _status(i, len(prompts), results[i], args.reverse)
+        else:
+            with ThreadPoolExecutor(max_workers=args.jobs) as pool:
+                done = pool.map(lambda p: convert_one(args, p), prompts)
+                for i, (tags, dt, err) in enumerate(done):
+                    results[i] = (prompts[i], tags, dt, err)
+                    if not args.quiet:
+                        _status(i, len(prompts), results[i], args.reverse)
+
+        failures = sum(1 for r in results if r[3])
+
+        if args.json:
+            payload = {
+                "base_url": DEFAULT_BASE_URL,
+                "model": DEFAULT_MODEL if not args.no_llm else None,
+                "style": args.style,
+                "quality": args.quality,
+                "no_llm": args.no_llm,
+                "breaks": args.breaks,
+                "group": args.group,
+                "results": [
+                    {
+                        "index": i + 1,
+                        "source": prompt,
+                        "tags": tags,
+                        "prompt": join_tag_list(tags),
+                        "error": err,
+                    }
+                    for i, (prompt, tags, _dt, err) in enumerate(results)
+                ],
+            }
+            text = json.dumps(payload, indent=2, ensure_ascii=False)
+        else:
+            blocks = []
+            for prompt, tags, _dt, err in results:
+                if err and not tags:
+                    blocks.append("# ERROR: " + err)
+                else:
+                    blocks.append(join_tag_list(tags))
+            text = "\n\n".join(blocks) + "\n"
+
+        if args.out:
+            with open(args.out, "w", encoding="utf-8") as fh:
+                fh.write(text)
+            if not args.quiet:
+                print("wrote %s" % args.out, file=sys.stderr)
+        else:
+            sys.stdout.write(text)
+
+        if failures == len(prompts):
+            return 2
+        if failures:
+            return 3
+        return 0
+
+
+    def _status(i, total, result, reverse=False):
+        _prompt, tags, dt, err = result
+        if err:
+            label = "FAILED: " + err
+        elif reverse:
+            label = "%d-word paragraph in %.1fs" % (len(tags[0].split()), dt)
+        else:
+            n = sum(1 for t in tags if t != BREAK_TAG)
+            label = "%d tags in %.1fs" % (n, dt)
+        print("[%d/%d] %s" % (i + 1, total, label), file=sys.stderr)
+
+
+    if __name__ == "__main__":
+        sys.exit(main())
+  tagfit.py: |
+    #!/usr/bin/env python3
+    """tagfit.py - recommend what to RENDER a prompt2tags output with.
+
+    Given a Danbooru-style tag line (paste, file, or straight from the web
+    UI's history.jsonl), answer three questions:
+
+    1. Which model FAMILY was this vocabulary trained into?  The tags carry
+       fingerprints: Pony's score_* string, Illustrious' "very aesthetic /
+       absurdres", NoobAI's "amazing quality", generic SDXL crutch tags.
+       Pure rules - no LLM, no network.
+    2. What settings does that family typically want?  Baselines lifted from
+       the image-model-settings skill's family table (SwarmUI dropdown
+       labels). Verify against the specific checkpoint's page.
+    3. Which LoRAs match?  A LoRA's trainedWords are trigger tags: scanning
+       the sidecar metadata next to your model files against this tag list
+       gives concrete matches. Optional --civitai goes further and ranks
+       PUBLIC checkpoints (installed or not) by how much of your tag list
+       appears in their trainedWords + example-image prompts. That overlap
+       is a proxy - nobody publishes training-set inventories - but it is
+       measured data, not vibes.
+
+    Usage:
+        py tagfit.py "1girl, maid outfit, thighhighs, score_9, score_8_up"
+        py tagfit.py --from-history          # newest web-UI result
+        py tagfit.py --from-history 3        # 3rd-newest
+        py tagfit.py --file tags.txt --lora-dir D:\\swarm\\Models\\Lora --civitai
+
+    Exit codes: 0 = recommendation printed, 1 = usage/input error.
+    """
+
+    import argparse
+    import json
+    import os
+    import re
+    import sys
+    import time
+    import urllib.parse
+    import urllib.request
+
+    __version__ = "0.1.1"
+
+    HISTORY_PATH = os.path.join(
+        os.path.dirname(os.path.abspath(__file__)), "history.jsonl")
+
+    # ------------------------------------------------------------- fingerprints
+    # Tags that identify the checkpoint family a tag list was written for.
+    # Weights are confidence contributions, not percentages.
+
+    FAMILY_EVIDENCE = {
+        "pony": (["score_9", "score_8_up", "score_7_up", "score_6_up",
+                  "score_5_up", "score_4_up",
+                  "source_anime", "source_cartoon", "source_pony",
+                  "rating_safe", "rating_sensitive", "rating_moderate",
+                  "rating_explicit"], 2),
+        "illustrious": (["very aesthetic", "absurdres"], 2),
+        "noobai": (["amazing quality"], 2),
+        "sdxl": (["masterpiece", "best quality", "highly detailed"], 1),
+    }
+    # "newest" is shared NoobAI/Illustrious era-tag: weak signal for both.
+    WEAK_EVIDENCE = {"newest": {"illustrious": 1, "noobai": 1}}
+    # Danbooru-native count tags: every anime-fintune family speaks them.
+    # Context signal only - they never fabricate a family verdict by themselves.
+    COUNT_TAGS = {"1girl", "2girls", "3girls", "4girls", "1boy", "2boys",
+                  "1other", "2other", "no humans", "multiple girls",
+                  "multiple boys", "multiple others"}
+    # Content-class hints (do not pick a family alone, but steer the default
+    # when no quality fingerprint exists, and shape the civitai query).
+    PHOTO_TAGS = {"photo", "photorealistic", "photorealism", "realistic",
+                  "dslr", "film grain", "8k uhd", "raw photo", "depth of field"}
+    COMIC_TAGS = {"comic", "speech bubble", "manga panel", "multiple views",
+                  "4koma", "panel layout"}
+
+    SETTINGS = {
+        # SwarmUI dropdown labels; baselines from the image-model-settings
+        # skill family table (image-model-settings/references/family-settings.md).
+        "pony": {
+            "primary": "Euler Ancestral / Normal / 25-40 steps / CFG 6-8",
+            "alt": "DPM++ 2M / Karras / 25-30 steps / CFG 6-7",
+            "notes": "clip skip 2 mandatory; keep the score_* string and "
+                     "source_*/rating_* tags; no negative prompt needed",
+        },
+        "illustrious": {
+            "primary": "Euler Ancestral / Normal / 28 steps / CFG 5-6",
+            "alt": "DPM++ 2M / Karras / 28-30 steps / CFG 5-6",
+            "notes": "clip skip 2; NO score_* tags (they do nothing on "
+                     "Illustrious-trained weights); short prompts, short negatives",
+        },
+        "noobai": {
+            "primary": "Euler Ancestral / Normal / 28 steps / CFG 5-6",
+            "alt": "DPM++ 2M / Karras / 28-30 steps / CFG 5-6",
+            "notes": "clip skip 2; eps variants as-is; rare v-pred variants "
+                     "need SGM Uniform + CFG 1.5-2",
+        },
+        "sdxl": {
+            "primary": "DPM++ 2M SDE / Karras / 30-40 steps / CFG 3-6",
+            "alt": "DPM++ 2M / Karras / 30-35 steps / CFG 4-5",
+            "notes": "1024-native (+-20%); hires-fix 1.35-1.5x @ denoise "
+                     "0.3-0.4; start with no negative prompt",
+        },
+    }
+    FAMILY_PRESET = {"pony": "pony", "illustrious": "illustrious",
+                     "noobai": "illustrious", "sdxl": "sdxl"}
+    # Crutch/era tokens excluded from civitai overlap scoring: every example
+    # prompt carries them, so counting them would inflate every match.
+    CRUTCH_TOKENS = set()
+    for fam, (tags, _w) in FAMILY_EVIDENCE.items():
+        CRUTCH_TOKENS.update(tags)
+    CRUTCH_TOKENS.update(WEAK_EVIDENCE)
+    CRUTCH_TOKENS.update({"masterpiece", "best quality", "high quality",
+                          "normal quality", "low quality", "worst quality"})
+
+
+    def normalize_tags(raw):
+        """Split a tag line, lowercase, underscores->spaces, drop empties."""
+        tags = []
+        for part in re.split(r"[,;\n]+", raw):
+            tag = re.sub(r"\s+", " ", part.strip().strip(".;:!?*#\"'`")).lower()
+            tag = tag.replace("_", " ").strip()
+            if tag and tag != "<break>":
+                tags.append(tag)
+        return tags
+
+
+    def raw_tokens(raw):
+        """Lowercase tokens that KEEP underscores (Pony spells them score_9)."""
+        return [t for t in (p.strip().lower()
+                            for p in re.split(r"[,;\n]+", raw)) if t]
+
+
+    def looks_like_prose(tags):
+        """A paragraph pasted as tags: too few tokens or sentence-length ones."""
+        return len(tags) < 2 or any(len(t.split()) > 8 for t in tags)
+
+
+    def fingerprint(tags, raw_tags):
+        """Return (family, evidence_list, content_class).
+
+        `tags` is the display-normalized list (underscores -> spaces); family
+        evidence is matched against `raw_tags`, which keeps underscores, because
+        Pony convention literally spells them score_9 / source_anime / rating_x.
+        """
+        tset = set(tags)
+        rset = set(raw_tags)
+        scores = {}
+        evidence = []
+        for fam, (tokens, weight) in FAMILY_EVIDENCE.items():
+            hit = sorted(rset.intersection(tokens))
+            if hit:
+                scores[fam] = scores.get(fam, 0) + weight * len(hit)
+                evidence.append("%s <- %s" % (fam, ", ".join(hit)))
+        for tag, fams in WEAK_EVIDENCE.items():
+            if tag in rset:
+                for fam, weight in fams.items():
+                    scores[fam] = scores.get(fam, 0) + weight
+                evidence.append("%s <- %s (weak)" % (tag, "/".join(fams)))
+        if tset.intersection(COUNT_TAGS):
+            evidence.append("danbooru count tags present (anime-native)")
+        family = max(scores, key=lambda k: scores[k]) if scores else None
+        content = None
+        if tset.intersection(PHOTO_TAGS):
+            content = "realism"
+        elif tset.intersection(COMIC_TAGS):
+            content = "comic/manga"
+        if content == "realism" and (family in (None, "sdxl")):
+            evidence.append("photoreal content tags")
+        return family, evidence, content
+
+
+    def preset_advice(family, tags, raw_tags):
+        """Cross-check the tags against the family's quality-tag convention."""
+        tset = set(tags)
+        rset = set(raw_tags)
+        if family == "pony":
+            if not rset.intersection({"score_9", "score_8_up", "score_7_up"}) \
+                    and not tset.intersection({"score 9", "score 8 up"}):
+                return "add the Pony score string (prompt2tags --quality pony): " \
+                       "score_9, score_8_up, score_7_up"
+            return "score string present - good"
+        if family in ("illustrious", "noobai"):
+            score_tags = {t for t in FAMILY_EVIDENCE["pony"][0]
+                          if t.startswith("score_")}
+            score_tags |= {t.replace("_", " ") for t in score_tags}
+            if rset.intersection(score_tags) or tset.intersection(score_tags):
+                return "drop the score_* tags - they do nothing on " \
+                       "Illustrious/NoobAI weights"
+            if family == "noobai" and "amazing quality" not in tset:
+                return "NoobAI convention adds: amazing quality"
+            return "quality tags fit the family"
+        if family == "sdxl":
+            return "generic SDXL crutch tags present - fine for SDXL derivatives"
+        return "no fingerprint: modern finetunes often prefer crutch-free " \
+               "prompts (prompt2tags --quality none)"
+
+
+    def settings_baseline(family, content):
+        if family is None:
+            family = "sdxl" if content == "realism" else "illustrious"
+            why = ("defaulted from content class (%s)" % content
+                   if content == "realism" else
+                   "no fingerprint - anime Danbooru default")
+        else:
+            why = "from fingerprint"
+        s = SETTINGS[family]
+        return family, why, s
+
+
+    # ------------------------------------------------------------------- loras
+
+    def _walk_trainedwords(obj, out):
+        """Collect string lists under any 'trained*' key, anywhere in the doc."""
+        if isinstance(obj, dict):
+            for key, val in obj.items():
+                low = key.lower()
+                if isinstance(val, list):
+                    if "trained" in low and all(isinstance(x, str) for x in val):
+                        out.extend(val)
+                    else:
+                        _walk_trainedwords(val, out)
+                elif isinstance(val, str) and "trained" in low and "word" in low:
+                    out.append(val)
+                else:
+                    _walk_trainedwords(val, out)
+        elif isinstance(obj, list):
+            for val in obj:
+                _walk_trainedwords(val, out)
+
+
+    def _find_number(obj, needles, out):
+        if isinstance(obj, dict):
+            for key, val in obj.items():
+                low = key.lower()
+                if isinstance(val, (int, float)) and any(n in low for n in needles):
+                    out.append(float(val))
+                else:
+                    _find_number(val, needles, out)
+        elif isinstance(obj, list):
+            for val in obj:
+                _find_number(val, needles, out)
+
+
+    def scan_lora_dir(path):
+        """Yield (model_label, triggers, weight_hint) from sidecar metadata."""
+        found = []
+        if not path or not os.path.isdir(path):
+            return found
+        for root, _dirs, files in os.walk(path):
+            for fname in files:
+                if not fname.lower().endswith((".json", ".info")):
+                    continue
+                full = os.path.join(root, fname)
+                try:
+                    with open(full, "r", encoding="utf-8-sig") as fh:
+                        doc = json.load(fh)
+                except (OSError, ValueError):
+                    continue
+                raw = []
+                _walk_trainedwords(doc, raw)
+                triggers = []
+                for entry in raw:
+                    for piece in re.split(r"[,]+", entry):
+                        t = re.sub(r"[{}\[\]()<>]", " ", piece).strip().lower()
+                        t = re.sub(r"\s+", " ", t)
+                        if t and t not in triggers:
+                            triggers.append(t)
+                if not triggers:
+                    continue
+                weights = []
+                _find_number(doc, ["weight", "strength"], weights)
+                label = doc.get("modelName") or doc.get("name") \
+                    if isinstance(doc, dict) else None
+                label = label or os.path.splitext(fname)[0]
+                found.append((label, triggers,
+                              round(weights[0], 2) if weights else None))
+        return found
+
+
+    def match_loras(entries, tags):
+        """Return (label, matched, weight) for entries sharing >=1 trigger."""
+        tset = set(tags)
+        out = []
+        for label, triggers, weight in entries:
+            hit = sorted(tset.intersection(triggers))
+            if hit:
+                out.append((label, hit, weight))
+        return out
+
+
+    # ------------------------------------------------------------------ civitai
+
+    CIVITAI_API = "https://civitai.com/api/v1"
+    BASE_MODEL_PARAM = {"pony": "Pony", "illustrious": "Illustrious",
+                        "noobai": "Illustrious", "sdxl": "SDXL 1.0"}
+
+
+    def _get_json(url, timeout=15):
+        req = urllib.request.Request(url, headers={
+            "User-Agent": "tagfit/" + __version__ + " (prompt2tags companion)"})
+        with urllib.request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8", "replace"))
+
+
+    def civitai_recommend(family, content, tags, top, api_base=None):
+        """Rank public checkpoints by trainedWords + example-prompt overlap."""
+        api_base = api_base or CIVITAI_API
+        tset = {t for t in tags if t not in CRUTCH_TOKENS}
+        if not tset:
+            print("civitai: no content tags left to score against",
+                  file=sys.stderr)
+            return []
+        params = {"limit": "12", "sort": "Highest Rated", "types": "Checkpoint"}
+        base = BASE_MODEL_PARAM.get(family)
+        if base:
+            params["baseModels"] = base
+        try:
+            doc = _get_json(api_base + "/models?" + urllib.parse.urlencode(params))
+        except Exception as exc:
+            print("civitai: lookup failed (%s) - skipping the live ranking"
+                  % exc, file=sys.stderr)
+            return []
+        results = []
+        for model in doc.get("items", []):
+            versions = model.get("modelVersions") or []
+            if not versions:
+                continue
+            ver = versions[0]
+            trained = set()
+            for entry in ver.get("trainedWords") or []:
+                for piece in re.split(r"[,]+", str(entry)):
+                    t = piece.strip().lower().replace("_", " ")
+                    if t:
+                        trained.add(t)
+            hit = sorted(tset.intersection(trained))
+            score = len(hit)
+            url = "%s/models/%s" % (api_base.replace("/api/v1", ""),
+                                    model.get("id"))
+            results.append({
+                "name": model.get("name") or "?",
+                "creator": (model.get("creator") or {}).get("username") or "?",
+                "base": ver.get("baseModel") or "?",
+                "trained_hits": hit,
+                "trained_total": len(trained),
+                "url": url,
+                "version_id": ver.get("id"),
+                "score": score,
+            })
+            if len(results) >= top:
+                break
+        # second pass: example-image prompts refine the ranking
+        for i, item in enumerate(results):
+            if item.get("version_id"):
+                try:
+                    img = _get_json("%s/images?modelVersionId=%s&limit=20&nsfw=X"
+                                    % (api_base, item["version_id"]))
+                    prompt_hits = 0
+                    for it in img.get("items", []):
+                        prompt = ((it.get("meta") or {}).get("prompt")) or ""
+                        words = {t.strip().lower().replace("_", " ")
+                                 for t in re.split(r"[,]+", prompt)}
+                        prompt_hits += len(tset.intersection(words))
+                    item["prompt_hits"] = prompt_hits
+                    item["score"] += prompt_hits
+                except Exception:
+                    item["prompt_hits"] = None
+                time.sleep(0.4)
+        results.sort(key=lambda r: r["score"], reverse=True)
+        return results[:top]
+
+
+    # -------------------------------------------------------------------- main
+
+    def main(argv=None):
+        ap = argparse.ArgumentParser(
+            prog="tagfit",
+            description="Recommend a model family, settings baseline, LoRAs and "
+                        "public checkpoints for a prompt2tags output line.")
+        ap.add_argument("tags", nargs="?", default=None,
+                        help="comma-separated tag line; omit to read stdin")
+        ap.add_argument("--file", default=None, metavar="PATH",
+                        help="read the tag line from a file")
+        ap.add_argument("--from-history", nargs="?", const="0", default=None,
+                        metavar="N",
+                        help="use the Nth-newest entry of history.jsonl "
+                             "(default 0 = newest)")
+        ap.add_argument("--history-file", default=HISTORY_PATH, metavar="PATH",
+                        help="history file for --from-history")
+        ap.add_argument("--lora-dir", action="append", default=None, metavar="PATH",
+                        help="model dir to scan for LoRA sidecars with "
+                             "trainedWords (repeatable)")
+        ap.add_argument("--civitai", action="store_true",
+                        help="rank public checkpoints by tag overlap "
+                             "(network; best-effort)")
+        ap.add_argument("--top", type=int, default=5, metavar="N",
+                        help="civitai candidates to show (default 5)")
+        ap.add_argument("-V", "--version", action="version",
+                        version="tagfit " + __version__)
+        args = ap.parse_args(sys.argv[1:] if argv is None else argv)
+
+        if args.from_history is not None:
+            try:
+                idx = int(args.from_history)
+            except ValueError:
+                ap.error("--from-history needs a number")
+            try:
+                with open(args.history_file, "r", encoding="utf-8") as fh:
+                    lines = [ln for ln in (l.strip() for l in fh) if ln]
+            except OSError as exc:
+                raise SystemExit("error: cannot read history: %s" % exc)
+            entries = []
+            for line in reversed(lines):          # newest first
+                try:
+                    entries.append(json.loads(line))
+                except ValueError:
+                    continue
+            if not entries:
+                raise SystemExit("error: history is empty")
+            if not (0 <= idx < len(entries)):
+                raise SystemExit("error: history has %d entries; index %d "
+                                 "is out of range" % (len(entries), idx))
+            entry = entries[idx]
+            if entry.get("type") == "prose":
+                src_text = str(entry.get("source") or "")
+                if src_text and src_text != "(image only)":
+                    raw = src_text
+                    print("source       history entry %d (prose) - fitting its "
+                          "tag source" % idx)
+                else:
+                    raise SystemExit(
+                        "error: that entry is an image-only paragraph - there "
+                        "are no tags to fingerprint; run fit on a tag list "
+                        "instead")
+            else:
+                raw = entry.get("output") or ""
+            if not raw.strip():
+                raise SystemExit("error: that history entry has no output")
+            raw_line = raw
+            print("source       history entry %d of %d" % (idx, len(entries)))
+        elif args.file:
+            try:
+                with open(args.file, "r", encoding="utf-8-sig") as fh:
+                    raw_line = fh.read()
+            except OSError as exc:
+                raise SystemExit("error: cannot read %s: %s" % (args.file, exc))
+            print("source       file %s" % args.file)
+        elif args.tags:
+            raw_line = args.tags
+            print("source       argument")
+        elif not sys.stdin.isatty():
+            raw_line = sys.stdin.read()
+            print("source       stdin")
+        else:
+            ap.error("give tags, --file PATH, or --from-history [N]")
+
+        tags = normalize_tags(raw_line)
+        if not tags:
+            raise SystemExit("error: no tags found in the input")
+        raw_tags = raw_tokens(raw_line)
+        print("tags         %d parsed" % len(tags))
+        print()
+
+        family, evidence, content = fingerprint(tags, raw_tags)
+        print("family       %s" % (family or "no fingerprint"))
+        for line in evidence:
+            print("evidence     %s" % line)
+        if content:
+            print("content      %s" % content)
+        print()
+
+        fam2, why, s = settings_baseline(family, content)
+        print("settings (%s)" % why)
+        print("  primary    %s" % s["primary"])
+        print("  alt        %s" % s["alt"])
+        print("  notes      %s" % s["notes"])
+        print("  caveat     family baseline - check the specific "
+              "checkpoint's own page")
+        print()
+
+        print("preset       %s" % preset_advice(fam2, tags, raw_tags))
+        print()
+
+        if args.lora_dir:
+            entries = []
+            for d in args.lora_dir:
+                entries.extend(scan_lora_dir(d))
+            matches = match_loras(entries, tags)
+            print("loras        %d sidecar(s) scanned, %d matched"
+                  % (len(entries), len(matches)))
+            for label, hit, weight in matches:
+                w = ("suggested weight %s" % weight) if weight else \
+                    "no weight in metadata - try 0.8"
+                print("  match      %s: %s (%s)" % (label, ", ".join(hit), w))
+            if not matches:
+                print("  none       no triggers overlap this tag list")
+            print()
+
+        if args.civitai:
+            print("civitai      ranking public checkpoints by tag overlap...")
+            recs = civitai_recommend(family, content, tags, max(args.top, 1))
+            if recs:
+                for i, r in enumerate(recs, 1):
+                    print("  %d. %s by %s (%s)" % (i, r["name"], r["creator"],
+                                                   r["base"]))
+                    print("     score     %d" % r["score"])
+                    if r["trained_hits"]:
+                        print("     trained   %s" % ", ".join(r["trained_hits"]))
+                    print("     url       %s" % r["url"])
+            else:
+                print("  none       lookup returned nothing (see stderr)")
+            print("  caveat     overlap is a proxy: trainedWords + example "
+                  "prompts, not the training set itself")
+        return 0
+
+
+    if __name__ == "__main__":
+        sys.exit(main())
