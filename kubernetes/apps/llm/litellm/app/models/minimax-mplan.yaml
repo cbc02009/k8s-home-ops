@@ -33,9 +33,8 @@
 # always on, no effort ladder), confirm 200 + real content + cache-read
 # accounting, then fit the burn factor from the remains-endpoint diff.
 # If the lane 401/400s, REMOVE it rather than park it - a dead rung is
-# a tax, not a floor. Vision flag is vendor-claimed, unprobed.
-# maxOutputTokens 131072 is conservative-unverified (vendor does not
-# publish M4's output cap).
+# Vision flag is vendor-claimed, unprobed. maxOutputTokens 262144 matches
+# the opencode_go/minimax-m4 rung CR (2026-12-06 bench cycle).
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -57,7 +56,7 @@ spec:
   info:
     mode: chat
     maxInputTokens: 1000000
-    maxOutputTokens: 131072
+    maxOutputTokens: 262144
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
