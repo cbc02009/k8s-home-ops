@@ -20,10 +20,15 @@
 #
 # DATA POLICY - NOT NO-TRAINING: DeepSeek's published privacy policy trains
 # on submitted data with an opt-out right, no API-side no-training
-# commitment. Never move this rung into no-training-pool, the classifier
-# slot, memini-pool, or any no-training lane; every chain it is appended to
-# already passes through training-permitted Z.AI rungs, so no chain gains a
-# crossing it did not already have.
+# commitment. EXCEPTION, user-directed 2026-12-07 (PR #6369, merged): the
+# owner accepted DeepSeek's training terms for memini personal-note
+# content, and memini-pool now runs this rung as its order-1 primary -
+# consistent with that lane's zai glm-5.3-flash fallback, already
+# training-terms. Still forbidden everywhere else: no-training-pool, the
+# classifier slot, and no-training-keyed consumers (imgtags, koharu);
+# every other chain this rung is appended to already passes through
+# training-permitted Z.AI rungs, so no chain gains a crossing it did not
+# already have.
 #
 # STATUS: probed and live since 2026-12-03 - the direct rail carries
 # production traffic as cheap-pool's order-2 (w3) rung, and the thinking
