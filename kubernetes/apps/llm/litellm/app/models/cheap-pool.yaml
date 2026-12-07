@@ -9,12 +9,17 @@
 # router's 300s cooldown and the next level carries the request. Every
 # fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
 # starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 - zai/glm-5.3-flash (w3, maxpar 4): the PREPAID Z.AI Coding Plan
-#     rung. Its weekly credit windows reset and never roll over, so draining
-#     them is free money; the 2026-11-24..12-24 promo halves the burn again.
-#     Vision + caching + tools, 1M ctx, 1.0-2.3s latency, json_schema
-#     verdicts parse clean.
-#   Order 2 (w 3+2+1) -
+#   Order 1 - subq-savant-1.4-free (w2, maxpar 2): $0 LIMITED-TIME no-train
+#     rung (promoted 2026-12-06 from wave-2 bench: reg 0.929 code 1.00
+#     p50 87s p90 207s at effort LOW; default HIGH DNFs hard tasks - the CR
+#     pins reasoning_effort low). 4M ctx, vision+PDF in. Removable when the
+#     free window ends; zai is its paid twin.
+#   Order 2 (w 3+3+2+1) -
+#     zai/glm-5.3-flash (w3, maxpar 4): the PREPAID Z.AI Coding Plan rung,
+#       renumbered order-2 paid twin 2026-12-06. Weekly credit windows reset
+#       and never roll over, so draining them is free money; the
+#       2026-11-24..12-24 promo halves the burn again. Vision + caching +
+#       tools, 1M ctx, 1.0-2.3s latency, json_schema verdicts parse clean.
 #     deepseek/deepseek-flash DIRECT (w3): prepaid cash at list beats the Go
 #       flash mults; thinking DISABLED (probe-verified 2026-12-03: 200 @
 #       0.53s, zero reasoning tokens - the endpoint otherwise defaults
@@ -30,15 +35,19 @@
 #       reasoning tokens/task; the latency is the model's character, not a
 #       cold start. ~17% of drought-window fallback traffic lands on $0;
 #       text-only, so image draws skip it.
-#   Order 3 - mimo-v2.6-flash (w2: cheapest effective Go rung, 2.0x burn,
-#     vision) + deepseek-v4.1-flash (w1: 1.2x burn, effort none) - prepaid Go
-#     spill, third in line so drought traffic stops burning the 1.2-2.0x Go
-#     mults while the direct rail is healthy.
+#   Order 3 (w 2+1+1) - mimo-v2.6-flash (w2: cheapest effective Go rung,
+#     2.0x burn, vision) + deepseek-v4.1-flash (w1: 1.2x burn, effort none)
+#     + hy4-flash (w1: 1.2x burn, added 2026-12-06 - the fitted-price cost
+#     rung, wave-2 bench reg 0.786 code 0.75 p50 74s; deepseek holds the
+#     quality crown) - prepaid Go spill, third in line so drought traffic
+#     stops burning the 1.2-2.0x Go mults while the direct rail is healthy.
 # mimo/deepseek remain the vision-capable floor so image traffic never
 # dead-ends.
-# DATA POLICY: the lane carries training-terms rungs - Z.AI order 1, deepseek
+# DATA POLICY: the lane carries training-terms rungs - Z.AI, deepseek
 # direct (trains per DeepSeek's published policy, see deepseek-pool.yaml),
-# and the beam + muse contributor tiers. The contributor grants were
+# and the beam + muse contributor tiers. subq trains on nothing but
+# retains + manually reviews for misuse; hy4-flash is ZDR (0-day).
+# The contributor grants were
 # user-approved 2026-12-03/04 against the lane's REAL routing scope:
 # cheap-pool is the first fallback of every paid lane (litellmproxy.yaml:
 # workhorse/frontier/reasoning/implementation all fall here before zai/
@@ -48,16 +57,56 @@
 # koharu) are scoped to no-training-pool/imgtagger with no fallback entry,
 # and no other lane's POOL carries a contributor id.
 # Removed 2026-12-02/03: beam-free + longcat-2.0 (410-deprecated upstream),
-# hy4 (2.4-4.5x the survivors' cost on every axis, no unique capability).
+# hy4 (then 2.4-4.5x the survivors' cost; re-added 2026-12-06 as hy4-flash
+# at the probe-fitted 1.2x multiplier after wave-2 bench).
 # Session header: paid Go rungs serve headerless and z.ai ignores it, but
 # hermes still sends x-litellm-session-id and it keeps per-conversation
 # prompt-cache affinity on the cloud rungs.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 rung (w3, maxpar 4), sole member of its level: takes 100% of the
-# lane while its 5h credit window is healthy. Vision + caching + tools, 1M
-# ctx, 1.0-2.3s measured latency, json_schema verdicts parse clean.
+# $0 rung (order 1, w2, maxpar 2): subq-savant-1.4-free, LIMITED TIME.
+# Wave-2 bench 2026-12-06 (seed 4224): reg 0.929 code 1.00 p50 87s p90
+# 207s - valid only at effort LOW (default HIGH DNFs hard tasks; ladder
+# verified at real budget). effort_updates false upstream. Not ZDR:
+# retained + misuse review, no training. 4M ctx, vision+PDF in. Removable
+# when the free window ends; zai is the paid twin.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: cheap-pool-subq-savant-1.4-free
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: cheap-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/subq-savant-1.4-free
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      order: 1
+      weight: 2
+      max_parallel_requests: 2
+      reasoning_effort: low
+      allowed_openai_params:
+        - reasoning_effort
+  info:
+    mode: chat
+    maxInputTokens: 4194304
+    maxOutputTokens: 4194304
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 0
+      output_cost_per_token: 0
+      cache_read_input_token_cost: 0
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order-2 paid twin (w3, maxpar 4) under the $0 subq rung since 2026-12-06:
+# takes the lane whenever subq rotates out or cools down. Vision + caching +
+# tools, 1M ctx, 1.0-2.3s measured latency, json_schema verdicts parse clean.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -72,7 +121,7 @@ spec:
     apiBase: https://api.z.ai/api/coding/paas/v4
     apiKey: os.environ/ZAI_API_KEY
     additional:
-      order: 1
+      order: 2
       weight: 3
       max_parallel_requests: 4
   info:
@@ -290,3 +339,39 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 2e-07
       cache_read_input_token_cost: 2e-09
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Paid Go Plus fallback (order 3, w1): Hy4 flash - cheapest flash output on
+# the plan ($0.084/$0.337 per 1M effective at the 1.2x cap multiplier,
+# probe-fitted 2026-12-06). Wave-2 bench: reg 0.786 code 0.75 p50 74s p90
+# 112s; deepseek-v4.1-flash holds the quality crown, this is the cost rung.
+# 1M ctx (983k in) / 64k out, vision, ZDR (0-day retention). Caching
+# unproven (false until a probe shows cache reads); thinks by default.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: cheap-pool-hy4-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: cheap-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/hy4-flash
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      order: 3
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 983040
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 7.008e-08
+      output_cost_per_token: 2.81e-07
+      cache_read_input_token_cost: 0
