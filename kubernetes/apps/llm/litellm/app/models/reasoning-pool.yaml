@@ -7,10 +7,9 @@
 # the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),
 # NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, glm-5.3 0.60x,
 # mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash
-# 3.00x, gpt-6-luna 4.00x, kimi-k2.7-code 1.33x (its Go Plus cap is gone -
-# monthly_usage null - so its pool burn is $0 until the catalog says
-# otherwise). Off-peak landmines on record: gemini's 2x multiplier,
-# deepseek's off-peak pricing (rates on the cheap-pool direct rung).
+# 3.00x, gpt-6-luna 4.00x. Off-peak landmines on record: gemini's 2x
+# multiplier, deepseek's off-peak pricing (rates on the cheap-pool direct
+# rung).
 #
 # Ladder (order is a priority FILTER: only the lowest healthy level is
 # eligible; weight splits traffic WITHIN a level. A 429 puts a rung in the
@@ -39,13 +38,15 @@
 #     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
 #     endpoint, NOT the plan quota, NOT the Go pool). Blended ~$1.0/M vs
 #     Go effective ~$0.23/M - NEVER a primary; the finite wallet
-#     self-limits (exhaustion 402s -> cooldown -> order 4 resumes).
-#   Order 4 - kimi-k2.7-code (maxpar 1): the best agentic coder but
-#     ~$5.33/1M effective out - demoted to last resort after it burned
-#     ~55% of the lane's Go spend on ~18% of requests; on-purpose top-tier
-#     coding belongs on implementation/workhorse.
-#   Removed rungs: hy3 (2026-12-07, retired upstream - every request 410s;
-#     had been the order-1 primary since 2026-11-20, bench 0.895),
+#     self-limits (exhaustion 402s -> cooldown -> the pool's global
+#     fallback chain carries it: cheap-pool -> zai-pool -> deepseek-pool).
+#   Removed rungs: kimi-k2.7-code (2026-12-07, order 4 last resort - ZERO
+#     draws in the 30d window, and its Go Plus cap has been gone since the
+#     2026-12-03 catalog check so a draw would have failed anyway; demoted
+#     earlier after burning ~55% of the lane's Go spend on ~18% of
+#     requests; the ladder now ends at order 3, no renumbering needed),
+#     hy3 (2026-12-07, retired upstream - every request 410s; had been the
+#     order-1 primary since 2026-11-20, bench 0.895),
 #     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15).
 
 ---
@@ -303,38 +304,6 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Last resort (order 4, demoted from 3): the best agentic coder but
-# ~$5.33/1M effective output - it only fires when every cheaper rung is in
-# cooldown; on-purpose top-tier coding belongs on implementation/workhorse.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-kimi-k2.7-code
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/kimi-k2.7-code
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 4
-      max_parallel_requests: 1
-  info:
-    mode: chat
-    maxInputTokens: 262144
-    maxOutputTokens: 262144
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 9.5e-07
-      output_cost_per_token: 4e-06
-      cache_read_input_token_cost: 1.9e-07
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 3, w1, maxpar 1: glm-5.3 NON-flash via the NORMAL z.ai API - the
 # user's prepaid usage-bundle wallet (1P zai/paygo_api_key -> env
 # zai_paygo_api_key), not the coding-plan endpoint, not the plan quota, not
@@ -342,7 +311,7 @@ spec:
 # rung (bench reg 0.929, seed 4224), so no bench was required; the billing
 # path was probed via its eval lane in the 12-05 cycle (bundle billing
 # verified 200, $0.36 draw). The finite wallet self-limits: on exhaustion
-# the rung 402s -> cooldown -> order 4 resumes.
+# the rung 402s -> cooldown -> the global fallback chain carries it.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
