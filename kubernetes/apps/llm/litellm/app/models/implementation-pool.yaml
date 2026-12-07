@@ -8,12 +8,15 @@
 #     burn, ~$0.67/1M effective out, deterministic bench 0.952) +
 #     zai/glm-5.3-flash (w2, mp4; the Coding Plan's cheap drain rung, 0.4x
 #     off-peak credit consumption, paired so the Z.AI window is never the
-#     lane's only cloud cover) + deepseek-v4.1-flash (w1, mp2; joined
-#     2026-12-05 per PR #6341 at EQUAL weight to glm-flash, user-directed
-#     "equal weight against glm, bridging the middle": the rung splits draws
-#     glm 25% / zai 50% / deepseek 25% instead of an all-or-nothing primary
-#     swap). Either subscription's window drying 429s its rung, cools it
-#     300s, and the partners carry on.
+#     lane's only cloud cover). Either subscription's window drying 429s
+#     its rung, cools it 300s, and the partners carry on.
+#   TEMP (2026-12-06): the deepseek-v4.1-flash (Go) rung is REMOVED through
+#     the 2026-12-17 Go reset - it joined 2026-12-05 as the order-1
+#     equal-weight bridge (PR #6341, bench 0.857 vs glm-flash 0.357) but
+#     the cycle is projected 91-124% (spike-excluded 97%), so its ~$6-7 of
+#     remaining pool$ draw is parked out. Restore after the reset by
+#     re-adding the rung doc from PR #6341 (order 1, w1, mp2, default
+#     thinking, no effort pin) and regenerating the rung graph.
 #   Order 2 - muse-spark-1.3-contributor (w2, mp2; joined 2026-12-05, PR
 #     #6340) + mimo-v2.6-flash (w2, mp2) - the mid window.
 #   Order 3 - deepseek/deepseek-flash DIRECT (w1; replaced the 3.0x Go
@@ -59,46 +62,6 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (2026-12-05, w1 = glm-flash's weight, PR #6341): the equal-weight
-# bridge. Evidence (2026-12-05 cycle, seed 4224, 32k out-budget, DEFAULT
-# thinking): registry 0.857 vs glm-flash 0.357 (12-03, same harness) at
-# code 1.00 both; BenchLM third-party agrees in direction (70.3/77.6 vs
-# 57.8/61.3 overall/coding, non-overlapping intervals). reasoning_effort
-# deliberately NOT pinned (cheap-pool's deepseek rung pins none): the
-# benched quality was measured with default thinking; effort:none would
-# invalidate the evidence. Cost: effective $0.36/$1.44/$0.072 per 1M at
-# 1.20x - at a quarter of order-1 draws, ~+$5/mo allowance vs ~+$19/mo for
-# a full takeover. mp 2 matches the model's other production rungs.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: implementation-pool-deepseek-v4.1-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: implementation-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/deepseek-v4.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 3e-07
-      output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-08
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
