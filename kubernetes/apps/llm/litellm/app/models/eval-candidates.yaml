@@ -134,6 +134,10 @@
 #     HIGH DNFs hard tasks; the rung pins reasoning_effort low), hy4-flash
 #     to cheap-pool order 3 w1 (reg 0.786 / code 0.75, p50 74s - the
 #     fitted-price cost rung; deepseek-v4.1-flash holds the quality crown).
+#     subq REMOVED from cheap-pool 2026-12-07: the OpenCode gateway 400s
+#     every tool-bearing request on it (validation_error on the mapped
+#     function_call_output); the bench's single-prompt harness never
+#     exercised tool loops. See cheap-pool.yaml header for the probe record.
 #   2026-12-06 RESULT (premium lanes, benched via the llm-bench harness,
 #   61.6k-ctx registry seed 4224 + 4 sandbox-code tasks, 32k budget
 #   accommodation; probe gate passed on all six lanes, fallbacks=0; gold
