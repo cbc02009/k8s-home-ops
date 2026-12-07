@@ -66,53 +66,45 @@
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
-# registry score of the five-lane suite (0.929 vs m3's 0.500; suite history
-# in eval-candidates.yaml) at 0.60x burn - effective $0.84/$2.64 per 1M vs
-# m3's $0.40/$1.60 - winning the equal-or-lower-effective-cost gate on BOTH
-# axes. Latency is the accepted trade: p50 14.4s / p90 93.1s (one reasoning
-# runaway capped at 16k out) vs m3's 2.1s/4.0s - acceptable for an order-2
-# overflow rung; the order-1 primaries and luna's fast lane stay the latency
-# paths.
+# Order-1 primary (2026-12-06 bench-cycle promotion): 0.929 reg / 0.969 code
+# on the 61.6k-ctx suite, the ONLY lane with zero length-caps and zero empty
+# answers (glm-5.4: 5 caps, step-5: 2, glm-5.3: 8 — all silent-failure
+# class). Independent corroboration: AA Intelligence Index 47 (top of the
+# cycle's class), AA Terminal-Bench 4.1 56.1%, ~$1.74/task. cap 60 -> 4.00x
+# burn, effective $3.20/$12.40 per 1M (cache $0.20) — the priciest order-1
+# rung on the output axis; w1 co-primary (25% tier share) bounds the exposure.
+# Latency p50 98.1s / p90 152.7s in-bench: the slowest primary, accepted for
+# quality on the hardest tier. Catalog caveats verified in-bench:
+# effort_updates FALSE (reasoning_effort inert — fixed effort-max serving, the
+# token-burn is intrinsic); temperature/top_p accepted-but-ignored despite the
+# catalog claiming unsupported.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: reasoning-pool-glm-5.3
+  name: reasoning-pool-minimax-m4
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: reasoning-pool
   proxyRef: litellm
   params:
-    model: opencode_go/glm-5.3
+    model: opencode_go/minimax-m4
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      # 2026-11-22 bench-cycle promotion (PR replaces minimax-m3's order 2
-      # w1 slot): best registry score of the five-lane suite (0.929 vs m3's
-      # 0.500 on the same suite; suite history in eval-candidates.yaml) at
-      # 0.60x burn - effective $0.84/$2.64 per 1M vs m3's $0.40/$1.60 - so
-      # it wins the equal-or-lower-effective-cost gate on BOTH axes. m3 is
-      # now fully out of this pool and out of the workhorse-pool ladder
-      # (superseded there by
-      # m3.1-flash). Latency is the accepted trade: bench p50 14.4s / p90
-      # 93.1s (one reasoning runaway capped at 16k out) vs m3's 2.1s/4.0s -
-      # acceptable for an order-2 overflow rung; the order-1 primaries and
-      # luna's fast lane stay the latency paths.
-      order: 2
+      order: 1
       weight: 1
       max_parallel_requests: 2
   info:
     mode: chat
     maxInputTokens: 1000000
-    maxOutputTokens: 131072
+    maxOutputTokens: 262144
     supportsFunctionCalling: true
-    supportsVision: false
+    supportsVision: true
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 1.4e-06
-      output_cost_per_token: 4.4e-06
-      cache_read_input_token_cost: 2.6e-07
-
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order-1 primary: the cheapest of the high-scoring Go rungs - 1.33x burn,
