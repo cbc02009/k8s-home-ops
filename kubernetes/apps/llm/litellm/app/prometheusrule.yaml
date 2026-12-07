@@ -19,18 +19,6 @@ spec:
               ({{ $labels.exception_status }} {{ $labels.exception_class }})
           labels:
             severity: critical
-        - alert: LiteLLMModelFailover
-          expr: |-
-            sum by (requested_model, fallback_model, exception_status, exception_class) (
-              increase(litellm_deployment_successful_fallbacks_total[10m])
-            ) > 3
-          for: 5m
-          annotations:
-            summary: >-
-              LiteLLM {{ $labels.requested_model }} failing over to {{ $labels.fallback_model }}
-              ({{ $labels.exception_status }} {{ $labels.exception_class }})
-          labels:
-            severity: warning
         - alert: LiteLLMDeploymentOutage
           # deployment_state latches at 2 via the cooldown callback's pool label and
           # never resets (success callbacks label by requested model). Require
