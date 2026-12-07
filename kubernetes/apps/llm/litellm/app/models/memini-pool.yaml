@@ -1,7 +1,17 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Memory consolidation lane. Rung 1: deepseek-v4.1-flash (opencode_go) with
-# reasoning_effort none - gate-tested 2026-11-22: JSON verdicts, ~1.5s at
-# max_tokens 4096, reasoning_tokens 0, with or without the session header.
+# Memory consolidation lane. Rung 1: deepseek/deepseek-flash DIRECT
+# (https://api.deepseek.com, prepaid cash) - migrated 2026-12-07 from the
+# opencode_go deepseek-v4.1-flash rung: identical model (DeepSeek serves
+# deepseek-flash with V4.1-Flash-1017), Go bills it at a measured 1.2x list
+# mult while direct is list cash with off-peak exactly half (~79% of hours;
+# peak windows 01:00-04:00 + 06:00-10:00 UTC Mon-Fri) - ~2x cheaper on the
+# lane's measured blend. Gate re-verified direct 2026-12-07: reasoning_effort
+# none accepted, JSON verdict 0.52s, prompt cache live (1664/1835 cached).
+# Thinking DISABLED at the deployment level (the cheap-pool direct rung's
+# probe-verified spelling - the endpoint otherwise defaults effort HIGH).
+# Data policy: DeepSeek trains per its published policy (deepseek-pool.yaml)
+# - user-approved 2026-12-07 for memini personal-note content, consistent
+# with the rung-2 zai floor.
 # Rung 2: zai glm-5.3-flash floor (2026-11-24: replaced the local 27b floor
 # so consolidation never depends on the mayne GPU - SwarmUI preemption
 # stalled memini calls there). memini max_tokens is 4096, well under the
@@ -12,20 +22,22 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: memini-pool-deepseek-v4.1-flash
+  name: memini-pool-deepseek-paygo-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: memini-pool
   proxyRef: litellm
   params:
-    model: opencode_go/deepseek-v4.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
     additional:
       order: 1
       weight: 2
       max_parallel_requests: 2
-      reasoning_effort: none
+      thinking:
+        type: disabled
       allowed_openai_params:
         - reasoning_effort
   info:
@@ -35,13 +47,14 @@ spec:
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
-    # cache_read_input_token_cost is the real $0.06/M list price (6e-08; was 6e-09,
-    # 10x low until 2026-11-20 - material because ~94% of deepseek traffic is
-    # cache-read on the 11-18 bench).
+    # Cost fields are DIRECT-rail PEAK list rates ($0.30/$1.20/$0.006 per 1M
+    # in/out/cache-read; cache-read carried the Go rung's $0.06/M until
+    # 2026-12-07 - 10x high for direct). Off-peak is exactly half; cache-read
+    # dominates consolidation traffic.
     extra:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-08
+      cache_read_input_token_cost: 6e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # 2026-11-24: 27B floor replaced by zai glm-5.3-flash - consolidation must
