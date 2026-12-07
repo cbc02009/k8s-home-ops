@@ -1,0 +1,94 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# The MiniMax M Plan lane: our $22/mo MiniMax subscription, served direct via
+# the M Plan API key (1Password item "minimax", field api_key, delivered to
+# the proxy as MINIMAX_API_KEY by the litellm ExternalSecret - single-field
+# `data` fetch, deliberately NOT whole-item: future key roles in the item
+# (paygo `sk-api-*`) must not auto-surface into the proxy).
+#
+# M4 direct @ api.minimax.io passed the 2026-12-07 parity smoke on equal
+# budget: 1.0/1.0/1.0 vs the Go rail's minimax-m4 (1.0/1.0/1.0), caps 0 both
+# sides; direct-rail p50 6.0s vs Go 7.2s. Plan rail ≈ 1x list assumed until
+# the console-side burn-fit lands (the remains API only meters image/video:
+# text usage is console-side only; budget at 1x list and revisit when real
+# traffic accumulates). Same meter question on M3.1 Flash - its DIRECT rail
+# is order 2 here (competes with M4 for the SAME weekly bucket: flash draws
+# BOTH windows, secondary rail by construction).
+#
+# DATA POLICY: NO no-training statement and NO retention period. MiniMax's
+# terms (Nanonoble Pte. Ltd., Singapore) say input + generated content may be
+# used to "provide, maintain, develop and improve" services; privacy policy
+# says personal data is not used to profile/target consumers, but states no
+# prompt-retention period and where inference runs is unstated. Treat like a
+# contributor-tier training surface: this pool must NOT join any
+# no-training-pool/memini-pool fallback chain, and no no-training-keyed
+# consumer (imgtags, koharu) may gain a path here. If a future M Plan
+# zero-retention statement appears, re-evaluate the placement.
+#
+# Ladder (order is a priority FILTER; weight splits within a level; a 429
+# cools the rung 300s and the next level carries):
+#   Order 1 - eval-verified M4 direct (mpr 2; thinking always-on, no effort
+#     ladder; ~17% faster than the same id through Go in paired probes).
+#   Order 2 - M3.1 Flash direct (mpr 2; bench-verified at 32k - 16k
+#     out-budgets cap it on BOTH rails).
+#
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: minimax-pool-minimax-m4
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: minimax-pool
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M4
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: minimax-pool-minimax-m3.1-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: minimax-pool
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M3.1-Flash
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 512000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
+      cache_read_input_token_cost: 1.5e-08
