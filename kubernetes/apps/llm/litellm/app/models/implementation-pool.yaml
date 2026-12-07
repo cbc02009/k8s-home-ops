@@ -20,7 +20,11 @@
 #     mp2) - the mid window.
 #   Order 3 - deepseek/deepseek-flash DIRECT (w1; cash at list beats the
 #     burn multiplier, 12x cheaper on the cache axis that dominates this
-#     lane) + zai/glm-5.3 (w1, mp1) - the 50/50 tier-2 split.
+#     lane) - the sole tier-2 overflow rung since 2026-12-07.
+#   REMOVED 2026-12-07 - zai/glm-5.3 (order 3, w1, mp1, coding endpoint):
+#     ZERO draws in the 30d window - the 50/50 tier-2 split never needed
+#     its half. No renumbering: deepseek/deepseek-flash DIRECT still
+#     holds order 3.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -178,7 +182,7 @@ spec:
 # thinking (endpoint default, effort high) because implementation overflow
 # wants the reasoning, unlike the cheap-pool lane. Trains per DeepSeek's
 # published policy (deepseek-pool.yaml) - acceptable here, the lane already
-# carries Z.AI training-terms rungs at orders 1 and 3.
+# carries a Z.AI training-terms rung at order 1.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -207,37 +211,3 @@ spec:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-09
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1): the stronger but credit-hungry Z.AI rung (1x off-peak /
-# 3x peak consumption), rationed to one parallel request. Benchmarks
-# poorly (0.625) against the Go rungs, so it is never a primary here.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: implementation-pool-zai-glm-5.3
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: implementation-pool
-  proxyRef: litellm
-  params:
-    model: zai/glm-5.3
-    apiBase: https://api.z.ai/api/coding/paas/v4
-    apiKey: "os.environ/ZAI_API_KEY"
-    additional:
-      order: 3
-      weight: 1
-      max_parallel_requests: 1
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.4e-06
-      output_cost_per_token: 4.4e-06
-      cache_read_input_token_cost: 2.6e-07

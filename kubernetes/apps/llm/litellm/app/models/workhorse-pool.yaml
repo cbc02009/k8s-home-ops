@@ -18,8 +18,9 @@
 # the 93%-cached mix ~$0.12/1M input, on par with m3.1-flash, keeping the
 # ladder cost-ascending). 2026-11-22 - the ladder was trimmed 10 -> 4 rungs
 # (dropped: mimo + qwen3.8-flash redundant with the glm head, minimax-m3
-# superseded, kimi-k2.7-code still in reasoning-pool, beam-free
-# region-locked, hy4-flash-free 66k output cap - no cluster capability
+# superseded, kimi-k2.7-code (in reasoning-pool then, removed there
+# 2026-12-07), beam-free region-locked, hy4-flash-free 66k output cap -
+# no cluster capability
 # lost; the named go-coder/go-strong/go-max/go-chat lanes were removed the
 # same day and their consumers now ride this pool). Renamed go-pool ->
 # workhorse-pool: the name states the lane's FUNCTION, not provenance;
