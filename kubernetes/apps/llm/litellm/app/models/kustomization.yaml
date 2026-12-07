@@ -13,6 +13,7 @@ resources:
   - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml
   - ./memini-pool.yaml
+  - ./minimax-mplan.yaml
   - ./no-training-pool.yaml
   - ./reasoning-pool.yaml
   - ./rerank.yaml

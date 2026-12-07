@@ -1,0 +1,67 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# MiniMax M PLAN direct lane (https://api.minimax.io, OpenAI-compatible
+# /v1). Key: MINIMAX_API_KEY (1Password item minimax, field api_key, via
+# the litellm ExternalSecret) - the sk-cp- subscription key, NOT a
+# pay-as-you-go key; the two bill separately and are not interchangeable.
+#
+# WHAT IT IS: the M Plan rail for the same MiniMax-M4 the stack already
+# reaches through OpenCode Go (opencode_go/minimax-m4, 4.0x burn on the
+# shared $240 pool). The Go tier ($22/mo) carries M4 with ONE shared
+# quota across every model and tool on the key; dual 5h + weekly reset
+# windows, but the M4 family draws ONLY the weekly window (no 5h limit,
+# per the vendor plan page). M3.1 Flash is also on the plan if a second
+# lane is ever wanted - it does draw both windows.
+#
+# WHY STANDALONE: same drill as deepseek-v4-pro - a directly addressable
+# individual deployment for probe/billing/latency research (paired vs
+# opencode_go/minimax-m4), deliberately NOT wired into any pool or
+# fallback chain. The vendor publishes NO absolute quota size (tiers are
+# relative: Go 1x / Explore 3x / Build 7.5x), and the documented
+# pay-as-you-go-price deduction rule covers server tools only - so the
+# text-model burn factor is UNMEASURED until the remains endpoint
+# (GET https://www.minimax.io/v1/token_plan/remains, Bearer MM_USAGE_READER
+# on the hermes pod) is diffed around a probe. Never pool this lane
+# beside a same-model Go rung before that number exists: the two rails
+# drain two different subscriptions.
+#
+# PRICING (list, per 1M): M4 $0.80 in / $3.10 out / $0.05 cache-read.
+# Cost fields carry list rates; if the plan turns out to burn quota at
+# 1x list this is also the true quota rate.
+#
+# POST-MERGE GATE: probe minimax-mplan through the proxy (unique
+# x-litellm-session-id per request, max_tokens >= 3000 - thinking is
+# always on, no effort ladder), confirm 200 + real content + cache-read
+# accounting, then fit the burn factor from the remains-endpoint diff.
+# If the lane 401/400s, REMOVE it rather than park it - a dead rung is
+# a tax, not a floor. Vision flag is vendor-claimed, unprobed.
+# maxOutputTokens 131072 is conservative-unverified (vendor does not
+# publish M4's output cap).
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: minimax-mplan
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: minimax-mplan
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M4
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
