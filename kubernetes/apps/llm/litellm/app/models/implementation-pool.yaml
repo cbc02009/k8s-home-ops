@@ -5,24 +5,26 @@
 # remains only in local-pool).
 # Ladder (order is a priority FILTER; weight splits traffic within a level):
 #   Order 1 - glm-5.3-flash (w1, mp4; cheapest high-scoring Go rung: 1.33x
-#     burn, ~$0.67/1M effective out, deterministic bench 0.952) +
-#     zai/glm-5.3-flash (w2, mp4; the Coding Plan's cheap drain rung, 0.4x
-#     off-peak credit consumption, paired so the Z.AI window is never the
-#     lane's only cloud cover) + deepseek-v4.1-flash (w1, mp2; joined
-#     2026-12-05 per PR #6341 at EQUAL weight to glm-flash, user-directed
-#     "equal weight against glm, bridging the middle": the rung splits draws
-#     glm 25% / zai 50% / deepseek 25% instead of an all-or-nothing primary
-#     swap). Either subscription's window drying 429s its rung, cools it
-#     300s, and the partners carry on.
-#   Order 2 - muse-spark-1.3-contributor (w2, mp2; joined 2026-12-05, PR
-#     #6340) + mimo-v2.6-flash (w2, mp2) - the mid window.
-#   Order 3 - deepseek/deepseek-flash DIRECT (w1; replaced the 3.0x Go
-#     m3.1-flash rung 2026-12-03 - cash at list beats the burn multiplier,
-#     12x cheaper on the cache axis that dominates this lane) + zai/glm-5.3
-#     (w1, mp1) - the 50/50 tier-2 split.
-# Historical: the 2026-11-21 rebalance ran the flash pair in a 2:1:1 top
-# rung with the 27B (w2) so the Z.AI flash rung was never the lane's only
-# cloud model there.
+#     burn, ~$0.67/1M effective out) + zai/glm-5.3-flash (w2, mp4; the
+#     Coding Plan's cheap drain rung, 0.4x off-peak credit consumption,
+#     paired so the Z.AI window is never the lane's only cloud cover).
+#     Either subscription's window drying 429s its rung, cools it 300s,
+#     and the partners carry on.
+#   TEMP (through the 2026-12-17 Go reset): the deepseek-v4.1-flash (Go)
+#     order-1 bridge rung is REMOVED - the cycle is projected 91-124%
+#     (spike-excluded 97%), so its remaining pool$ draw is parked out.
+#     Restore after the reset by re-adding the rung doc from PR #6341
+#     (order 1, w1, mp2, default thinking, no effort pin) and regenerating
+#     the rung graph.
+#   Order 2 - muse-spark-1.3-contributor (w2, mp2) + mimo-v2.6-flash (w2,
+#     mp2) - the mid window.
+#   Order 3 - deepseek/deepseek-flash DIRECT (w1; cash at list beats the
+#     burn multiplier, 12x cheaper on the cache axis that dominates this
+#     lane) - the sole tier-2 overflow rung since 2026-12-07.
+#   REMOVED 2026-12-07 - zai/glm-5.3 (order 3, w1, mp1, coding endpoint):
+#     ZERO draws in the 30d window - the 50/50 tier-2 split never needed
+#     its half. No renumbering: deepseek/deepseek-flash DIRECT still
+#     holds order 3.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -41,12 +43,9 @@ spec:
     additional:
       order: 1
       weight: 1
-      # 2026-11-22: mp 2 -> 4 on both flash rungs (Go + Z.AI twins). While
-      # the 27B parked on 2026-11-22 (swarmui preemption, 20:13-20:51Z)
-      # these were the only top-rung cover in the lane and logged 28
-      # "hit max parallel requests" saturation lines, piling queue latency
-      # onto the fallback. 4 matches every other rung in this pool and
-      # workhorse-pool's own flash rung.
+      # mp 4 (raised from 2 on 2026-11-22 after a 27B outage parked these
+      # as the only top-rung cover and they saturated). Matches every
+      # other rung in this pool and workhorse-pool's own flash rung.
       max_parallel_requests: 4
   info:
     mode: chat
@@ -62,59 +61,17 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (2026-12-05, w1 = glm-flash's weight, PR #6341): the equal-weight
-# bridge. Evidence (2026-12-05 cycle, seed 4224, 32k out-budget, DEFAULT
-# thinking): registry 0.857 vs glm-flash 0.357 (12-03, same harness) at
-# code 1.00 both; BenchLM third-party agrees in direction (70.3/77.6 vs
-# 57.8/61.3 overall/coding, non-overlapping intervals). reasoning_effort
-# deliberately NOT pinned (cheap-pool's deepseek rung pins none): the
-# benched quality was measured with default thinking; effort:none would
-# invalidate the evidence. Cost: effective $0.36/$1.44/$0.072 per 1M at
-# 1.20x - at a quarter of order-1 draws, ~+$5/mo allowance vs ~+$19/mo for
-# a full takeover. mp 2 matches the model's other production rungs.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: implementation-pool-deepseek-v4.1-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: implementation-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/deepseek-v4.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 3e-07
-      output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-08
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (2026-12-05, w2, PR #6340), promoted from the cheap-pool
-# placement on the evalmuse-2026-12-04 bench: quality TIED the mimo
-# incumbent on every family (math 0.875, corrected code 1.000, tools
-# 0.917, longctx 1.000) at 4-6x the speed (code p50 2.5s vs 10.1s), live
-# reasoning_effort ladder, ~80% reasoning share by default at $0.40/M
-# effective out (vs mimo $0.56/M), 78-80% prompt-cache hit. Coder-lane
-# rationale: agent coding wastes tokens/time re-sending full context on
-# mistake-retry loops; a faster quality-tied rung with a real effort
-# ladder cuts that waste. CONTRIBUTOR TIER (trains on prompts): the
-# grant shape is the beam precedent - cheap-pool placement user-approved
-# 2026-12-04 with the same routing-scope finding; this coder-lane
-# placement keeps prompts synthetic-only per the eval data policy.
-# Dual-placed: the cheap-pool order-2 rung remains.
+# Order 2 (w2): muse-spark-1.3-contributor, promoted from the cheap-pool
+# placement on the evalmuse-2026-12-04 bench - quality TIED the mimo
+# incumbent on every family at 4-6x the speed, live reasoning_effort
+# ladder, ~80% reasoning share at $0.40/M effective out, 78-80% prompt-cache
+# hit. Coder-lane rationale: agent coding wastes tokens/time re-sending
+# full context on mistake-retry loops; a faster quality-tied rung with a
+# real effort ladder cuts that waste. CONTRIBUTOR TIER (trains on prompts):
+# grant shape is the beam precedent - user-approved with the same
+# routing-scope finding; this coder-lane placement keeps prompts
+# synthetic-only per the eval data policy. Dual-placed: the cheap-pool
+# order-2 rung remains.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -161,10 +118,9 @@ spec:
     model: opencode_go/mimo-v2.6-flash
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      # 2026-11-20 pool-fill audit: weight 1 -> 2. mimo is the best
-      # quality-per-pool-dollar of the paid lanes (13.3) and the cheapest
-      # output on the plan ($0.28/M, REPORT-PAID tier 1): it now takes a
-      # real share of the cheap second wave instead of a token's worth.
+      # w2 since the 2026-11-20 pool-fill audit: mimo is the best
+      # quality-per-pool-dollar of the paid lanes and the cheapest output
+      # on the plan - it takes a real share of the cheap second wave.
       order: 2
       weight: 2
       max_parallel_requests: 2
@@ -201,12 +157,9 @@ spec:
     additional:
       order: 1
       weight: 2
-      # 2026-11-22: mp 2 -> 4 on both flash rungs (Go + Z.AI twins). While
-      # the 27B parked on 2026-11-22 (swarmui preemption, 20:13-20:51Z)
-      # these were the only top-rung cover in the lane and logged 28
-      # "hit max parallel requests" saturation lines, piling queue latency
-      # onto the fallback. 4 matches every other rung in this pool and
-      # workhorse-pool's own flash rung.
+      # mp 4 (raised from 2 on 2026-11-22 after a 27B outage parked these
+      # as the only top-rung cover and they saturated). Matches every
+      # other rung in this pool and workhorse-pool's own flash rung.
       max_parallel_requests: 4
   info:
     mode: chat
@@ -222,15 +175,14 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1): deepseek/deepseek-flash DIRECT - cash at list instead of
-# the 3.0x Go burn the m3.1-flash rung carried (replaced 2026-12-03),
-# 12x cheaper on the cache axis that dominates this lane's input, on its
-# own prepaid balance instead of the shared $240 pool. Same model the
-# cheap-pool order-2 rung serves (V4.1-Flash-1017); keeps DEFAULT
-# thinking (endpoint default, effort high) because implementation
-# overflow wants the reasoning, unlike the cheap-pool lane. Trains per
-# DeepSeek's published policy (deepseek-pool.yaml) - acceptable here, the
-# lane already carries Z.AI training-terms rungs at orders 1 and 3.
+# Order 3 (w1): deepseek/deepseek-flash DIRECT - cash at list instead of a
+# burn multiplier, 12x cheaper on the cache axis that dominates this lane's
+# input, on its own prepaid balance instead of the shared $240 pool. Same
+# model the cheap-pool order-2 rung serves (V4.1-Flash-1017); keeps DEFAULT
+# thinking (endpoint default, effort high) because implementation overflow
+# wants the reasoning, unlike the cheap-pool lane. Trains per DeepSeek's
+# published policy (deepseek-pool.yaml) - acceptable here, the lane already
+# carries a Z.AI training-terms rung at order 1.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -259,37 +211,3 @@ spec:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-09
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1): the stronger but credit-hungry Z.AI rung (1x off-peak /
-# 3x peak consumption), rationed to one parallel request. Benchmarks
-# poorly (0.625) against the Go rungs, so it is never a primary here.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: implementation-pool-zai-glm-5.3
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: implementation-pool
-  proxyRef: litellm
-  params:
-    model: zai/glm-5.3
-    apiBase: https://api.z.ai/api/coding/paas/v4
-    apiKey: "os.environ/ZAI_API_KEY"
-    additional:
-      order: 3
-      weight: 1
-      max_parallel_requests: 1
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.4e-06
-      output_cost_per_token: 4.4e-06
-      cache_read_input_token_cost: 2.6e-07

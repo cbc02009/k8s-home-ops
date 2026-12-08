@@ -71,13 +71,15 @@ spec:
               MEMINI_SHORT_TERM_CAP: 300
               MEMINI_ASSESS_BATCH: "5"
               MEMINI_LLM_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
-              # memini-pool: deepseek-v4.1-flash (opencode_go) with
-              # reasoning_effort none, gate-tested 2026-11-22 (~1.5 s at
-              # max_tokens 4096, reasoning_tokens 0, session-id agnostic);
-              # (the former local 27b floor rung left the pools 2026-12-03;
-              # the lane is cloud-only now). MEMINI_LLM_MAX_TOKENS must stay
-              # <= 16384. The zai-pool GLM flash lane remains available for
-              # manual rollback.
+              # memini-pool: deepseek/deepseek-flash on the direct DeepSeek
+              # API (prepaid cash; PR #6369 merged 2026-12-07), thinking
+              # disabled at the deployment level. Gate-probed direct
+              # 2026-12-07 (JSON verdict 0.52s, zero reasoning tokens,
+              # prompt cache live) and 200 @ 595ms post-merge through the
+              # lane. The former local 27b floor rung left the pools
+              # 2026-12-03; the lane is cloud-only now.
+              # MEMINI_LLM_MAX_TOKENS must stay <= 16384. The zai-pool GLM
+              # flash lane remains available for manual rollback.
               MEMINI_LLM_MODEL: memini-pool
               # Upstream default (4096 via maxTokensOr). 24576 once let the 27B decode
               # far past the 60s async consolidation job cap (hardcoded in v0.7.39,

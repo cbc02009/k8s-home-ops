@@ -7,9 +7,20 @@
 # COMPLEX and REASONING are SPLIT into two lanes (they used to share
 # reasoning-pool). Measured over 16d both tiers landed 100% in
 # reasoning-pool, but they are different work and volume: COMPLEX is the
-# higher-volume bulk multi-step/coding tier (261 fresh classifications) ->
-# implementation-pool's cheap Flash pair, keeping the shared $240
-# allowance's expensive rungs off bulk work. REASONING is the lower-volume
+# higher-volume bulk multi-step/coding tier (261 fresh classifications).
+# 2026-12-07: COMPLEX moved implementation-pool -> minimax-pool, the
+# MiniMax M Plan lane (M4 direct order 1, M-Plan M3.1 Flash order 2) -
+# M4 won the 12-06 suite (reg 0.929 / code 0.969) and matched itself
+# 3/3 vs the Go rail on the 12-07 parity smoke, and the $22/mo plan
+# funds it at ~1x list instead of the Go rail's 4.0x burn. Sized
+# deliberately tight: COMPLEX volume ~54M tok/30d ≈ 86% of the plan's
+# weekly bucket (~15.6M tok at the measured 1pp≈155k gauge), so a
+# bucket dry-out inside a week is EXPECTED behaviour late-week - the
+# litellmproxy fallback chain drops minimax-pool onto implementation-
+# pool's proven flash pair first, i.e. exactly the pre-2026-12-07
+# routing, so nothing degrades below today's quality when the plan
+# empties. implementation-pool keeps its own tier-less role: minimax
+# fallback partner + explicit-key lane. REASONING is the lower-volume
 # hardest tier (146 fresh classifications) and keeps the cloud-first
 # reasoning-pool where quality matters most.
 #
@@ -47,7 +58,7 @@ spec:
         tiers:
           SIMPLE: cheap-pool
           MEDIUM: cheap-pool
-          COMPLEX: implementation-pool
+          COMPLEX: minimax-pool
           REASONING: reasoning-pool
         classifier_type: llm
         classifier_llm_config:

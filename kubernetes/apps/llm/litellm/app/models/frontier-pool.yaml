@@ -1,7 +1,12 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Frontier lane: the two Go flagship models, both 1M context and $15/mo
-# allowance. Use sparingly; max_parallel is kept at 1 to ration them.
+# Frontier lane: the Go flagship models, 1M context and $15/mo allowance
+# each. Use sparingly; max_parallel is kept at 1 to ration them.
+#
+# 2026-12-06 bench-cycle promotion: qwen4-max takes order 1 (0.893 reg /
+# 1.00 code, p50 33.2s - the fastest lane of the cycle - vs the incumbent
+# qwen3.8-max's 0.786 on record at p50 381s); qwen3.8-max is demoted to
+# order 2 as the paid fallback (order change only, rung otherwise intact).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

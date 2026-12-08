@@ -56,6 +56,13 @@ spec:
               FORGEJO__server__SSH_PORT: "22"
               FORGEJO__server__SSH_LISTEN_PORT: "2222"
               FORGEJO__server__SSH_SERVER_HOST_KEYS: ssh/ssh_host_ed25519_key
+              # webhook — ALLOWED_HOST_LIST defaults to "external", which denies
+              # delivery to private IPs. The nas-ops cluster's flux webhook
+              # receiver (flux-receiver.cnas.dev, envoy-internal gateway
+              # 10.7.0.2) is exactly such a target; allow it by hostname (the
+              # hostmatcher checks the hostname glob first, then the resolved
+              # IP) rather than widening to "private".
+              FORGEJO__webhook__ALLOWED_HOST_LIST: external,flux-receiver.cnas.dev
               # lfs
               FORGEJO__lfs__PATH: /lfs
               # cache/session/queue — the per-app dragonfly instance

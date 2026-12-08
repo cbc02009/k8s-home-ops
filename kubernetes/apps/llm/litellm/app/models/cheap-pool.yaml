@@ -1,63 +1,56 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# SIMPLE/MEDIUM lane for the auto complexity router. RENAMED free-pool ->
-# cheap-pool 2026-12-03 (only one rung is actually $0 now); CR metadata names
-# changed with it (flux recreates the CRs) and consumers updated in the same
-# commit (auto router tiers, global fallback chains, hermes configmap, mealie
-# + alert-triage keys, economics dashboard matchers).
+# SIMPLE/MEDIUM lane for the auto complexity router (renamed free-pool ->
+# cheap-pool 2026-12-03; beam-contributor is the lane's $0 rung).
 # Composition (order is a priority FILTER: only the lowest healthy level is
 # eligible; weight splits traffic within a level. A 429 puts a rung in the
 # router's 300s cooldown and the next level carries the request. Every
 # fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
 # starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 - zai/glm-5.3-flash (w3, maxpar 4): the PREPAID Z.AI Coding Plan
-#     rung. Its weekly credit windows reset and never roll over, so draining
-#     them is free money; the 2026-11-24..12-24 promo halves the burn again.
-#     Vision + caching + tools, 1M ctx, 1.0-2.3s latency, json_schema
-#     verdicts parse clean.
-#   Order 2 (w 3+2+1) -
-#     deepseek/deepseek-flash DIRECT (w3): prepaid cash at list beats the Go
-#       flash mults; thinking DISABLED (probe-verified 2026-12-03: 200 @
-#       0.53s, zero reasoning tokens - the endpoint otherwise defaults
-#       effort HIGH, wrong for a seconds-class lane). Vision-capable.
-#     muse-spark-1.3-contributor (w2): $0-promo-class contributor rung
-#       promoted 2026-12-04 after the eval cycle (quality TIED the mimo
-#       incumbent on every bench family at 4-6x the speed, live effort
-#       ladder); ~33% of drought-window fallback traffic.
-#     beam-contributor (w1): the lane's $0 rung (user-approved contributor
-#       tier 2026-12-03, named replacement for the 410'd beam-free). Bench
-#       2026-12-03: registry quality TIED glm-5.3-flash (0.357) but p50
-#       84.8s on 50k contexts - fixed effort (params inert) burns 18-33k
-#       reasoning tokens/task; the latency is the model's character, not a
-#       cold start. ~17% of drought-window fallback traffic lands on $0;
-#       text-only, so image draws skip it.
-#   Order 3 - mimo-v2.6-flash (w2: cheapest effective Go rung, 2.0x burn,
-#     vision) + deepseek-v4.1-flash (w1: 1.2x burn, effort none) - prepaid Go
-#     spill, third in line so drought traffic stops burning the 1.2-2.0x Go
-#     mults while the direct rail is healthy.
-# mimo/deepseek remain the vision-capable floor so image traffic never
-# dead-ends.
-# DATA POLICY: the lane carries training-terms rungs - Z.AI order 1, deepseek
+#   Order 1 (w 3+3+2+1) - zai/glm-5.3-flash (w3, maxpar 4: the PREPAID Z.AI
+#     Coding Plan rung; weekly credit windows reset and never roll over, so
+#     draining them is free money; promo halves the burn again),
+#     deepseek/deepseek-flash DIRECT (w3: prepaid cash at list beats the Go
+#     flash mults; thinking DISABLED - a seconds-class lane), muse-spark-
+#     1.3-contributor (w2: $0-promo-class contributor rung), beam-
+#     contributor (w1: the lane's $0 contributor rung; fixed effort burns
+#     18-33k reasoning tokens/task - its latency is the model's character).
+#   Order 2 (w 2+1+1) - mimo-v2.6-flash (w2: cheapest effective Go rung,
+#     2.0x burn) + deepseek-v4.1-flash (w1: 1.2x burn, effort none) +
+#     hy4-flash (w1: 1.2x burn, ZDR, the fitted-price cost rung) - prepaid
+#     Go spill, second in line so drought traffic stops burning the 1.2-2.0x
+#     Go mults while the direct rail is healthy. mimo/deepseek remain the
+#     vision-capable floor so image traffic never dead-ends.
+# DATA POLICY: the lane carries training-terms rungs - Z.AI, deepseek
 # direct (trains per DeepSeek's published policy, see deepseek-pool.yaml),
-# and the beam + muse contributor tiers. The contributor grants were
-# user-approved 2026-12-03/04 against the lane's REAL routing scope:
-# cheap-pool is the first fallback of every paid lane (litellmproxy.yaml:
-# workhorse/frontier/reasoning/implementation all fall here before zai/
-# deepseek) and is keyed directly by alert-triage and mealie (hermes roles
-# and fallback chains land here too), so agent/coder traffic can draw these
-# rungs. What genuinely cannot reach them: the no-training keys (imgtags,
-# koharu) are scoped to no-training-pool/imgtagger with no fallback entry,
-# and no other lane's POOL carries a contributor id.
+# and the beam + muse contributor tiers; hy4-flash is ZDR (0-day).
+# The contributor grants were user-approved 2026-12-03/04 against the
+# lane's REAL routing scope: cheap-pool is the first fallback of every
+# paid lane (litellmproxy.yaml) and is keyed directly by alert-triage and
+# mealie, so agent/coder traffic can draw these rungs. What genuinely
+# cannot reach them: the no-training keys (imgtags, koharu) are scoped to
+# no-training-pool/imgtagger with no fallback entry, and no other lane's
+# POOL carries a contributor id.
 # Removed 2026-12-02/03: beam-free + longcat-2.0 (410-deprecated upstream),
-# hy4 (2.4-4.5x the survivors' cost on every axis, no unique capability).
+# hy4 (cost; re-added 2026-12-06 as hy4-flash at the probe-fitted 1.2x).
+# Removed 2026-12-07: subq-savant-1.4-free - the OpenCode gateway 400s
+# EVERY tool-bearing request ("Upstream request failed: [validation_error]
+# Validation failed: input/N/output: must be string; must be array" - the
+# function_call_output the gateway maps from role:tool messages fails its
+# own string|array anyOf; null passes). Only fresh non-tool turns served;
+# ~575 failed order-1 hops in 24h (Prometheus, model_group=auto). Same
+# payload 200s on muse/mimo/zai/deepseek twins - probe-verified 2026-12-07.
+# Re-add only after a live tool-message probe returns 200.
 # Session header: paid Go rungs serve headerless and z.ai ignores it, but
 # hermes still sends x-litellm-session-id and it keeps per-conversation
 # prompt-cache affinity on the cloud rungs.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 rung (w3, maxpar 4), sole member of its level: takes 100% of the
-# lane while its 5h credit window is healthy. Vision + caching + tools, 1M
-# ctx, 1.0-2.3s measured latency, json_schema verdicts parse clean.
+# Lane floor (order 1, w3, maxpar 4): zai/glm-5.3-flash, the PREPAID Z.AI
+# Coding Plan rung - promoted from order 2 on 2026-12-07 when the $0 subq
+# rung was removed (gateway rejected all tool traffic; see header). Vision +
+# caching + tools, 1M ctx, 1.0-2.3s measured latency, json_schema verdicts
+# parse clean.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -88,20 +81,17 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-2 fallback (2026-12-03, w3): deepseek/deepseek-flash via the DIRECT
-# API (https://api.deepseek.com, prepaid balance - NOT a subscription, NOT
-# the Go pool). Same model family the Go rung serves at order 3, but at LIST
-# price: identical model (DeepSeek serves deepseek-flash with
-# V4.1-Flash-1017), 17% cheaper per token and 12x cheaper on cache reads
-# ($0.006/M peak vs $0.072/M Go-effective) - the axis ~94% of deepseek
-# traffic rides (11-18 bench). Cost fields carry PEAK rates (off-peak is
-# exactly half; peak windows 01:00-04:00 + 06:00-10:00 UTC). Thinking
-# DISABLED at the deployment level (probe-verified 2026-12-03 through the
-# deepseek-pool lane: litellm forwards the thinking param; 200 @ 0.53s, zero
-# reasoning tokens). Vision-capable. Trains per DeepSeek's published policy
-# (deepseek-pool.yaml) - acceptable here, the lane already carries Z.AI +
-# beam training-terms rungs. Post-merge gate: probe cheap-pool during a
-# cooldown window and confirm this rung serves before trusting it.
+# Order-1 fallback (w3): deepseek/deepseek-flash via the DIRECT API
+# (https://api.deepseek.com, prepaid balance - not a subscription, not the
+# Go pool). Same model family as the Go order-2 rung but at LIST price:
+# 17% cheaper per token, 12x cheaper on the cache reads that dominate
+# deepseek traffic. Cost fields = PEAK rates (off-peak exactly half; peak
+# windows 01:00-04:00 + 06:00-10:00 UTC). Thinking DISABLED at the
+# deployment level (litellm forwards the thinking param; probe-verified
+# 200 @ 0.53s, zero reasoning tokens - the endpoint otherwise defaults
+# effort HIGH, wrong for a seconds-class lane). Vision-capable. Trains per
+# DeepSeek's published policy (deepseek-pool.yaml) - acceptable here, the
+# lane already carries Z.AI + beam training-terms rungs.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -116,7 +106,7 @@ spec:
     apiBase: https://api.deepseek.com
     apiKey: "os.environ/DEEPSEEK_API_KEY"
     additional:
-      order: 2
+      order: 1
       weight: 3
       max_parallel_requests: 2
       thinking:
@@ -135,11 +125,10 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 3, w2, demoted 2026-12-03 behind the direct
-# rail): cheapest effective Go rung (2.0x burn; $0.14/$0.0028/$0.28 per 1M
-# in/cache/out), vision-capable, prompt caching. Drawn only when the order-1
-# Z.AI rung AND the order-2 direct/contributor rungs are in cooldown; weight
-# 2 biases the order-3 mix to the cheaper rung.
+# Paid Go Plus fallback (order 2, w2): cheapest effective Go rung (2.0x
+# burn; $0.14/$0.0028/$0.28 per 1M in/cache/out), vision-capable, prompt
+# caching. Drawn only when the order-1 paid/direct rungs are in cooldown;
+# weight 2 biases the order-2 mix to this cheaper rung.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -153,7 +142,7 @@ spec:
     model: opencode_go/mimo-v2.6-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 3
+      order: 2
       weight: 2
       max_parallel_requests: 2
   info:
@@ -169,11 +158,9 @@ spec:
       cache_read_input_token_cost: 2.8e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 3, w1; demoted 2026-12-03 behind the direct
-# rail): 1.2x multiplier, 1M ctx, vision, gate-tested JSON verdicts with
-# reasoning_effort none (memini 2026-11-22: ~1.5s, reasoning_tokens 0).
-# Second fallback family behind mimo for cooldown storms. Cost fields match
-# measured plan billing ($0.30/$1.20/$0.006 per 1M, verified against
+# Paid Go Plus fallback (order 2, w1): 1.2x multiplier, 1M ctx, vision,
+# gate-tested JSON verdicts with reasoning_effort none. Cost fields match
+# MEASURED plan billing ($0.30/$1.20/$0.006 per 1M, verified against
 # usage.opencode.list_cost 2026-12-02; the public catalog's cheaper "1017"
 # repricing has NOT hit plan billing).
 apiVersion: litellm.home-operations.com/v1alpha1
@@ -189,7 +176,7 @@ spec:
     model: opencode_go/deepseek-v4.1-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 3
+      order: 2
       weight: 1
       max_parallel_requests: 2
       reasoning_effort: none
@@ -211,21 +198,16 @@ spec:
       cache_read_input_token_cost: 6e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# $0 contributor rung (order 2, w1): beam-contributor, named replacement for
-# the 410'd beam-free (release 2026-12-01; 1M ctx / 131k out, text-only,
-# tools, monthly_usage null = no Go Plus cap). CONTRIBUTOR TIER: OpenCode
-# serves it free in exchange for training on prompts/completions -
-# audit-policy ban lifted by explicit user approval 2026-12-03,
-# re-confirmed against the real routing scope (header data policy). Bench
-# 2026-12-03 (seed 4224, harness in idea-forge/llm-bench): registry quality
-# TIED glm-5.3-flash (0.357), code 0.75 vs 1.00, p50 84.8s on 50k contexts -
-# fixed-effort reasoning (effort_updates false, params inert) burns 18-33k
-# tokens/task; a warm-up retest 90 min later measured the same 58-101s, so
-# the latency is the model's character. Small-context draws ~11s; 5/14 heavy
-# tasks hit the 32k output cap. Placement: weight 1 = ~17% of drought-window
-# fallback traffic on $0 (weights 3+2+1 since the muse promotion). Rejected
-# for classifier-pool: fixed effort + 57-101s draws would blow the 20s
-# verdict budget, and verdict prompts must not ride the training grant.
+# $0 contributor rung (order 1, w1): beam-contributor - the named
+# replacement for the 410'd beam-free. CONTRIBUTOR TIER: OpenCode serves it
+# free in exchange for training on prompts/completions - audit-policy ban
+# lifted by explicit user approval 2026-12-03, re-confirmed against the
+# real routing scope (header data policy). Bench: registry quality TIED
+# glm-5.3-flash (0.357), code 0.75, p50 84.8s on 50k contexts - fixed-effort
+# reasoning (params inert) burns 18-33k tokens/task; the latency is the
+# model's character, not a cold start. Rejected for classifier-pool: fixed
+# effort + 57-101s draws would blow the 20s verdict budget, and verdict
+# prompts must not ride the training grant.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -239,7 +221,7 @@ spec:
     model: opencode_go/beam-contributor
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 2
+      order: 1
       weight: 1
       max_parallel_requests: 2
   info:
@@ -255,14 +237,12 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Contributor rung (order 2, w2): muse-spark-1.3-contributor, promoted
-# 2026-12-04 after the eval cycle (PR #6316 registered the eval lanes;
-# bench evalmuse-2026-12-04 = quality TIED the mimo incumbent on every
-# family at 4-6x the speed, live effort ladder). Multimodal, 1M ctx / 131k
-# out. CONTRIBUTOR TIER (trains on prompts/completions) - same grant shape
-# as beam, user-approved for this lane 2026-12-04 against the real routing
-# scope (header data policy). Costs are Go list for the contributor id
-# ($0.10/$0.002/$0.20 per 1M).
+# Contributor rung (order 1, w2): muse-spark-1.3-contributor - quality TIED
+# the mimo incumbent on every bench family at 4-6x the speed, live effort
+# ladder. Multimodal, 1M ctx / 131k out. CONTRIBUTOR TIER (trains on
+# prompts/completions) - same grant shape as beam, user-approved for this
+# lane 2026-12-04 against the real routing scope (header data policy).
+# Costs are Go list for the contributor id ($0.10/$0.002/$0.20 per 1M).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -276,7 +256,7 @@ spec:
     model: opencode_go/muse-spark-1.3-contributor
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 2
+      order: 1
       weight: 2
       max_parallel_requests: 2
   info:
@@ -290,3 +270,39 @@ spec:
       input_cost_per_token: 1e-07
       output_cost_per_token: 2e-07
       cache_read_input_token_cost: 2e-09
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Paid Go Plus fallback (order 2, w1): Hy4 flash - cheapest flash output on
+# the plan ($0.084/$0.337 per 1M effective at the 1.2x cap multiplier,
+# probe-fitted); deepseek-v4.1-flash holds the quality crown, this is the
+# cost rung. 1M ctx (983k in) / 64k out, vision, ZDR (0-day retention).
+# Caching unproven (false until a probe shows cache reads); thinks by
+# default.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: cheap-pool-hy4-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: cheap-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/hy4-flash
+    apiKey: os.environ/OPENCODE_GO_API_KEY
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 983040
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 7.008e-08
+      output_cost_per_token: 2.81e-07
+      cache_read_input_token_cost: 0

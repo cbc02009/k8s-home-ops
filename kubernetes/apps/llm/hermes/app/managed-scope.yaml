@@ -62,7 +62,19 @@ data:
   # in-cluster SearXNG; extract stays keyless on the keenable free tier -
   # without an explicit extract backend every web_extract call hard-errors
   # ("search-only backend") instead of falling back to the keyless ring.
+  # agent.disabled_toolsets hard-strips the built-in `browser` toolset
+  # (browser_exec / browser_cdp / browser_dialog / browser_vault - the
+  # local Chromium path) from every profile, applied as a strict
+  # end-of-pipeline subtraction: the tools leave the session, tool_search
+  # included, and delegate children inherit the suppression. Agents
+  # browse through the camofox toolset only. CAMOFOX_* auth and env-var
+  # API keys resolve via the secret scope and are unaffected; the
+  # trade-off is vault fills into web-page forms, which no agent
+  # workflow currently uses.
   config.yaml: |
     web:
       search_backend: searxng
       extract_backend: keenable
+    agent:
+      disabled_toolsets:
+        - browser
