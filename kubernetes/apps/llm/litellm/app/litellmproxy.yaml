@@ -172,6 +172,15 @@ spec:
       # is expected, not exceptional. First fallback is implementation-pool
       # (the pre-2026-12-07 COMPLEX lane - proven flash pair, same shape,
       # no quality drop vs today's routing), then the standard chain.
+      # complex-pool is the auto router's COMPLEX tier (four-ledger spread,
+      # see models/complex-pool.yaml). First fallback is implementation-pool's
+      # proven flash pair - the pre-2026-12-08 COMPLEX routing - then the
+      # standard chain.
+      - complex-pool:
+          - implementation-pool
+          - cheap-pool
+          - zai-pool
+          - deepseek-pool
       - minimax-pool:
           - implementation-pool
           - cheap-pool

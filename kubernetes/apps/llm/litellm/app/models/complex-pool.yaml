@@ -1,0 +1,248 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# The auto router's COMPLEX tier (2026-12-08). Purpose: keep the MiniMax M
+# Plan wired into the router - its weekly bucket is paid for and does not
+# roll over - WITHOUT letting it be the whole lane. The 2026-12-07 wiring
+# pointed COMPLEX at minimax-pool (M4 only) and burned 68pp of the weekly
+# bucket in 0.91 days, leaving the plan dry for 6 of every 7.
+#
+# So COMPLEX became a SPREAD lane: order 1 holds four rungs on four
+# different ledgers, split by weight, so no single subscription or pool is
+# the lane's only cloud cover and the M Plan drains at a rate its bucket can
+# actually sustain. order is a priority FILTER (only the lowest healthy
+# level is eligible); weight splits picks WITHIN a level; a 429 cools a rung
+# 300s and the remaining members of that level carry.
+#
+# Sizing (all measured 2026-12-08, re-fit when the mix changes):
+#   COMPLEX demand      ~72M tok/day  (~500M/wk) - the tier's real volume
+#   M Plan weekly bucket ~96M tokens  (1pp ~= 966k plan-rail tokens; fitted
+#                        from 68pp <-> 65.7M tokens <-> $7.03 list-spend in
+#                        one window; the old 1pp~=155k bench anchor came from
+#                        a 2pp delta where quantization is +-50% - discard it)
+#   M4 at w1/6          ~12M tok/day ~= 84M/wk ~= 87% of the bucket
+# Weights are per-REQUEST picks (simple-shuffle), so the token split tracks
+# the weight split only while rungs see similar context sizes - re-check
+# the M4 share weekly against the remains gauge and re-weight if it drifts.
+#
+# Ladder:
+#   Order 1 (w 1+2+2+1) - MiniMax-M4 direct (M Plan, w1) + opencode_go/
+#     glm-5.3-flash (Go pool, w2) + zai/glm-5.3-flash (Coding Plan, w2) +
+#     deepseek/deepseek-flash DIRECT (prepaid cash, w1).
+#   Order 2 (w 1+1) - muse-spark-1.3-contributor + mimo-v2.6-flash, the
+#     cooldown window.
+#
+# DATA POLICY: this lane carries training-terms rungs - MiniMax (NO
+# no-training statement and NO stated retention period: terms grant use of
+# input + generated content to "provide, maintain, develop and improve",
+# personal data stored in the US, inference location unstated), DeepSeek
+# direct (trains per its published policy), the muse contributor tier
+# (trains on prompts), and the Z.AI coding endpoint. Therefore: complex-pool
+# must NOT join any no-training-pool / memini-pool fallback chain, and no
+# no-training-keyed consumer (imgtags, koharu, coder) may gain a path here -
+# the coder key stays on implementation-pool/workhorse-pool/zai-pool. Its
+# only inbound paths are the `auto` router (hermes key, models: []) and its
+# own litellmproxy fallback entry.
+---
+# Order 1 (w1 of 6 = ~17% of order-1 picks): the MiniMax M Plan rung -
+# MiniMax-M4 direct at api.minimax.io on the $22/mo plan key. Sized to
+# the MEASURED bucket, not the bench-era guess: 2026-12-08 fit over one
+# full window gave 1pp ~= 966k plan-rail tokens, i.e. a weekly bucket of
+# ~96M tokens, against COMPLEX demand of ~72M tok/day (~500M/wk). At
+# 1/6 of order-1 picks M4 draws ~12M tok/day ~= 84M/wk ~= 87% of the
+# bucket: the paid tokens drain across the whole week instead of in the
+# ~1.3 days the 2026-12-07 M4-only COMPLEX wiring took (68pp burned in
+# 0.91d, dry 6 days before reset). M4 is 5h-window-EXEMPT, so only the
+# weekly bucket binds; a dry bucket 429s, cools 300s, and the remaining
+# order-1 members carry. thinking is always-on (effort params inert).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-minimax-m4
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M4
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
+
+---
+# Order 1 (w2 of 6 = ~33%): the pre-2026-12-07 COMPLEX incumbent -
+# opencode_go/glm-5.3-flash, cheapest high-scoring Go rung (1.33x burn
+# on the shared $240 pool). Keeps the lane's quality floor at the level
+# COMPLEX had before the M Plan entered it.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-glm-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/glm-5.3-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 2
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+
+---
+# Order 1 (w2 of 6 = ~33%): the Z.AI Coding Plan drain rung (0.4x
+# off-peak credit consumption). Its weekly credits do not roll over, so
+# COMPLEX traffic here is wanted, not tolerated - but the share is
+# capped because that bucket is small too (measured 2026-12-08: 61.5%
+# consumed at 1.97d into its window).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-zai-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3-flash
+    apiBase: https://api.z.ai/api/coding/paas/v4
+    apiKey: "os.environ/ZAI_API_KEY"
+    additional:
+      order: 1
+      weight: 2
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+
+---
+# Order 1 (w1 of 6 = ~17%): deepseek/deepseek-flash DIRECT - the only
+# order-1 member that CANNOT dry: prepaid cash at list, no window, 12x
+# cheaper than the Go rail on the cache axis that dominates this lane.
+# It is what keeps the lane alive when both prepaid plans are empty.
+# Trains per DeepSeek's published policy (deepseek-pool.yaml).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-deepseek-paygo-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-09
+---
+# Order 2 (w1): the cooldown window - muse-spark-1.3-contributor, the
+# $0-promo contributor rung (trains on prompts; dual-placed from
+# cheap-pool/implementation-pool). Reached only when order 1 cools.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-muse-spark-1.3-contributor
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/muse-spark-1.3-contributor
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2e-07
+      cache_read_input_token_cost: 2e-09
+
+---
+# Order 2 (w1): the cheapest effective per-token Go rung (2.0x burn,
+# 1M ctx, vision) beside muse. Cooldown window only.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-mimo-v2.6-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/mimo-v2.6-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-07
+      output_cost_per_token: 2.8e-07
+      cache_read_input_token_cost: 2.8e-09
