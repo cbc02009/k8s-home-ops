@@ -1,0 +1,80 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app deck-lotus
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  interval: 1h
+  values:
+    controllers:
+      deck-lotus:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              # Upstream publishes no version tags (only `latest` and `main`),
+              # so this is digest-pinned and left for Renovate to bump.
+              repository: ghcr.io/madeofpendletonwool/deck-lotus
+              tag: latest@sha256:7a8d1e9bc436b8db66e1f4f066a1f18ab239f097b0d9f5011a18eb024a23013c
+            env:
+              TZ: ${CONFIG_TZ}
+              PORT: &port 3000
+            envFrom:
+              - secretRef:
+                  name: *app
+            probes:
+              liveness: &probes
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  initialDelaySeconds: 0
+                  periodSeconds: 10
+                  timeoutSeconds: 1
+                  failureThreshold: 3
+              readiness: *probes
+              # First boot runs a synchronous MTGJSON import (download + SQLite
+              # merge) before app.listen, and it is gated on an empty catalog, so
+              # only the first start is slow. Without a startup probe the
+              # liveness probe kills the container mid-import and SQLite rolls
+              # back, looping forever. 30 min budget covers the import.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 180
+            resources:
+              requests:
+                cpu: 10m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+    persistence:
+      data:
+        existingClaim: *app
+        globalMounts:
+          - path: /app/data
