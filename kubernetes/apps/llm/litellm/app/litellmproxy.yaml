@@ -167,11 +167,22 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # The MiniMax M Plan lane: COMPLEX volume is sized near the plan's
-      # weekly bucket (86% on the measured gauge), so a late-week dry-out
-      # is expected, not exceptional. First fallback is implementation-pool
-      # (the pre-2026-12-07 COMPLEX lane - proven flash pair, same shape,
-      # no quality drop vs today's routing), then the standard chain.
+      # complex-pool is the auto router's COMPLEX tier: a four-ledger spread
+      # (M Plan w1, Go flash w2, Z.AI flash w2, deepseek-direct w1) sized so
+      # the M Plan's ~96M-token weekly bucket drains across the week instead
+      # of in a day (models/complex-pool.yaml). First fallback is
+      # implementation-pool - the pre-2026-12-07 COMPLEX routing (proven
+      # flash pair) - so a dry M Plan degrades to the previously-proven
+      # lane, never below it; then the standard chain.
+      - complex-pool:
+          - implementation-pool
+          - cheap-pool
+          - zai-pool
+          - deepseek-pool
+      # minimax-pool is the explicit M-Plan-only lane since 2026-12-08 - no
+      # auto tier points at it any more (complex-pool carries the M4 rung
+      # for COMPLEX). Kept for deliberate full-bucket draws and bench work.
+      # First fallback is implementation-pool, then the standard chain.
       - minimax-pool:
           - implementation-pool
           - cheap-pool

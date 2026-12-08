@@ -186,10 +186,14 @@
 #     7.2s direct; flash INDISTINGUISHABLE at smoke depth (2-task noise
 #     flips the ranking between 16k/32k budgets; flash burns >16k reasoning
 #     tokens on long-context on BOTH rails - 32k is the permanent
-#     accommodation). Burn meter: coarse whole-percent gauge, 1pp ~ 155k
-#     tok, weekly bucket ~ 15.6M tok; the text burn-factor fit moves
-#     production-side (mmx quota weekly-% diffed against the Prometheus
-#     token ledger over ~7 days of COMPLEX traffic).
+#     accommodation). Burn meter: coarse whole-percent gauge. 2026-12-08
+#     full-window fit: 1pp ~= 966k plan-rail tokens, weekly bucket ~ 96M
+#     tok / ~$10.3 list-equivalent (68pp <-> 65.7M tok <-> $7.03 list in
+#     one window). RETRACTED: the 1pp ~ 155k / ~15.6M tok anchor below-
+#     dated 2026-12-07 came from a 2pp delta where +-1pp quantization is
+#     +-50% error. The fit is traffic-shape-dependent (~95% cache hit
+#     during the fit window) - re-fit from remains-% vs the Prometheus
+#     token ledger when the COMPLEX mix changes.
 #   2026-12-07 VERDICT + CLOSE-OUT (declutter PR): parity + economics
 #     held, so the plan rail landed as a DURABLE pool, not a fixture lane:
 #     models/minimax-pool.yaml (PR #6368) takes the auto-router COMPLEX

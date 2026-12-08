@@ -1,7 +1,8 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # REASONING lane for the auto router's hardest tier (deep reasoning, advanced
 # math, intricate multi-step logic). COMPLEX/coding traffic rides
-# minimax-pool (see auto.yaml).
+# complex-pool since 2026-12-08 (see auto.yaml; it rode minimax-pool for one
+# day, and implementation-pool before that).
 #
 # Every opencode_go rung draws from the ONE shared $240 Go Plus allowance;
 # the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),

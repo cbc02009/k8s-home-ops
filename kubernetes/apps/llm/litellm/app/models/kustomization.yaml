@@ -7,6 +7,7 @@ resources:
   - ./classifier-pool.yaml
   - ./deepseek-pool.yaml
   - ./cheap-pool.yaml
+  - ./complex-pool.yaml
   - ./embed.yaml
   - ./frontier-pool.yaml
   - ./imgtagger-pool.yaml
