@@ -81,6 +81,16 @@ data:
       # ended the turn with no tool call and no error (re-prompts up to
       # 2x/turn; questions and completed answers stay final).
       intent_ack_continuation: true
+      # 2026-12-08: both execution-discipline prompt blocks are gated by model
+      # NAME, and this pod's sessions run the LiteLLM alias `auto`, which
+      # matches no family in TOOL_USE_ENFORCEMENT_MODELS /
+      # EXECUTION_GUIDANCE_MODELS - so both blocks were silently absent.
+      # Without them the model ends turns on a promise of future action
+      # ("Let me prove it with the very first link I tried.") with no tool
+      # call; the ack detector cannot catch that once the turn has any tool
+      # result, and the continue-intent guard needs a literal "now".
+      tool_use_enforcement: true
+      execution_guidance: true
       local_stream_stale_timeout: 900
       restart_drain_timeout: 60
       api_max_retries: 2
@@ -212,4 +222,4 @@ data:
         fallback_chain:
           - provider: litellm
             model: cheap-pool
-    _config_version: 59
+    _config_version: 60
