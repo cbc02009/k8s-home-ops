@@ -24,6 +24,13 @@ spec:
             env:
               TZ: ${CONFIG_TZ}
               PORT: &port 3000
+              # The MTGJSON import's pricing stage JSON.parses AllPricesToday.json
+              # (~52MB) and inserts every entry in one transaction, in a process
+              # that already holds ~800k imported rows — the 2Gi limit OOMKilled
+              # it (exit 137) at that stage every restart. The 3AM sync forks the
+              # same script with FORCE_REIMPORT=true, so this is a permanent need,
+              # not a first-boot blip. Raise V8's heap cap to match the cgroup.
+              NODE_OPTIONS: --max-old-space-size=4096
             envFrom:
               - secretRef:
                   name: *app
@@ -58,9 +65,9 @@ spec:
             resources:
               requests:
                 cpu: 10m
-                memory: 512Mi
+                memory: 1Gi
               limits:
-                memory: 2Gi
+                memory: 6Gi
     service:
       app:
         ports:
