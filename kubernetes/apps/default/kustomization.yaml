@@ -10,12 +10,14 @@ resources:
   - ./actual/ks.yaml
   - ./animarr/ks.yaml
   - ./atuin/ks.yaml
+  - ./deck-lotus/ks.yaml
   - ./grimmory/ks.yaml
   - ./immich/ks.yaml
   - ./it-tools/ks.yaml
   # - ./jellyfin/ks.yaml
   - ./karakeep/ks.yaml
   - ./lidarr/ks.yaml
+  - ./manavault/ks.yaml
   - ./mealie/ks.yaml
   # - ./opencloud/ks.yaml
   # - ./paperless/ks.yaml
