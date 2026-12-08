@@ -6,14 +6,15 @@
 # router's 300s cooldown and the next level carries the request. Every
 # fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
 # starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 (w 3+3+2+1) - zai/glm-5.3-flash (w3, maxpar 4: the PREPAID Z.AI
+#   Order 1 (w 30+30+20+10+1) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
 #     Coding Plan rung; weekly credit windows reset and never roll over, so
 #     draining them is free money; promo halves the burn again),
-#     deepseek/deepseek-flash DIRECT (w3: prepaid cash at list beats the Go
+#     deepseek/deepseek-flash DIRECT (w30: prepaid cash at list beats the Go
 #     flash mults; thinking DISABLED - a seconds-class lane), muse-spark-
-#     1.3-contributor (w2: $0-promo-class contributor rung), beam-
-#     contributor (w1: the lane's $0 contributor rung; fixed effort burns
-#     18-33k reasoning tokens/task - its latency is the model's character).
+#     1.3-contributor (w20: $0-promo-class contributor rung), beam-
+#     contributor (w10: the lane's $0 contributor rung; fixed effort burns
+#     18-33k reasoning tokens/task - its latency is the model's character),
+#     zai/glm-5.3-flash WALLET (w1: zai_paygo drain rung - dated note below).
 #   Order 2 (w 2+1+1) - mimo-v2.6-flash (w2: cheapest effective Go rung,
 #     2.0x burn) + deepseek-v4.1-flash (w1: 1.2x burn, effort none) +
 #     hy4-flash (w1: 1.2x burn, ZDR, the fitted-price cost rung) - prepaid
@@ -43,10 +44,28 @@
 # Session header: paid Go rungs serve headerless and z.ai ignores it, but
 # hermes still sends x-litellm-session-id and it keeps per-conversation
 # prompt-cache affinity on the cloud rungs.
+# 2026-12-08 wallet-drain rung (cheap-pool-zai-paygo-glm-5.3-flash, order 1,
+# w1): the account's prepaid z.ai usage bundle (20M tokens, expires
+# ~2027-03-08, console-managed - the monitor API exposes plan windows only)
+# drew NOTHING before this: its only registration was reasoning-pool's
+# order-3 insurance rung (0 draws ever, Prometheus model_id 75638c2f..).
+# This rung serves the SAME model id as the plan rung over the normal API
+# (api/paas/v4, env zai_paygo_api_key) so organic cheap-tier traffic drains
+# the bundle before expiry. Order-1 weights scaled x10 to admit the 1-part
+# slice (~1.1% of draws; lane volume 74-223M tok/24h -> ~1-2.5M tok/day ->
+# bundle empty in ~1-3 weeks; the wallet weight is the tempo dial). Wallet
+# billing probe-verified 200 on 2026-12-05 (eval lane, non-flash twin);
+# flash-on-normal-API is the post-merge probe gate - on 400 swap
+# params.model to zai/glm-5.3 and regen. The bundle debits TOKENS blended,
+# so the rung's cost block is list-price accounting only; drain progress =
+# increase(litellm_total_tokens_metric_total{model_id=<rung hash>}) vs 20M.
+# On exhaustion the rung 402s -> cooldown -> order 1 carries; REMOVE the CR
+# doc + regen within days of exhaustion or by 2027-03-01 at the latest,
+# restoring order-1 weights to 3/3/2/1 in the same PR.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Lane floor (order 1, w3, maxpar 4): zai/glm-5.3-flash, the PREPAID Z.AI
+# Lane floor (order 1, w30, maxpar 4): zai/glm-5.3-flash, the PREPAID Z.AI
 # Coding Plan rung - promoted from order 2 on 2026-12-07 when the $0 subq
 # rung was removed (gateway rejected all tool traffic; see header). Vision +
 # caching + tools, 1M ctx, 1.0-2.3s measured latency, json_schema verdicts
@@ -66,7 +85,7 @@ spec:
     apiKey: os.environ/ZAI_API_KEY
     additional:
       order: 1
-      weight: 3
+      weight: 30
       max_parallel_requests: 4
   info:
     mode: chat
@@ -81,7 +100,7 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 fallback (w3): deepseek/deepseek-flash via the DIRECT API
+# Order-1 fallback (w30): deepseek/deepseek-flash via the DIRECT API
 # (https://api.deepseek.com, prepaid balance - not a subscription, not the
 # Go pool). Same model family as the Go order-2 rung but at LIST price:
 # 17% cheaper per token, 12x cheaper on the cache reads that dominate
@@ -107,7 +126,7 @@ spec:
     apiKey: "os.environ/DEEPSEEK_API_KEY"
     additional:
       order: 1
-      weight: 3
+      weight: 30
       max_parallel_requests: 2
       thinking:
         type: disabled
@@ -198,7 +217,7 @@ spec:
       cache_read_input_token_cost: 6e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# $0 contributor rung (order 1, w1): beam-contributor - the named
+# $0 contributor rung (order 1, w10): beam-contributor - the named
 # replacement for the 410'd beam-free. CONTRIBUTOR TIER: OpenCode serves it
 # free in exchange for training on prompts/completions - audit-policy ban
 # lifted by explicit user approval 2026-12-03, re-confirmed against the
@@ -222,7 +241,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 1
+      weight: 10
       max_parallel_requests: 2
   info:
     mode: chat
@@ -237,7 +256,7 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Contributor rung (order 1, w2): muse-spark-1.3-contributor - quality TIED
+# Contributor rung (order 1, w20): muse-spark-1.3-contributor - quality TIED
 # the mimo incumbent on every bench family at 4-6x the speed, live effort
 # ladder. Multimodal, 1M ctx / 131k out. CONTRIBUTOR TIER (trains on
 # prompts/completions) - same grant shape as beam, user-approved for this
@@ -257,7 +276,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 2
+      weight: 20
       max_parallel_requests: 2
   info:
     mode: chat
@@ -306,3 +325,40 @@ spec:
       input_cost_per_token: 7.008e-08
       output_cost_per_token: 2.81e-07
       cache_read_input_token_cost: 0
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Wallet-drain rung (order 1, w1, maxpar 2): zai/glm-5.3-flash via the NORMAL
+# z.ai API - the account's prepaid usage-bundle wallet (1P zai item, field
+# paygo_api_key -> env zai_paygo_api_key), not the coding-plan endpoint, not
+# the plan quota, not the Go pool. Rationale, sizing, and the removal recipe
+# live in the file header's 2026-12-08 note. Cost fields = the vendor page's
+# GLM-5.3-Flash standard API rates ($0.15/$0.03/$0.50 per 1M in/cache/out,
+# docs.z.ai pricing 2026-12-08) - accounting only; the bundle debits tokens.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: cheap-pool-zai-paygo-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: cheap-pool
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3-flash
+    apiBase: https://api.z.ai/api/paas/v4
+    apiKey: "os.environ/zai_paygo_api_key"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
