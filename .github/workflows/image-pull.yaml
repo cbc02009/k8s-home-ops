@@ -44,7 +44,6 @@ jobs:
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
           base: main
-          version: "0.7.3"
           cache: true
 
       - name: Gather Images
