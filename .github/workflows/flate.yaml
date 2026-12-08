@@ -42,11 +42,15 @@ jobs:
 
       # base: "" keeps the action's FLATE_BASE unset so `test` renders the
       # full tree instead of the action's changed-only default.
+      # No `version:` input: the action installs the release matching the ref it
+      # is pinned to, so Renovate's action bumps carry the binary with them. A
+      # hand-pinned 0.7.3 binary drifted behind the action and made the
+      # helmrelease diff leg report 393 phantom "removed" documents (changed-only
+      # admission parity, fixed upstream in 0.8.1/0.8.2).
       - name: Setup flate
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
           base: ""
-          version: "0.7.3"
           cache: true
 
       # --allow-missing-kinds Secret: soft-skip source-auth / Helm valuesFrom
@@ -82,7 +86,6 @@ jobs:
         uses: home-operations/flate/action@618e44b5785f81a16f64217f0323f0934d638580 # v0.8.2
         with:
           base: main
-          version: "0.7.3"
           cache: true
 
       - name: Run flate diff
