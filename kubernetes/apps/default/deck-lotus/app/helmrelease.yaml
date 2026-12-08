@@ -40,6 +40,21 @@ spec:
                   timeoutSeconds: 1
                   failureThreshold: 3
               readiness: *probes
+              # First boot runs a synchronous MTGJSON import (download + SQLite
+              # merge) before app.listen, and it is gated on an empty catalog, so
+              # only the first start is slow. Without a startup probe the
+              # liveness probe kills the container mid-import and SQLite rolls
+              # back, looping forever. 30 min budget covers the import.
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 10
+                  timeoutSeconds: 5
+                  failureThreshold: 180
             resources:
               requests:
                 cpu: 10m
