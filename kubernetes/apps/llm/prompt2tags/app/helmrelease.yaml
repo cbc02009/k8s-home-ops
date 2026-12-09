@@ -1,0 +1,117 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app prompt2tags
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+
+    controllers:
+      prompt2tags:
+        annotations:
+          reloader.stakater.com/auto: 'true'
+        serviceAccount:
+          name: prompt2tags
+
+        containers:
+          app:
+            nameOverride: *app
+            ports:
+              - name: http
+                containerPort: 8765
+            image:
+              repository: git.ctec.run/idea-forge/prompt2tags
+              # Baked by idea-forge/container-images from the prompt2tags
+              # commit below; bump = VERSION commit there. Entry point is
+              # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
+              tag: ccf802ef2526f3824e71faae8688bcdcc7b35ab2@sha256:435455c7450c95bfe8a2cac3a44cd57d5dde188b224bd2f08d32257a6fb98b7e
+            # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
+            # reached through the envoy-internal route below. The pod's own
+            # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
+            # imgtagger on send and release it after the idle window.
+            env:
+              TZ: "America/New_York"
+              P2T_HISTORY: /data/history.jsonl
+            envFrom:
+              - secretRef:
+                  name: *app
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 10m
+                memory: 64Mi
+              limits:
+                memory: 256Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 568
+        fsGroupChangePolicy: "OnRootMismatch"
+
+    service:
+      app:
+        controller: *app
+        ports:
+          http:
+            port: 8765
+
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - identifier: app
+                port: http
+
+    persistence:
+      data:
+        enabled: true
+        existingClaim: *app
+        advancedMounts:
+          prompt2tags:
+            app:
+              - path: /data
