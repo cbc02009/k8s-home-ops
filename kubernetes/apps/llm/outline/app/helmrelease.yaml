@@ -1,0 +1,122 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# Outline (https://github.com/outline/outline) is a markdown knowledge base with
+# a first-class Streamable-HTTP MCP server on the app's own port (/mcp), so
+# agents read and write the same documents humans see. State lives in the
+# postgres-ai cluster; Redis is the shared dragonfly component (cache, sessions,
+# rate limiter); uploads stay on a PVC (FILE_STORAGE=local).
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: outline
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: outline
+  interval: 1h
+  values:
+    controllers:
+      outline:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          # Creates the `outline` role and database as the cluster superuser
+          # from the INIT_POSTGRES_* keys in the `outline` secret (open-webui
+          # pattern).
+          01-init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: '19.0.0'
+            envFrom: &envFrom
+              - secretRef:
+                  name: outline
+        containers:
+          app:
+            image:
+              repository: outlinewiki/outline
+              tag: 1.13.0@sha256:d3b1499bcc0de9522cda85f0d9d884bc5ee79e77a83bdb3fd012620a60810d43
+            env:
+              NODE_ENV: production
+              URL: https://${HOSTNAME}
+              PORT: "3000"
+              TZ: ${CONFIG_TZ}
+              FILE_STORAGE: local
+              FILE_STORAGE_LOCAL_ROOT_DIR: /var/lib/outline/data
+              REDIS_URL: redis://outline-dragonfly-db:6379
+              # Single sign-in path: Authentik OIDC. Discovery against the
+              # per-provider issuer; the client id/secret and every other
+              # secret arrive via the `outline` secret.
+              OIDC_ISSUER_URL: https://auth.ctec.run/application/o/outline/
+              OIDC_DISPLAY_NAME: authentik
+              OIDC_USERNAME_CLAIM: preferred_username
+              OIDC_SCOPES: openid profile email
+              OIDC_LOGOUT_URI: https://auth.ctec.run/application/o/outline/end-session/
+            envFrom: *envFrom
+            ports:
+              - name: http
+                containerPort: 3000
+            # The image's own HEALTHCHECK greps /_health for "OK".
+            probes:
+              startup:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /_health
+                    port: http
+                  failureThreshold: 60
+                  periodSeconds: 5
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /_health
+                    port: http
+                  periodSeconds: 10
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /_health
+                    port: http
+                  periodSeconds: 30
+            resources:
+              requests:
+                cpu: 50m
+                memory: 512Mi
+              limits:
+                memory: 1Gi
+    # Image runs as nodejs 1001:1001 (Dockerfile USER nodejs) and writes only
+    # under /var/lib/outline/data, so the fsGroup must match that uid for the
+    # PVC, not the app-template default 2000.
+    podSecurityContext:
+      runAsUser: 1001
+      runAsGroup: 1001
+      fsGroup: 1001
+      fsGroupChangePolicy: OnRootMismatch
+    persistence:
+      data:
+        existingClaim: outline
+        globalMounts:
+          - path: /var/lib/outline/data
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp
+    service:
+      app:
+        ports:
+          http:
+            port: 3000
+            protocol: HTTP
+            primary: true
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
