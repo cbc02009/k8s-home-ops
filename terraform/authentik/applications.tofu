@@ -302,6 +302,28 @@ module "oauth2-openwebui" {
   ]
 }
 
+# Outline: the redirect is /auth/oidc.callback (built from the OIDC plugin id),
+# and Authentik's integration guide asks for username-based subjects.
+module "oauth2-outline" {
+  source             = "./modules/oauth2_application"
+  name               = "Outline"
+  icon_url           = "https://raw.githubusercontent.com/outline/outline/main/public/images/favicon-32.png"
+  launch_url         = "https://outline.${var.public_domain}"
+  description        = "Knowledge base"
+  newtab             = true
+  group              = "AI"
+  slug               = "outline"
+  sub_mode           = "user_username"
+  auth_groups        = [authentik_group.users.id]
+  authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
+  invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
+  client_id          = module.secret_outline.fields["oidc_id"]
+  client_secret      = module.secret_outline.fields["oidc_secret"]
+  redirect_uris = [
+    "https://outline.${var.public_domain}/auth/oidc.callback"
+  ]
+}
+
 module "oauth2-paperless" {
   source             = "./modules/oauth2_application"
   name               = "Paperless"

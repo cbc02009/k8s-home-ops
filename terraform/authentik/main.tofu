@@ -93,6 +93,12 @@ module "secret_openwebui" {
   item   = "open-webui"
 }
 
+module "secret_outline" {
+  source = "./modules/1password-item"
+  vault  = "k8s-home-ops"
+  item   = "outline"
+}
+
 module "secret_opencode" {
   source = "./modules/1password-item"
   vault  = "k8s-home-ops"
