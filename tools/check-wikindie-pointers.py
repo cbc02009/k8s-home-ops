@@ -45,6 +45,14 @@ POINTER_RE = re.compile(r"docs: wikindie (\S+)")
 TRIM_CHARS = "\"'`,;:)]}>"
 
 
+def is_placeholder(target: str) -> bool:
+    """Documentation that spells out the pointer format uses <angle> placeholders.
+
+    Those are descriptions, not pointers, and must not be treated as dead links.
+    """
+    return "<" in target or ">" in target
+
+
 class WikiError(RuntimeError):
     """The wiki endpoint could not answer us at all."""
 
@@ -119,38 +127,54 @@ class WikiClient:
             pass  # A server that does not accept the notification still serves tools.
 
     def page_exists(self, path: str) -> bool:
-        result, _ = self._post(
-            {
-                "jsonrpc": "2.0",
-                "id": self._next_id(),
-                "method": "tools/call",
-                "params": {"name": "wikindie_get_page", "arguments": {"path": path}},
-            }
+        try:
+            result, _ = self._post(
+                {
+                    "jsonrpc": "2.0",
+                    "id": self._next_id(),
+                    "method": "tools/call",
+                    # The wikindie MCP server registers this tool as `get_page`.
+                    # The toolhive gateway exposes it as `wikindie_get_page`, but
+                    # this client speaks to the server directly, so the bare name
+                    # is the one that exists here.
+                    "params": {"name": "get_page", "arguments": {"path": path}},
+                }
+            )
+        except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
+            # Transport/protocol failure is not evidence that the page is gone.
+            # Fail the run as "unreachable" rather than mislabelling pointers dead.
+            raise WikiError(str(exc)) from exc
+        if result is None:
+            raise WikiError("empty tools/call response")
+
+        # A JSON-RPC error envelope (unknown tool, bad request, server fault) says
+        # nothing about whether the page exists. Reporting it as a missing page is
+        # how a wrong tool name once condemned every pointer at once.
+        if "error" in result:
+            raise WikiError(f"protocol error: {result.get('error')}")
+
+        body = result.get("result")
+        if not isinstance(body, dict):
+            raise WikiError(f"unexpected tools/call response: {result}")
+
+        text = next(
+            (item.get("text", "") for item in body.get("content") or [] if item.get("type") == "text"),
+            "",
         )
-        if result is None or "error" in result:
-            return False
-        payload = _result_payload(result)
-        if payload is None:
-            return False
-        if "error" in payload:
-            return False
+        if body.get("isError"):
+            # Only an explicit "not found" is evidence the page is gone; any other
+            # tool error (permissions, internal fault) stays ambiguous.
+            if "not found" in text.lower():
+                return False
+            raise WikiError(f"tool error: {text.strip()[:200] or 'no message'}")
+
+        try:
+            payload = json.loads(text) if text else None
+        except json.JSONDecodeError:
+            raise WikiError("unparseable tools/call result") from None
+        if not isinstance(payload, dict):
+            raise WikiError("tools/call result is not an object")
         return bool(payload.get("path") or payload.get("id"))
-
-
-def _result_payload(result: dict) -> dict | None:
-    """Unwrap MCP's content[] envelope into the server's JSON payload."""
-    body = result.get("result")
-    if not isinstance(body, dict):
-        return None
-    if body.get("isError"):
-        return {"error": "isError"}
-    for item in body.get("content") or []:
-        if item.get("type") == "text":
-            try:
-                return json.loads(item.get("text", ""))
-            except json.JSONDecodeError:
-                return None
-    return None
 
 
 def iter_files(args: argparse.Namespace) -> list[pathlib.Path]:
@@ -198,7 +222,7 @@ def find_pointers(files: list[pathlib.Path], display_root: pathlib.Path | None) 
             if not match:
                 continue
             target = match.group(1).rstrip(TRIM_CHARS)
-            if not target:
+            if not target or is_placeholder(target):
                 continue
             shown = path
             if display_root is not None:
@@ -220,8 +244,8 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         print(
             "error: WIKINDIE_API_KEY is not set — cannot verify wikindie pointers.\n"
-            "       The key is provisioned by the ExternalSecret wikindie-pointer-check\n"
-            "       in namespace actions-runner-system.",
+            "       Set it to the repository secret of the same name (a wikindie `wk_`\n"
+            "       API key, 1Password item `wikindie`, field `api_key`).",
             file=sys.stderr,
         )
         return 2
@@ -245,8 +269,12 @@ def main(argv: list[str] | None = None) -> int:
     except WikiError as exc:
         print(f"error: could not reach the wikindie MCP endpoint at {url}: {exc}", file=sys.stderr)
         for shown, number, target in pointers:
-            print(f"DEAD POINTER: {shown}:{number} -> {target}")
-        print(f"\n{len(pointers)} pointer(s) unverified — endpoint unreachable")
+            print(f"UNVERIFIED: {shown}:{number} -> {target}")
+        print(
+            f"\n{len(pointers)} pointer(s) unverified — the endpoint failed, so this is "
+            "a reachability problem, not evidence of dead pages. Re-run once the wiki is up.",
+            file=sys.stderr,
+        )
         return 1
 
     failures = 0
