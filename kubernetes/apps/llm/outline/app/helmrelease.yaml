@@ -89,13 +89,13 @@ spec:
               limits:
                 memory: 1Gi
     # Image runs as nodejs 1001:1001 (Dockerfile USER nodejs) and writes only
-    # under /var/lib/outline/data, so the fsGroup must match that uid for the
-    # PVC, not the app-template default 2000.
-    podSecurityContext:
-      runAsUser: 1001
-      runAsGroup: 1001
-      fsGroup: 1001
-      fsGroupChangePolicy: OnRootMismatch
+    # under /var/lib/outline/data, so the PVC needs that fsGroup. Only fsGroup
+    # is set — the image's own uid stands, as with hermes.
+    defaultPodOptions:
+      securityContext:
+        fsGroup: 1001
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
     persistence:
       data:
         existingClaim: outline
