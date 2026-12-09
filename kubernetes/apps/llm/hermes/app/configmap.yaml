@@ -144,9 +144,10 @@ data:
     # rejects a refresh without it - every session would otherwise die with
     # the 1h access token.
     dashboard:
-      # Pin the pre-1.0 behaviour: dashboard/webapp chats stay in-process until
-      # gateway session mode is validated on this deployment.
-      sessions: legacy
+      # gateway (v1.0.0 default) is required for the Desktop profile switcher:
+      # legacy makes the backend ignore /api/ws?profile=, so every chat pins to
+      # the default agent and the sidebar never follows a rail click.
+      sessions: gateway
       oauth:
         self_hosted:
           scopes: openid profile email offline_access
