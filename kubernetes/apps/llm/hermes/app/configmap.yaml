@@ -81,6 +81,9 @@ data:
       # ended the turn with no tool call and no error (re-prompts up to
       # 2x/turn; questions and completed answers stay final).
       intent_ack_continuation: true
+      # needed: both blocks are model-name gated upstream and `auto` matches no family
+      tool_use_enforcement: true
+      execution_guidance: true
       local_stream_stale_timeout: 900
       restart_drain_timeout: 60
       api_max_retries: 2
@@ -216,4 +219,4 @@ data:
         fallback_chain:
           - provider: litellm
             model: cheap-pool
-    _config_version: 59
+    _config_version: 60
