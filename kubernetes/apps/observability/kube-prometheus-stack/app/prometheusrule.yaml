@@ -58,3 +58,17 @@ spec:
           for: 15m
           labels:
             severity: warning
+    - name: dns
+      rules:
+        # A SERVFAIL rate here is how the 2026-12-09 incident looked from the
+        # metrics side: cached SERVFAILs for ndots-expanded names kept musl
+        # resolvers (postgres-init) from ever asking the bare cluster.local
+        # name, hanging their pg readiness for the cache duration.
+        - alert: CoreDnsServfailRate
+          annotations:
+            description: CoreDNS pod {{ $labels.pod }} is serving SERVFAIL responses at {{ $value | humanize }} per second — upstream forward failures are being amplified to clients.
+            summary: CoreDNS is serving SERVFAILs at a sustained rate
+          expr: rate(coredns_dns_responses_total{rcode="SERVFAIL"}[5m]) > 0.5
+          for: 5m
+          labels:
+            severity: warning
