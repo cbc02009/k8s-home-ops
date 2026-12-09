@@ -7,7 +7,6 @@ metadata:
 spec:
   chart:
     spec:
-      # Path to the chart inside the pinned GitRepository checkout.
       chart: ./helm/lens
       sourceRef:
         kind: GitRepository
@@ -16,21 +15,15 @@ spec:
   interval: 30m
   values:
     image:
-      # Self-built in cbc02009/container-images (apps/lens) from the pinned
-      # upstream tag (no published Lens image exists yet). The digest below
-      # is the index published by the Release workflow for v1.108.0-rc.1,
-      # with SLSA provenance attestation (source revision
-      # 5eab92066c62d2188a34986cda847dc694eb28bc).
+      # Self-built in cbc02009/container-images from the pinned upstream tag;
+      # digest is the SLSA-attested index published for v1.108.0-rc.1.
       repository: ghcr.io/cbc02009/lens
       digest: sha256:db6b77c4e75d050b7c9ebedc46554681282e6a857a36dfd110dcfe781241db96
-    # Browser origin for the standalone UI; also the ingestion URL agents
-    # use for /v1/traces. The gateway calls the in-cluster service directly
-    # via LITELLM_LENS_URL (set in litellmproxy.yaml).
+    # Browser origin for the UI and for agent trace ingestion.
     publicUrl: https://lens.ctec.run
     gateway:
-      # Connect the LiteLLM gateway: the values in lens-connection must match
-      # the gateway's LITELLM_LENS_SERVICE_TOKEN / LENS_GATEWAY_SECRET (see
-      # externalsecret.yaml here and litellm/app/externalsecret.yaml).
+      # Must match the gateway's LITELLM_LENS_SERVICE_TOKEN / LENS_GATEWAY_SECRET
+      # in litellm/app/externalsecret.yaml.
       enabled: true
       secretName: lens-connection
       secretKey: gateway-secret
@@ -38,8 +31,7 @@ spec:
       name: lens-connection
       key: service-token
     clickhouse:
-      # Bundled ClickHouse + Keeper (the supported topology: one server, no
-      # distributed tables or cross-server failover).
+      # Bundled single-server ClickHouse + Keeper.
       storageClassName: ceph-block
       storage: 50Gi
     retentionDays: 30
@@ -48,6 +40,5 @@ spec:
         cpu: 100m
         memory: 128Mi
       limits:
-        # Startup warmup peaked at 111Mi (2026-11-28), 17Mi under the old
-        # limit; steady state is ~60Mi. Size the limit for the burst.
+        # Sized for the 111Mi startup warmup peak; ~60Mi steady state.
         memory: 256Mi
