@@ -87,16 +87,6 @@ module "secret_mealie" {
   item   = "mealie"
 }
 
-module "svc_agents_user" {
-  source     = "./modules/service_user"
-  username   = "svc-agents"
-  name       = "Agents (service)"
-  email      = "svc-agents@ctec.run"
-  password   = module.secret_svc_agents.fields["password"]
-  groups     = [authentik_group.users.id]
-  attributes = jsonencode({ agent = true })
-}
-
 module "secret_svc_agents" {
   source = "./modules/1password-item"
   vault  = "k8s-home-ops"
