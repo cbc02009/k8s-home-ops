@@ -18,7 +18,6 @@ mod kube "kubernetes"
 
 # Swarm Recipes
 [group('Swarm')]
-mod swarm "kubernetes/apps/llm/swarmui"
 
 # Talos Recipes
 [group('Talos')]

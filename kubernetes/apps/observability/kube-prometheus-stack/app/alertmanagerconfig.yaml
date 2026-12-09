@@ -55,9 +55,12 @@ spec:
         - name: severity
           value: warning
           matchType: =
-    # A SwarmUI session preempts imgtagger off the dGPU (its down-alerts are
-    # expected for the session) — inhibit the tagger down-family while
-    # SwarmUIActive fires; it resolves when SwarmUI parks (replicas 0).
+    # A tag burst (imgtagger warm-up, gpu-interactive) preempts the
+    # swarmui-backend worker (gpu-burst) off the dGPU, and the ModelPool
+    # parks imgtagger after idle (swapPolicy reclaim-down) — both sides go
+    # down *on purpose*. Inhibit the tagger down-family while SwarmUIActive
+    # fires (worker replicas > 0 = the worker holds the GPU); it resolves
+    # when a tag burst evicts the worker, restoring normal tagger alerting.
     - sourceMatch:
         - name: alertname
           value: SwarmUIActive

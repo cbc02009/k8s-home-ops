@@ -12,26 +12,14 @@ spec:
   dependsOn: []
   interval: 1h
   values:
-    defaultPodOptions:
-      priorityClassName: gpu-interactive
-      runtimeClassName: nvidia
-    # defaultPodOptions:
-    #   resourceClaims:
-    #     - name: gpu
-    #       resourceClaimTemplateName: swarmui-gpu
-    # Parked at replicas 0 with the full GPU request in place: this is the
-    # only switch for one-way preemption of the llmkube pods (gpu-preemptible,
-    # -100) on mayne's single dGPU. Bring it up for image generation:
-    #   flux suspend helmrelease swarmui -n llm
-    #   kubectl scale deployment swarmui -n llm --replicas=1
-    # and hand the GPU back (llmkube rebinds its pending pod automatically):
-    #   kubectl scale deployment swarmui -n llm --replicas=0
-    #   flux resume helmrelease swarmui -n llm
-    # Suspend the HelmRelease, not just the Kustomization: the Flux Helm
-    # controller owns this Deployment's replicas and reverts manual scaling.
     controllers:
       swarmui:
-        replicas: 0
+        # Always up. This pod is the UI + queue half of the split topology and
+        # requests NO GPU — it can never block imgtagger or anything else from
+        # scheduling. The GPU half lives in ../swarmui-backend (the worker this
+        # pod dispatches to over its Swarm-API-Backend registration); see that
+        # app and ../llmkube/models/nvidia-pool.yaml for the GPU arbitration.
+        replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
         # The image's entrypoint (upstream launch-standard-docker.sh) exits
@@ -68,12 +56,6 @@ spec:
             runAsGroup: ${APP_GID}
             fsGroup: ${APP_GID}
             fsGroupChangePolicy: "OnRootMismatch"
-          nodeSelector:
-            topology.kubernetes.io: "dgpu"
-          tolerations:
-            - key: llm-workload
-              operator: Exists
-              effect: NoSchedule
         containers:
           app:
             image:
@@ -81,14 +63,14 @@ spec:
               tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
             env:
               TZ: ${CONFIG_TZ}
+            # UI + queue only: inference happens in the worker pod, so the
+            # 10.5Gi GPU-adjacent sizing of the old single-pod shape is gone.
             resources:
               requests:
-                cpu: 500m
-                memory: 10.5Gi
-                nvidia.com/gpu: 1
+                cpu: 100m
+                memory: 1Gi
               limits:
-                memory: 22.5Gi
-                nvidia.com/gpu: 1
+                memory: 4Gi
     service:
       app:
         controller: swarmui

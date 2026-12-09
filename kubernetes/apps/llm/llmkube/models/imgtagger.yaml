@@ -57,10 +57,20 @@ spec:
   image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:748b8561f64c23e7314af553d51d072831822e4856c75abac3647e5988fdb366
   rolloutPolicy:
     waitForIdle: true
-    idleTimeoutSeconds: 86400
+    # The idle dial that matters: the nvidia ModelPool (swapPolicy
+    # reclaim-down) releases the GPU slot after this many seconds of tagger
+    # idleness, freeing it for the swarmui-backend worker. 30m matches the
+    # pool's reclaimAfter. (Was 86400 under the old always-resident policy.)
+    idleTimeoutSeconds: 1800
   replicas: 1
   priority: normal
-  priorityClassName: gpu-preemptible
+  # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst,
+  # 500) when this service scales up. The nvidia ModelPool owns
+  # spec.replicas (managedFields-verified 2026-12-09): with the pool on
+  # swapPolicy reclaim-down the pool itself parks this service after
+  # idleTimeoutSeconds of idleness and re-warms it on the next request —
+  # nothing else may write the field.
+  priorityClassName: gpu-interactive
   runtimeClassName: nvidia
   nodeSelector:
     topology.kubernetes.io: dgpu

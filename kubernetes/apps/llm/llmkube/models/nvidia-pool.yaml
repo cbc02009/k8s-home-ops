@@ -1,12 +1,22 @@
 ---
-# The nvidia dGPU slot. imgtagger (abliterated Qwen3-14B GGUF via llama.cpp)
-# is the sole member and pool default (always resident), replacing the
-# retired qwen3.8-27b vLLM deployment (decommissioned 2026-12-03: chat,
-# classifier and pool roles had already moved cloud-only; the slot now
-# serves the image-prompt tagging lane). strata-fn, the former second
-# member, was decommissioned 2026-11-12 — its vision role moved to the
-# workhorse-pool cloud vision rungs. The pool and router remain: litellm's
-# imgtagger model fronts the nvidia-router-proxy Service this router serves.
+# The nvidia dGPU slot. imgtagger (abliterated VISION GGUF via llama.cpp) is
+# the sole member. Since the swarmui GPU split (see ../swarmui-backend), the
+# slot arbitrates between the tagger and the image-generation worker via
+# priority classes; the pool's role is to PARK the tagger when idle and warm
+# it back on request:
+#   swapPolicy: reclaim-down — after reclaimAfter of member idleness the pool
+#   releases the slot to zero (imgtagger scaled to 0 by the pool itself; the
+#   pool is the sole writer of spec.replicas, managedFields-verified
+#   2026-12-09), freeing the GPU for the gpu-burst worker. The next request
+#   through the nvidia router warms imgtagger back (swapBudget bounds the
+#   drain+load window), and its gpu-interactive priority evicts the worker.
+#   reclaim-down forbids spec.default (the CRD would reject returning the
+#   slot to a default member — that is the old always-resident behavior this
+#   replaces, which kept 10.3 GB pinned 24/7).
+# strata-fn, the former second member, was decommissioned 2026-11-12 — its
+# vision role moved to the workhorse-pool cloud vision rungs. The pool and
+# router remain: litellm's imgtagger model fronts the nvidia-router-proxy
+# Service this router serves.
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelPool
 metadata:
@@ -15,10 +25,9 @@ spec:
   nodeSelector:
     topology.kubernetes.io: dgpu
   gpu: 1
-  swapPolicy: reclaim
+  swapPolicy: reclaim-down
   swapBudget: 240s
-  default: imgtagger
-  reclaimAfter: 5m
+  reclaimAfter: 30m
   members:
     - inferenceServiceRef:
         name: imgtagger

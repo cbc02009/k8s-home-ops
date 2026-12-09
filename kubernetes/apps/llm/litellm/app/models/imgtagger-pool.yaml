@@ -2,7 +2,9 @@
 # The image-prompt tagging lane: the abliterated Qwen3-VL-8B llama.cpp rung
 # on the dGPU (the nvidia ModelPool default). Scoped to the imgtags virtual
 # key only; prompt2tags reaches it as --local. The 300s timeout covers the
-# first hit after a SwarmUI session (pod reloads while the GPU frees).
+# first hit after the pool parks an idle tagger (nvidia ModelPool
+# swapPolicy reclaim-down re-warms the service on the next request, which
+# includes evicting the swarmui-backend worker and loading the model).
 # Renamed imgtagger -> imgtagger-pool (2026-12-03): pools are the unit the
 # router's fallback map keys on, and this lane must NEVER fall back to a
 # cloud model - deliberately absent from the fallbacks map, and the
