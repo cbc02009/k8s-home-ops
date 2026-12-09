@@ -19,6 +19,10 @@ central pod holds the UI, the queue, and the route; this worker only executes.
   pod's Deployment then schedules its Pending pod automatically — **no
   suspend/scale/resume dance exists anymore**; nothing here is manually
   scaled.
+- Manual override lives on the central app: `just swarm force-swap` /
+  `just swarm tag-down` scale the imgtagger isvc directly (the pool honors
+  outside scales as slot requests). Design + lifecycle:
+  `docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI`
 - When a tag burst arrives (router warm-up), imgtagger's higher priority
   evicts this pod. In-flight images die; everything queued in the central UI
   survives and drains when the worker returns.

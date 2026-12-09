@@ -1,5 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -13,12 +14,10 @@ spec:
   interval: 1h
   values:
     defaultPodOptions:
-      # gpu-burst (500): below imgtagger's gpu-interactive (1000). The worker
-      # is the DEFAULT GPU holder whenever the tagger is parked, and its pod
-      # sits Pending for the whole length of a tag burst — the llmkube
-      # ModelPool (nvidia, swapPolicy reclaim-down) and prompt2tags scale the
-      # tagger back up without any manual step, and this pod rebinds the
-      # moment the GPU frees. It is never manually scaled.
+      # gpu-burst (500) < imgtagger's gpu-interactive (1000): the worker is
+      # the default GPU holder whenever the tagger is parked and sits
+      # Pending through a tag burst. Never manually scaled.
+      # docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
       priorityClassName: gpu-burst
       runtimeClassName: nvidia
     controllers:
@@ -26,13 +25,9 @@ spec:
         replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
-        # The image's entrypoint (upstream launch-standard-docker.sh) exits
-        # without launching if /SwarmUI/dlbackend is root-owned. The PVC's
-        # subPath directories are created by the kubelet as root and the pod
-        # fsGroup is not applied to subPath subdirectories, so this init
-        # container (root, the image's own `fixch` repair) chowns the four
-        # persistent subPaths to the app's uid/gid before the app starts.
-        # Same repair as the central swarmui app; this PVC is the worker's own.
+        # The image's entrypoint exits without launching if /SwarmUI/dlbackend
+        # is root-owned; the PVC's subPath dirs are kubelet-created as root, so
+        # this init (the image's own `fixch` repair) chowns them pre-start.
         initContainers:
           fix-perms:
             image:
@@ -88,8 +83,6 @@ spec:
         ports:
           http:
             port: &port 7801
-    # No route: the worker is dispatched to exclusively by the central
-    # swarmui pod over the cluster-internal Swarm-API-Backend registration.
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"

@@ -1,8 +1,8 @@
 # SwarmUI
 
 ComfyUI frontend for image generation, split into two pods in the `llm`
-namespace (the "GPU lease" topology, designed 2026-12-08 — see
-`docs/superpowers/specs/2026-12-08-swarmui-gpu-split-design.md`):
+namespace. Design + lifecycle:
+`docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI`
 
 | Pod | Role | GPU |
 |---|---|---|
@@ -16,12 +16,16 @@ next request through the nvidia router). The queue lives in this pod, which
 never restarts during a GPU handoff — so **prompts can be queued while a
 tag burst holds the GPU**, and they drain when the worker rebinds.
 
-## Why this pod requests no GPU
+## Manual override
 
-The old single-pod SwarmUI welded the UI/queue to the GPU allocation: running
-a tag session meant suspending this HelmRelease and scaling to 0, killing the
-UI with it. None of that machinery survives — there is nothing to suspend,
-and nothing here is ever manually scaled.
+`just swarm <recipe>` drives the imgtagger InferenceService directly —
+manual scales are honored by the nvidia ModelPool as external slot
+requests (never reverted):
+
+- `force-swap` — warm the tagger now, preempting the worker; for when the
+  30m idle-reclaim cooldown is too long. Waits for tagger Ready.
+- `tag-down` — park the tagger immediately so the worker can bind.
+- `tag-up` — warm the tagger without waiting for readiness.
 
 ## Post-apply setup (one-time)
 
@@ -34,9 +38,9 @@ and nothing here is ever manually scaled.
 ## Alerting
 
 `SwarmUIActive` (prometheusrule.yaml) watches `deployment=swarmui-backend`
-(now the GPU holder) and routes to null + inhibits the imgtagger
-down-family while the worker is up — a parked tagger is intentional. It
-resolves when a tag burst evicts the worker.
+(the GPU holder) and routes to null + inhibits the imgtagger down-family
+while the worker is up — a parked tagger is intentional. It resolves when
+a tag burst evicts the worker.
 
 ## Data volume and the ownership guard
 
