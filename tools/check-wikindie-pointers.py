@@ -133,37 +133,48 @@ class WikiClient:
                     "jsonrpc": "2.0",
                     "id": self._next_id(),
                     "method": "tools/call",
-                    "params": {"name": "wikindie_get_page", "arguments": {"path": path}},
+                    # The wikindie MCP server registers this tool as `get_page`.
+                    # The toolhive gateway exposes it as `wikindie_get_page`, but
+                    # this client speaks to the server directly, so the bare name
+                    # is the one that exists here.
+                    "params": {"name": "get_page", "arguments": {"path": path}},
                 }
             )
         except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
             # Transport/protocol failure is not evidence that the page is gone.
             # Fail the run as "unreachable" rather than mislabelling pointers dead.
             raise WikiError(str(exc)) from exc
-        if result is None or "error" in result:
-            return False
-        payload = _result_payload(result)
-        if payload is None:
-            return False
-        if "error" in payload:
-            return False
+        if result is None:
+            raise WikiError("empty tools/call response")
+
+        # A JSON-RPC error envelope (unknown tool, bad request, server fault) says
+        # nothing about whether the page exists. Reporting it as a missing page is
+        # how a wrong tool name once condemned every pointer at once.
+        if "error" in result:
+            raise WikiError(f"protocol error: {result.get('error')}")
+
+        body = result.get("result")
+        if not isinstance(body, dict):
+            raise WikiError(f"unexpected tools/call response: {result}")
+
+        text = next(
+            (item.get("text", "") for item in body.get("content") or [] if item.get("type") == "text"),
+            "",
+        )
+        if body.get("isError"):
+            # Only an explicit "not found" is evidence the page is gone; any other
+            # tool error (permissions, internal fault) stays ambiguous.
+            if "not found" in text.lower():
+                return False
+            raise WikiError(f"tool error: {text.strip()[:200] or 'no message'}")
+
+        try:
+            payload = json.loads(text) if text else None
+        except json.JSONDecodeError:
+            raise WikiError("unparseable tools/call result") from None
+        if not isinstance(payload, dict):
+            raise WikiError("tools/call result is not an object")
         return bool(payload.get("path") or payload.get("id"))
-
-
-def _result_payload(result: dict) -> dict | None:
-    """Unwrap MCP's content[] envelope into the server's JSON payload."""
-    body = result.get("result")
-    if not isinstance(body, dict):
-        return None
-    if body.get("isError"):
-        return {"error": "isError"}
-    for item in body.get("content") or []:
-        if item.get("type") == "text":
-            try:
-                return json.loads(item.get("text", ""))
-            except json.JSONDecodeError:
-                return None
-    return None
 
 
 def iter_files(args: argparse.Namespace) -> list[pathlib.Path]:

@@ -32,6 +32,8 @@ API_KEY = "wk_test"
 class Handler(BaseHTTPRequestHandler):
     # Toggle to make tools/call return a 500, simulating a wiki-side blip.
     FAIL_TOOLS: bool = False
+    # Toggle to make tools/call answer with a JSON-RPC error envelope.
+    PROTOCOL_ERROR: bool = False
 
     def log_message(self, *args):  # silence
         pass
@@ -81,6 +83,22 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(
                     {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32600, "message": "missing session"}},
                     400,
+                )
+            # Mirror the real server: only the bare tool name exists. The gateway's
+            # `wikindie_get_page` prefix is not a server-side tool, and calling it
+            # once reported every pointer DEAD.
+            name = (body.get("params") or {}).get("name")
+            if name != "get_page":
+                return self._json(
+                    {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": f"Unknown tool: {name}"}},
+                    400,
+                )
+            if Handler.PROTOCOL_ERROR:
+                # 200 + a JSON-RPC error envelope: the shape a server returns for
+                # an unknown tool or unreadable request.
+                return self._json(
+                    {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": "bad request"}},
+                    200,
                 )
             path = (body.get("params") or {}).get("arguments", {}).get("path")
             if path in LIVE:
@@ -239,6 +257,26 @@ def main() -> int:
             check("wiki 500 does not traceback", "Traceback" not in result.stderr, result.stderr.strip())
             check("wiki 500 does not claim the pointer is dead", "DEAD POINTER" not in out, out.strip())
             check("wiki 500 reports unreachable", "unverified" in out or "could not reach" in out, out.strip())
+
+        # 8. A JSON-RPC error envelope (what a wrong tool name produces) must not
+        #    be read as "the page is missing" — that mislabelled every pointer dead.
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            write(
+                root,
+                "AGENTS.md",
+                "# docs: wikindie Homelab/k8s-home-ops/Agents\n",
+            )
+            Handler.PROTOCOL_ERROR = True
+            try:
+                result = run(root, url)
+            finally:
+                Handler.PROTOCOL_ERROR = False
+            out = result.stdout + result.stderr
+            check("protocol error exits 1", result.returncode == 1, f"rc={result.returncode}")
+            check("protocol error does not claim the pointer is dead", "DEAD POINTER" not in out, out.strip())
+            check("protocol error reports unreachable", "unverified" in out or "could not reach" in out, out.strip())
+            check("protocol error names the cause", "protocol error" in out, out.strip())
     finally:
         server.shutdown()
 
