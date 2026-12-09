@@ -144,6 +144,9 @@ data:
     # rejects a refresh without it - every session would otherwise die with
     # the 1h access token.
     dashboard:
+      # Pin the pre-1.0 behaviour: dashboard/webapp chats stay in-process until
+      # gateway session mode is validated on this deployment.
+      sessions: legacy
       oauth:
         self_hosted:
           scopes: openid profile email offline_access
