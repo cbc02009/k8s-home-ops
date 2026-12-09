@@ -41,10 +41,7 @@ spec:
       # Bundled ClickHouse + Keeper (the supported topology: one server, no
       # distributed tables or cross-server failover).
       storageClassName: ceph-block
-    # Trace retention: measured ~0.9 GiB/day gross (2026-11-25 → 12-08 growth
-    # curve, TTL deletes netted out). 30 days ≈ 28 GiB steady-state on the
-    # 50 Gi volume (resized out-of-band) — full month of lookback with ~40%
-    # headroom; the 14-day default would hold only ~13 GiB of archive.
+      storage: 50Gi
     retentionDays: 30
     resources:
       requests:
