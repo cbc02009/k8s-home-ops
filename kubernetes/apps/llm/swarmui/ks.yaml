@@ -4,29 +4,64 @@ apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
   name: &app swarmui
+  namespace: &namespace llm
 spec:
-  interval: 1h
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
   components:
     - ../../../../components/kopiur
-    # - ../../../../components/gpu
   dependsOn:
     - name: kopiur
       namespace: system
-    - name: nvidia-device-plugin
-      namespace: system
+  interval: 1h
   path: ./kubernetes/apps/llm/swarmui/app
   postBuild:
     substitute:
       APP: *app
       APP_UID: "1000"
       APP_GID: "1000"
-      PVC_CAPACITY: 20Gi
       HOSTNAME: swarmui.ctec.run
-      GPU_CLASSNAME: gpu.nvidia.com
-  wait: false
+      PVC_CAPACITY: 20Gi
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: llm
+  targetNamespace: *namespace
+  wait: false
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: &app swarmui-backend
+  namespace: &namespace llm
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/kopiur
+  dependsOn:
+    - name: kopiur
+      namespace: system
+    - name: llmkube
+    - name: nvidia-device-plugin
+      namespace: system
+  interval: 1h
+  path: ./kubernetes/apps/llm/swarmui/backend
+  postBuild:
+    substitute:
+      APP: *app
+      APP_UID: "1000"
+      APP_GID: "1000"
+      PVC_CAPACITY: 5Gi
+      WORKER_HOSTNAME: swarmui-backend.ctec.run
+  prune: true
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: *namespace
+  wait: false

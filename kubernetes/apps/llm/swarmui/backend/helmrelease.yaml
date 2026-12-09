@@ -83,6 +83,18 @@ spec:
         ports:
           http:
             port: &port 7801
+    route:
+      app:
+        hostnames:
+          - ${WORKER_HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - backendRefs:
+              - name: *app
+                port: *port
     persistence:
       data:
         existingClaim: "{{ .Release.Name }}"

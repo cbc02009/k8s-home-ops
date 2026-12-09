@@ -16,9 +16,8 @@ spec:
       swarmui:
         # Always up. This pod is the UI + queue half of the split topology and
         # requests NO GPU — it can never block imgtagger or anything else from
-        # scheduling. The GPU half lives in ../swarmui-backend (the worker this
-        # pod dispatches to over its Swarm-API-Backend registration); see that
-        # app and ../llmkube/models/nvidia-pool.yaml for the GPU arbitration.
+        # scheduling. The GPU half lives in ../backend (the worker this pod
+        # dispatches to over its Swarm-API-Backend registration).
         replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"

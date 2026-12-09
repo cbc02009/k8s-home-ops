@@ -4,17 +4,27 @@ ComfyUI frontend for image generation, split into two pods in the `llm`
 namespace. Design + lifecycle:
 `docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI`
 
-| Pod | Role | GPU |
-|---|---|---|
-| `swarmui` (this app) | UI + queue + route (`swarmui.ctec.run`); always up, `replicas: 1` | none |
-| `swarmui-backend` (sibling app) | execution worker dispatched via a `Swarm-API-Backend` registration | `nvidia.com/gpu: 1`, `gpu-burst` (500) |
-| `imgtagger` (llmkube) | tag bursts | `gpu-interactive` (1000), preempts the worker |
+| Pod | Section | Role | GPU |
+|---|---|---|---|
+| `swarmui` (`app/`) | this app | UI + queue + route (`swarmui.ctec.run`); always up | none |
+| `swarmui-backend` (`backend/`) | same Kustomization file | execution worker dispatched via a `Swarm-API-Backend` registration | `nvidia.com/gpu: 1`, `gpu-burst` (500) |
+| `imgtagger` (llmkube) | — | tag bursts | `gpu-interactive` (1000), preempts the worker |
 
-The dGPU is arbitrated by priority classes plus the nvidia ModelPool's
+`ks.yaml` carries both Flux Kustomizations: `app/` is the always-up central
+pod, `backend/` is the GPU worker (own 5Gi PVC, own OCIRepository, `dependsOn`
+llmkube so `gpu-burst` exists before the Deployment applies). The dGPU is
+arbitrated by priority classes plus the nvidia ModelPool's
 `swapPolicy: reclaim-down` (parks imgtagger after 30m idle; warms it on the
-next request through the nvidia router). The queue lives in this pod, which
-never restarts during a GPU handoff — so **prompts can be queued while a
-tag burst holds the GPU**, and they drain when the worker rebinds.
+next request through the nvidia router). The queue lives in the central pod,
+which never restarts during a GPU handoff — so **prompts can be queued while
+a tag burst holds the GPU**, and they drain when the worker rebinds.
+
+## Worker access
+
+`https://swarmui-backend.ctec.run` (envoy-internal, LAN/VPN only) reaches the
+worker UI directly. It is needed for the one-time installer; afterwards it is
+rarely used — day-to-day generation goes through the central UI, which
+dispatches to this worker over the cluster-internal backend registration.
 
 ## Manual override
 
@@ -27,32 +37,37 @@ requests (never reverted):
 - `tag-down` — park the tagger immediately so the worker can bind.
 - `tag-up` — warm the tagger without waiting for readiness.
 
-## Post-apply setup (one-time)
+## First-boot setup (one-time)
 
-1. Port-forward the **worker** once and run its installer (see
-   `../swarmui-backend/README.md`).
-2. Server → Backends in this UI: disable the local ComfyUI backend, add a
-   `Swarm-API-Backend` → `http://swarmui-backend.llm.svc.cluster.local:7801`.
-3. Test generation from this UI; confirm it lands in the NFS Output.
+1. Open `https://swarmui-backend.ctec.run` and run the installer (host
+   `0.0.0.0`, "Just Yourself with LAN access" equivalent). Persists on the
+   worker PVC.
+2. In the **central** UI (`https://swarmui.ctec.run` → Server → Backends):
+   disable the local ComfyUI backend, add a `Swarm-API-Backend` pointing at
+   `http://swarmui-backend.llm.svc.cluster.local:7801`.
+3. Test generation from the central UI; confirm it lands in the NFS Output.
+
+Until step 2 is done, the central pod may still try to launch its own local
+ComfyUI backend (CPU-side, harmless but useless) — the disable fixes it.
 
 ## Alerting
 
-`SwarmUIActive` (prometheusrule.yaml) watches `deployment=swarmui-backend`
-(the GPU holder) and routes to null + inhibits the imgtagger down-family
-while the worker is up — a parked tagger is intentional. It resolves when
-a tag burst evicts the worker.
+`SwarmUIActive` (app/prometheusrule.yaml) watches
+`deployment=swarmui-backend` (the GPU holder) and routes to null + inhibits
+the imgtagger down-family while the worker is up — a parked tagger is
+intentional. It resolves when a tag burst evicts the worker.
 
-## Data volume and the ownership guard
+## Data volumes and the ownership guard
 
-The SwarmUI image's entrypoint (upstream `launch-standard-docker.sh`) prints
-"Detected folder ownership issue" and exits without launching when
-`/SwarmUI/dlbackend` is root-owned — a guard left over from the image running
-as root inside the container. The four `subPath` directories on the `swarmui`
-PVC (20Gi, `ceph-block`, kopiur snapshots/restore) are created by the kubelet
-as root, and the pod's `fsGroup` is not applied to subPath subdirectories, so
-a `fix-perms` init container (runs as root, the image's own `fixch` repair)
-chowns those four subPaths to the app's uid/gid before every pod start. The
-NFS `output`/`models` mounts are *not* chowned:
-`/mnt/smoltank/swarmui/{output,models}` on `shana` must be owned by (or
-writable by) uid 1000, or SwarmUI will not be able to save its images. The
-worker app carries the identical guard on its own PVC.
+Both pods run the same pinned image and share the same NFS
+`models`/`output` exports (upstream's Swarm-API-Backend requires identical
+model paths on both sides). Their `Data` PVCs are separate — two SwarmUI
+instances must never share a `Data` dir. The image's entrypoint
+(upstream `launch-standard-docker.sh`) prints "Detected folder ownership
+issue" and exits without launching when `/SwarmUI/dlbackend` is
+root-owned; the `subPath` directories on both PVCs are kubelet-created as
+root, so each section carries a `fix-perms` init container that chowns its
+four subPaths to uid/gid 1000 before every pod start. The NFS
+`output`/`models` mounts are *not* chowned: `/mnt/smoltank/swarmui/
+{output,models}` on `shana` must be writable by uid 1000, or SwarmUI
+cannot save its images.
