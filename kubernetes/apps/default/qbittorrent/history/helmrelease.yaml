@@ -30,7 +30,7 @@ spec:
             data:
               POSTGRES_USER: &dbuser "{{ .pg_user }}"
               POSTGRES_PASSWORD: &dbpass "{{ .pg_pass }}"
-              POSTGRES_SERVER: &dbhost "{{ .postgres_host }}"
+              POSTGRES_SERVER: &dbhost "postgres-ai-rw.databases.svc.cluster.local"
               POSTGRES_PORT: "5432"
               POSTGRES_DB: &dbname qbt-history
               API_TOKEN: "{{ .api_token }}"
