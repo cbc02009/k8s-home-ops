@@ -87,12 +87,6 @@ module "secret_mealie" {
   item   = "mealie"
 }
 
-module "secret_svc_agents" {
-  source = "./modules/1password-item"
-  vault  = "k8s-home-ops"
-  item   = "svc-agents"
-}
-
 module "secret_openwebui" {
   source = "./modules/1password-item"
   vault  = "k8s-home-ops"

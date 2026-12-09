@@ -15,12 +15,12 @@ resource "authentik_group" "infrastructure" {
   is_superuser = false
 }
 
-module "svc_agents_user" {
+module "clusterops_user" {
   source     = "./modules/service_user"
-  username   = "svc-agents"
-  name       = "Agents (service)"
-  email      = "svc-agents@ctec.run"
-  password   = module.secret_svc_agents.fields["password"]
+  username   = "clusterops"
+  name       = "Cluster Ops (agent)"
+  email      = "clusterops@ctec.run"
+  password   = module.secret_outline.fields["clusterops_password"]
   groups     = [authentik_group.users.id]
   attributes = jsonencode({ agent = true })
 }
