@@ -1,22 +1,21 @@
 ---
-# One-shot import of the existing qBittorrent library into qbt-history.
+# Re-run of the one-shot import with the hardened bootstrap tool (771296b).
 #
-# Why a Job in Git rather than a manual run: the API token lives only in the
-# service's own Secret, so the import has to run in-cluster with that Secret.
-# The script is read-only against qBittorrent and idempotent against the
-# service (`ON CONFLICT DO NOTHING`), so re-running is safe.
+# The first import (qbt-history-import) landed 7015/7036: 27 rows were
+# dropped by the (gid, torrent_name) uniqueness key — same gallery and name
+# downloaded twice with different infohashes — and the older tool would have
+# aborted a whole batch on a nameless entry. This Job re-imports everything;
+# /import is ON CONFLICT DO NOTHING, so the 7009 stored rows are untouched
+# and the 27 missing infohashes come back.
 #
-# To re-run: delete this Job and let Flux recreate it, or bump its name.
-# Leaving it completed is intentional — it is the audit record of the import.
-#
-# Ordering: the Job and the app's new image land in the same commit, so the
-# first attempt can beat the rollout and be rejected by the container that
-# predates gid-less rows. backoffLimit covers that window — retries are
-# minutes apart and the import is idempotent.
+# Why a new name: Job pod templates are immutable, so an image bump cannot
+# be applied to an existing Job — a re-import with a newer tool means a new
+# Job name, and Flux prunes the old one. This is the pattern for any future
+# re-import: rename, merge, Flux runs it.
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: qbt-history-import
+  name: qbt-history-reimport
 spec:
   backoffLimit: 6
   completions: 1
@@ -42,7 +41,7 @@ spec:
           # correct inside the HelmRelease — here the API server rejects the
           # object (and flate does not type-check PodSpec fields, so CI stays
           # green while the Kustomization goes NotReady).
-          image: git.ctec.run/idea-forge/qbt-history:4c90f5d01bdb9c4f0b52f55f634a2a9a72a642cf@sha256:1cc034808638055e146e152bb6c8010aa00d0867d6fb013962ae862f73290be9
+          image: git.ctec.run/idea-forge/qbt-history:771296bcd860fea6fcb19e2c33b57e2c5c915497@sha256:1bd670cb6a3d47b89e31379948a8e603029d4f6052c8bbcf738279c01aa00dfc
           command:
             - python
             - -u
