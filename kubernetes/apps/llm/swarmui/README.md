@@ -28,14 +28,25 @@ dispatches to this worker over the cluster-internal backend registration.
 
 ## Manual override
 
-`just swarm <recipe>` drives the imgtagger InferenceService directly —
-manual scales are honored by the nvidia ModelPool as external slot
-requests (never reverted):
+`just swarm <recipe>` drives the imgtagger InferenceService. The nvidia
+ModelPool owns the tagger's replicas: a bare `kubectl scale` up is honored
+as a slot request, but a bare scale down is reverted — the pool reads an
+unmarked zeroed resident as broken and warms it back. Parking goes through
+the pool's own drained state instead:
 
+- `tag-down` — park the tagger so the worker can bind. Suspends the
+  `llmkube-models` Kustomization (so Flux stops re-asserting `replicas: 1`
+  from git), then writes replicas 0 + the pool's `modelpool-drained`
+  annotation in one patch — the same state the pool's own reclaim leaves.
+  Holds until `tag-up`.
+- `tag-up` — warm the tagger (the pool clears the drained mark on the
+  activation), wait for Ready, then resume the Kustomization.
 - `force-swap` — warm the tagger now, preempting the worker; for when the
-  30m idle-reclaim cooldown is too long. Waits for tagger Ready.
-- `tag-down` — park the tagger immediately so the worker can bind.
-- `tag-up` — warm the tagger without waiting for readiness.
+  30m idle-reclaim cooldown is too long. Does not touch the suspend state.
+
+The automatic reclaim (`swapPolicy: reclaim-down`, 30m idle) still parks
+the tagger on its own. While `llmkube-models` is suspended, Renovate bumps
+to model manifests wait — run `tag-up` when done.
 
 ## First-boot setup (one-time)
 

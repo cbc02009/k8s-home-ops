@@ -2,15 +2,18 @@ set default-list
 set quiet := true
 set shell := ['bash', '-euo', 'pipefail', '-c']
 
-[doc('Force the GPU swap: warm imgtagger now, preempting the SwarmUI worker (use when the 30m reclaim cooldown is too long)')]
+[doc('Warm imgtagger now, preempting the worker; no-op when already warm')]
 force-swap:
   kubectl scale inferenceservice imgtagger -n llm --replicas=1
   kubectl wait --for=condition=Ready inferenceservice/imgtagger -n llm --timeout=10m
 
-[doc('Release the GPU: park imgtagger immediately so the swarmui-backend worker can bind')]
+[doc('Park imgtagger so the worker can bind: suspend llmkube-models, then write replicas 0 + the pool drained mark in one patch. A bare kubectl scale to 0 is reverted by the pool, which reads an unmarked zeroed resident as broken and warms it back')]
 tag-down:
-  kubectl scale inferenceservice imgtagger -n llm --replicas=0
+  flux suspend kustomization llmkube-models -n llm
+  kubectl patch inferenceservice imgtagger -n llm --type=merge -p '{"metadata":{"annotations":{"inference.llmkube.dev/modelpool-drained":"true"}},"spec":{"replicas":0}}'
 
-[doc('Warm imgtagger for tagging (same as force-swap, without waiting for readiness)')]
+[doc('Warm imgtagger (the pool clears the drained mark), wait for Ready, then resume llmkube-models')]
 tag-up:
   kubectl scale inferenceservice imgtagger -n llm --replicas=1
+  kubectl wait --for=condition=Ready inferenceservice/imgtagger -n llm --timeout=10m
+  flux resume kustomization llmkube-models -n llm
