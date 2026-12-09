@@ -7,7 +7,10 @@ metadata:
   name: outline
 spec:
   allowPrivateEndpoint: true
-  remoteUrl: http://outline.llm.svc.cluster.local:3000/mcp
+  # Outline validates the Host header against its configured URL and answers
+  # bare 405s to any other Host — the service DNS name never works. Route via
+  # the envoy-internal ingress hostname instead (see wiki-apps-mcp reference).
+  remoteUrl: https://outline.ctec.run/mcp
   transport: streamable-http
   groupRef:
     name: mcp-tools-dev
