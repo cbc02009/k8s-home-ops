@@ -1,75 +1,46 @@
 # SwarmUI
 
-ComfyUI frontend for image generation, running in the `llm` namespace. It is the
-interactive GPU consumer paired with the local LLM stack (`llmkube`,
-`imgtagger`).
+ComfyUI frontend for image generation, split into two pods in the `llm`
+namespace. Design + lifecycle:
+`docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI`
 
-## GPU pre-emption
-
-`mayne` is the single dGPU worker and exposes exactly one `nvidia.com/gpu`
-(never time-sliced), so only one heavy GPU workload can run at a time. The two
-share the card via Kubernetes `PriorityClass` pre-emption, one-way:
-
-| Workload | PriorityClass | value |
+| Pod | Role | GPU |
 |---|---|---|
-| swarmui | `gpu-interactive` | `1000` |
-| imgtagger (and other llmkube pods) | `gpu-preemptible` | `-100` |
+| `swarmui` (this app) | UI + queue + route (`swarmui.ctec.run`); always up, `replicas: 1` | none |
+| `swarmui-backend` (sibling app) | execution worker dispatched via a `Swarm-API-Backend` registration | `nvidia.com/gpu: 1`, `gpu-burst` (500) |
+| `imgtagger` (llmkube) | tag bursts | `gpu-interactive` (1000), preempts the worker |
 
-Because only swarmui requests the GPU at priority `1000`, scaling it up makes
-the scheduler evict the lower-priority LLM pod; scaling it back down lets the
-LLM's pending pod rebind to the freed GPU. **You never scale the LLM stack
-yourself** — its replicas are owned by the `llmkube-models` Kustomization
-(`prune: true`) and the nvidia ModelPool, which would revert any manual change.
+The dGPU is arbitrated by priority classes plus the nvidia ModelPool's
+`swapPolicy: reclaim-down` (parks imgtagger after 30m idle; warms it on the
+next request through the nvidia router). The queue lives in this pod, which
+never restarts during a GPU handoff — so **prompts can be queued while a
+tag burst holds the GPU**, and they drain when the worker rebinds.
 
-## Current state
+## Manual override
 
-swarmui is committed **parked**:
+`just swarm <recipe>` drives the imgtagger InferenceService directly —
+manual scales are honored by the nvidia ModelPool as external slot
+requests (never reverted):
 
-- `replicas: 0` — consumes nothing, so it can never steal the GPU by accident
-- `nvidia.com/gpu: 1` request + limit and `runtimeClassName: nvidia` in place,
-  so the *next* time it is scaled up it pre-empts the LLM
-- `kubernetes/apps/llm/kustomization.yaml` lists `./swarmui/ks.yaml` (enabled)
-- the `swarmui` PVC (20Gi, `ceph-block`) plus backup/restore is supplied by the
-  `kopiur` component the Kustomization depends on
+- `force-swap` — warm the tagger now, preempting the worker; for when the
+  30m idle-reclaim cooldown is too long. Waits for tagger Ready.
+- `tag-down` — park the tagger immediately so the worker can bind.
+- `tag-up` — warm the tagger without waiting for readiness.
 
-## Per-session workflow
+## Post-apply setup (one-time)
 
-Run `just swarm up` / `just swarm down` from the repo root (the module is
-`mod.just` next to this file; `up` blocks until the rollout is Ready,
-`down` returns as soon as the scale lands). The raw commands, for reference:
+1. Port-forward the **worker** once and run its installer (see
+   `../swarmui-backend/README.md`).
+2. Server → Backends in this UI: disable the local ComfyUI backend, add a
+   `Swarm-API-Backend` → `http://swarmui-backend.llm.svc.cluster.local:7801`.
+3. Test generation from this UI; confirm it lands in the NFS Output.
 
-```bash
-# 1. stop the Flux Helm controller so it can't revert our manual scale
-flux suspend helmrelease swarmui -n llm
+## Alerting
 
-# 2. bring swarmui up -> scheduler evicts imgtagger (-100) for swarmui (1000)
-kubectl scale deployment swarmui -n llm --replicas=1
-# 2b. optional: block until the SwarmUI pod is Ready
-kubectl rollout status deployment swarmui -n llm
-
-# 3. ...generate images...
-
-# 4. free the GPU -> 27B's pending pod auto-schedules on the freed GPU
-kubectl scale deployment swarmui -n llm --replicas=0
-
-# 5. hand it back to Flux (it stays parked at 0)
-flux resume helmrelease swarmui -n llm
-```
-
-### Why suspend the HelmRelease, not the Kustomization
-
-The object that owns this Deployment's replica count is the **Flux HelmRelease**
-(`swarmui`), reconciled by the Helm controller — that is the object that would
-revert a `kubectl scale`. Suspending the `swarmui` **Kustomization** only stops
-git → HelmRelease sync and does *not* stop the Helm controller's replica
-drift fix, so a suspend there is not enough.
-
-## What to expect
-
-- The LLM is down for the whole swarmui session: `imgtagger` goes down the
-  moment swarmui's pod binds.
-- On release, the tagger reloads from the shared cache — a minute or two. Plan the
-  session so you are not ping-ponging the GPU back and forth.
+`SwarmUIActive` (prometheusrule.yaml) watches `deployment=swarmui-backend`
+(the GPU holder) and routes to null + inhibits the imgtagger down-family
+while the worker is up — a parked tagger is intentional. It resolves when
+a tag burst evicts the worker.
 
 ## Data volume and the ownership guard
 
@@ -77,9 +48,11 @@ The SwarmUI image's entrypoint (upstream `launch-standard-docker.sh`) prints
 "Detected folder ownership issue" and exits without launching when
 `/SwarmUI/dlbackend` is root-owned — a guard left over from the image running
 as root inside the container. The four `subPath` directories on the `swarmui`
-PVC are created by the kubelet as root, and the pod's `fsGroup` is not applied
-to subPath subdirectories, so a `fix-perms` init container (runs as root, the
-image's own `fixch` repair) chowns those four subPaths to the app's uid/gid
-before every pod start. The NFS `output`/`models` mounts are *not* chowned:
+PVC (20Gi, `ceph-block`, kopiur snapshots/restore) are created by the kubelet
+as root, and the pod's `fsGroup` is not applied to subPath subdirectories, so
+a `fix-perms` init container (runs as root, the image's own `fixch` repair)
+chowns those four subPaths to the app's uid/gid before every pod start. The
+NFS `output`/`models` mounts are *not* chowned:
 `/mnt/smoltank/swarmui/{output,models}` on `shana` must be owned by (or
-writable by) uid 1000, or SwarmUI will not be able to save its images.
+writable by) uid 1000, or SwarmUI will not be able to save its images. The
+worker app carries the identical guard on its own PVC.

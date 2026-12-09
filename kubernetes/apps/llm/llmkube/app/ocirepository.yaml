@@ -10,5 +10,11 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 0.10.17
+    # 0.11.0 introduces ModelPool swapPolicy reclaim-down (release the GPU
+    # slot to zero on member idle) — the parking primitive behind the
+    # swarmui GPU split (see ../swarmui-backend). 0.10.17 (the previous pin)
+    # only knows sticky|reclaim and would reject the pool manifest. No
+    # breaking changes to Model/InferenceService/ModelPool/ModelRouter
+    # fields in use (v0.10.17...v0.11.0 type diff reviewed 2026-12-09).
+    tag: 0.11.0
   url: oci://ghcr.io/home-operations/charts-mirror/llmkube

@@ -2,13 +2,15 @@ set default-list
 set quiet := true
 set shell := ['bash', '-euo', 'pipefail', '-c']
 
-[doc('Take the dGPU for image generation: suspend Flux, scale SwarmUI to 1, preempt the LLM pod, block until Ready')]
-up:
-  flux suspend helmrelease swarmui -n llm
-  kubectl scale deployment swarmui -n llm --replicas=1
-  kubectl rollout status deployment swarmui -n llm
+[doc('Force the GPU swap: warm imgtagger now, preempting the SwarmUI worker (use when the 30m reclaim cooldown is too long)')]
+force-swap:
+  kubectl scale inferenceservice imgtagger -n llm --replicas=1
+  kubectl wait --for=condition=Ready inferenceservice/imgtagger -n llm --timeout=10m
 
-[doc('Hand the dGPU back: scale SwarmUI to 0, let the LLM pod rebind, resume Flux')]
-down:
-  kubectl scale deployment swarmui -n llm --replicas=0
-  flux resume helmrelease swarmui -n llm
+[doc('Release the GPU: park imgtagger immediately so the swarmui-backend worker can bind')]
+tag-down:
+  kubectl scale inferenceservice imgtagger -n llm --replicas=0
+
+[doc('Warm imgtagger for tagging (same as force-swap, without waiting for readiness)')]
+tag-up:
+  kubectl scale inferenceservice imgtagger -n llm --replicas=1

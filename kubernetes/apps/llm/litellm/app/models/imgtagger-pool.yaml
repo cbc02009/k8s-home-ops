@@ -1,20 +1,8 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # The image-prompt tagging lane: the abliterated Qwen3-VL-8B llama.cpp rung
-# on the dGPU (the nvidia ModelPool default). Scoped to the imgtags virtual
-# key only; prompt2tags reaches it as --local. The 300s timeout covers the
-# first hit after a SwarmUI session (pod reloads while the GPU frees).
-# Renamed imgtagger -> imgtagger-pool (2026-12-03): pools are the unit the
-# router's fallback map keys on, and this lane must NEVER fall back to a
-# cloud model - deliberately absent from the fallbacks map, and the
-# deployment also sets disable_fallbacks + num_retries: 0 so even a future
-# default_fallbacks can't leak it; a context/availability failure surfaces
-# to the caller as an error. Registration notes: maxInputTokens 8192
-# mirrors the InferenceService contextSize (--ctx-size 8192); without it
-# litellm guessed a 2048 window from maxOutputTokens and rejected vision
-# requests (~2090 input tokens) with ContextWindowExceededError.
-# supportsVision advertises the mmproj rung; upstream alias stays
-# `imgtagger` (the pod's --extraArg --alias), only the router group is
-# named imgtagger-pool.
+# on the dGPU. Scoped to the imgtags virtual key only; prompt2tags reaches
+# it as --local. The 300s timeout covers a cold start after the nvidia pool
+# parks the tagger. docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

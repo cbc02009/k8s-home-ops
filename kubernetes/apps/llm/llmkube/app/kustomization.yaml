@@ -9,5 +9,6 @@ resources:
   - ./llmkube-mayne-cache.yaml
   - ./llmkube-model-cache.yaml
   - ./priorityclass.yaml
+  - ./priorityclass-gpu-burst.yaml
   - ./priorityclass-gpu-interactive.yaml
   - ./resourceclaim.yaml

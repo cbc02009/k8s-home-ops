@@ -1,12 +1,8 @@
 ---
-# The nvidia dGPU slot. imgtagger (abliterated Qwen3-14B GGUF via llama.cpp)
-# is the sole member and pool default (always resident), replacing the
-# retired qwen3.8-27b vLLM deployment (decommissioned 2026-12-03: chat,
-# classifier and pool roles had already moved cloud-only; the slot now
-# serves the image-prompt tagging lane). strata-fn, the former second
-# member, was decommissioned 2026-11-12 — its vision role moved to the
-# workhorse-pool cloud vision rungs. The pool and router remain: litellm's
-# imgtagger model fronts the nvidia-router-proxy Service this router serves.
+# The nvidia dGPU slot: sole member imgtagger. reclaim-down parks the tagger
+# after reclaimAfter idle (the pool owns spec.replicas) and re-warms it on
+# the next request through the router; gpu-interactive priority evicts the
+# swarmui-backend worker. docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelPool
 metadata:
@@ -15,10 +11,9 @@ spec:
   nodeSelector:
     topology.kubernetes.io: dgpu
   gpu: 1
-  swapPolicy: reclaim
+  swapPolicy: reclaim-down
   swapBudget: 240s
-  default: imgtagger
-  reclaimAfter: 5m
+  reclaimAfter: 30m
   members:
     - inferenceServiceRef:
         name: imgtagger

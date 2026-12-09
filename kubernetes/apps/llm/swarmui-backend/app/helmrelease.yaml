@@ -1,0 +1,109 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+# docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app swarmui-backend
+  namespace: llm
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  dependsOn: []
+  interval: 1h
+  values:
+    defaultPodOptions:
+      # gpu-burst (500) < imgtagger's gpu-interactive (1000): the worker is
+      # the default GPU holder whenever the tagger is parked and sits
+      # Pending through a tag burst. Never manually scaled.
+      # docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+      priorityClassName: gpu-burst
+      runtimeClassName: nvidia
+    controllers:
+      swarmui-backend:
+        replicas: 1
+        annotations:
+          reloader.stakater.com/auto: "true"
+        # The image's entrypoint exits without launching if /SwarmUI/dlbackend
+        # is root-owned; the PVC's subPath dirs are kubelet-created as root, so
+        # this init (the image's own `fixch` repair) chowns them pre-start.
+        initContainers:
+          fix-perms:
+            image:
+              repository: ghcr.io/cbc02009/swarmui
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+            command:
+              - chown
+              - -R
+              - "${APP_UID}:${APP_GID}"
+              - /SwarmUI/dlbackend
+              - /SwarmUI/Data
+              - /SwarmUI/src/BuiltinExtensions/ComfyUIBackend/DLNodes
+              - /SwarmUI/src/BuiltinExtensions/ComfyUIBackend/CustomWorkflows
+            securityContext:
+              runAsUser: 0
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: "3"
+                memory: 8Gi
+        pod:
+          securityContext:
+            runAsUser: ${APP_UID}
+            runAsGroup: ${APP_GID}
+            fsGroup: ${APP_GID}
+            fsGroupChangePolicy: "OnRootMismatch"
+          nodeSelector:
+            topology.kubernetes.io: "dgpu"
+          tolerations:
+            - key: llm-workload
+              operator: Exists
+              effect: NoSchedule
+        containers:
+          app:
+            image:
+              repository: ghcr.io/cbc02009/swarmui
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+            env:
+              TZ: ${CONFIG_TZ}
+            resources:
+              requests:
+                cpu: 500m
+                memory: 10.5Gi
+                nvidia.com/gpu: 1
+              limits:
+                memory: 22.5Gi
+                nvidia.com/gpu: 1
+    service:
+      app:
+        controller: swarmui-backend
+        ports:
+          http:
+            port: &port 7801
+    persistence:
+      data:
+        existingClaim: "{{ .Release.Name }}"
+        globalMounts:
+          - path: /SwarmUI/Data
+            subPath: data
+          - path: /SwarmUI/dlbackend
+            subPath: dlbackend
+          - path: /SwarmUI/src/BuiltinExtensions/ComfyUIBackend/DLNodes
+            subPath: dlnodes
+          - path: /SwarmUI/src/BuiltinExtensions/ComfyUIBackend/CustomWorkflows
+            subPath: workflows
+      output:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/swarmui/output
+        globalMounts:
+          - path: /SwarmUI/Output
+      models:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/swarmui/models
+        globalMounts:
+          - path: /SwarmUI/Models

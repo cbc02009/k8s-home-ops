@@ -1,38 +1,15 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp
-# on the dGPU. Qwen3-VL-8B is the vision-capable sibling of the retired
-# Qwen3-14B-abliterated text model (same huihui abliteration lineage plus a
-# ViT projector, so prompt2tags can ground tags in a sample image);
-# llama-server stages it via --mmproj and `jinja: true` below is required
-# for the Qwen3-VL chat template. Budget on mayne's 24 GB whole GPU: Q6_K
-# weights 6.7 GB + mmproj-F16 1.2 GB + KV 2.4 GB (16384 total ctx) ~= 10.3
-# GB - more headroom than the 14B text model it replaced (12.1 GB + 5.2 GB
-# KV). Primary: huihui-ai/Huihui-Qwen3-VL-8B-Instruct-abliterated (the
-# vision encoder carries no refusals). Source: noctrex's GGUF mirror in the
-# hf://<org>/<repo> REPO form - with spec.mmproj set, llmkube switches to
-# multi-file staging, which requires a REPO source plus spec.files naming
-# the primary model; a single-file .../resolve/main/<file>.gguf URL fails
-# the file-set validator ("invalid huggingface.co URL", InvalidFileSet) -
-# that is what bit #6302/#6303, not an "internal dot in the filename"
-# (the operator never parses filenames). noctrex ships mmproj as F16 only
-# (no Q8_0). Fallback (no Heretic-process VL exists - abliteration is
-# text-only): abliterated Qwen2.5-VL-7B with its own mmproj - swap source,
-# files, and mmproj together, same hf:// repo + spec.files form, copying
-# exact filenames from that repo's file list.
-
+# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp on
+# the dGPU. REPO source (multi-file staging) is required because spec.mmproj
+# is set. docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
   name: imgtagger
 spec:
-  # REPO source (multi-file staging) - required because spec.mmproj is set.
   source: hf://noctrex/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF
-  # Primary model file: files[0] is what llama-server gets as --model,
-  # staged from the source repo by exact relative path.
   files:
     - Huihui-Qwen3-VL-8B-Instruct-abliterated-Q6_K.gguf
-  # Vision/multimodal projector staged from the same repo; setting mmproj
-  # is what forces the repo-source + spec.files form.
   mmproj: mmproj-F16.gguf
   format: gguf
   quantization: Q6_K
@@ -57,26 +34,26 @@ spec:
   image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:748b8561f64c23e7314af553d51d072831822e4856c75abac3647e5988fdb366
   rolloutPolicy:
     waitForIdle: true
-    idleTimeoutSeconds: 86400
+    # 1800s matches the nvidia ModelPool's reclaimAfter — the pool parks the
+    # tagger after this idle window, freeing the GPU for the worker.
+    idleTimeoutSeconds: 1800
   replicas: 1
   priority: normal
-  priorityClassName: gpu-preemptible
+  # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst,
+  # 500). The nvidia ModelPool owns spec.replicas; manual scale is honored
+  # as an external slot request.
+  priorityClassName: gpu-interactive
   runtimeClassName: nvidia
   nodeSelector:
     topology.kubernetes.io: dgpu
-  # llama.cpp splits --ctx-size across --parallel slots; each slot must
-  # hold image tokens (the VL rung grounds on >= 1024 image tokens) + the
-  # story prompt + up to 2048 output tokens ~= 4138. The old 8192 ctx x 4
-  # slots gave 2048/slot and llama-server rejected the 2090-token vision
-  # request outright. 16384 total across 2 slots gives 8192/slot; the
-  # tagger is a single-consumer lane, so halving slots is the cheaper dial
-  # than doubling per-slot KV.
+  # 16384 ctx across 2 parallel slots = 8192/slot: each slot must hold image
+  # tokens + the story prompt + up to 2048 output tokens (2090-token vision
+  # requests were rejected at 2048/slot).
   contextSize: 16384
   parallelSlots: 2
   batchSize: 2048
   uBatchSize: 2048
-  # mayne carries the llm-workload NoSchedule taint; without this the pod
-  # matches the node selector but never schedules there.
+  # mayne carries the llm-workload NoSchedule taint.
   tolerations:
     - key: llm-workload
       operator: Exists
