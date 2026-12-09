@@ -1,27 +1,21 @@
 # talos/ — Talos Linux machine configs
 
-Cluster `home-ops` (API server `https://k8s.internal:6443`): `uiharu`/`miri`/`sakura` = control-plane (10.0.2.10–12), `mayne` = worker with dGPU (10.0.2.13).
+Cluster `home-ops` (`https://k8s.internal:6443`): `uiharu`/`miri`/`sakura` control-plane
+(10.0.2.10–12), `mayne` worker with dGPU (10.0.2.13). Rendered by topf from `topf.yaml`,
+`schematics/` and `patches/`, with secrets in `secrets.sops.yaml`.
 
-## Sources of truth (topf)
+## Full agent guide
 
-- `topf.yaml` — the topf cluster definition: Talos and Kubernetes versions (Renovate-managed via `# renovate: datasource=docker depName=...` directives), node list with IPs/roles, `patchesDir: patches`, `secretsPath: secrets.sops.yaml`, and per-node `schematicId: "@schematics/<file>.yaml"`.
-- `schematics/` — Talos Factory schematic requests (base image extensions): `control-plane.yaml` (Intel iGPU, ucode, nfsrahead, ...) and `mayne.yaml` (NVIDIA open kernel modules + container toolkit). topf resolves `@schematics/<file>.yaml` into a factory ID at render time; `just talos download-image <version> [node]` POSTs the same file to the factory to mint its ID.
-- `patches/` — machine config patches, layered: `all/` (every node) → `control-plane/` / `worker/` (by role) → `node/<hostname>/` (per-host: volumes, network, install, kernel modules).
-- `secrets.sops.yaml` — age-encrypted (user key only), decrypted by topf.
+The topf source-of-truth layout, schematic handling, patch layers, operations and the
+add-a-node procedure live in Wikindie: `docs: wikindie Homelab/k8s-home-ops/Agents`
+(section `talos/`).
 
-## Gitignored — never commit or echo
+## Rules that always apply
 
-- `output/` — rendered per-node machine configs (contain secrets).
-- `talosconfig` — topf-generated client config with an admin private key.
-
-## Operations
-
-- Render: `topf` (produces `output/<node>.yaml`; schematic IDs are resolved from `@schematics/<file>.yaml`).
-- `just talos apply-node <node> [args]` — `talosctl apply-config` (add `--insecure` on first-ever apply).
-- `just talos reboot-node <node>`, `upgrade-node <node>`, `upgrade-k8s <version>` (both confirm before acting).
-- `just talos download-image <version> [node]` — fetches the factory ISO for the node's schematic (defaults to `control-plane.yaml`, `mayne` uses `mayne.yaml`).
-- **Destructive:** `just talos reset-node <node>` / `reset-cluster` wipe node system state. Only with an explicit, current instruction from the user.
-
-## Gotchas
-
-- Adding a node: add it to `topf.yaml` (`nodes:`), create `patches/node/<hostname>/` (copy from an existing host of the same role), and a schematic if it needs different base extensions.
+- **Never commit or echo `output/` or `talosconfig`** — rendered machine configs contain
+  secrets and `talosconfig` carries an admin private key.
+- **Destructive:** `just talos reset-node <node>` / `reset-cluster` wipe node system state.
+  Only with an explicit, current instruction from the user.
+- Talos/Kubernetes versions are Renovate-managed via `# renovate:` directives — do not
+  hand-edit them.
+- `apply-node` needs `--insecure` on a node's first-ever apply.
