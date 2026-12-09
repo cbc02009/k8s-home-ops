@@ -24,9 +24,9 @@ locals {
 
 module "clusterops_user" {
   source     = "./modules/service_user"
-  username   = "clusterops"
+  username   = "clusterops-agent"
   name       = "Cluster Ops (agent)"
-  email      = "clusterops@ctec.run"
+  email      = "clusterops-agent@ctec.run"
   password   = module.secret_outline.fields["clusterops_password"]
   groups     = [authentik_group.users.id]
   attributes = jsonencode({ agent = true })
@@ -36,9 +36,9 @@ module "outline_agent_users" {
   source   = "./modules/service_user"
   for_each = toset(local.outline_agents)
 
-  username   = each.key
+  username   = "${each.key}-agent"
   name       = "${title(each.key)} (agent)"
-  email      = "${each.key}@ctec.run"
+  email      = "${each.key}-agent@ctec.run"
   password   = module.secret_outline.fields["clusterops_password"]
   groups     = [authentik_group.users.id]
   attributes = jsonencode({ agent = true })
