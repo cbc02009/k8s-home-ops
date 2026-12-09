@@ -6,8 +6,8 @@ root Kustomization is `flux/cluster/ks.yaml` (`cluster-apps`).
 ## Full agent guide
 
 Layout, `ks.yaml` conventions, the "adding a new app" procedure, chart/image rules and
-gotchas live in Wikindie: `Homelab/k8s-home-ops/Agents` (section `kubernetes/`).
-Read it before adding or restructuring an app.
+gotchas live in Wikindie: `docs: wikindie Homelab/k8s-home-ops/Agents` (section
+`kubernetes/`). Read it before adding or restructuring an app.
 
 ## Rules that always apply
 

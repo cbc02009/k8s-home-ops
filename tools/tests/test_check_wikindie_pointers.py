@@ -217,7 +217,7 @@ def main() -> int:
             result = run(root, url, key=None)
             check("missing key exits 2", result.returncode == 2, f"rc={result.returncode}")
 
-        # 5. Bad URL -> exit 1 (unresolvable counts as dead, not a crash).
+        # 5. Bad URL -> exit 1 (unresolvable is UNVERIFIED, not a dead verdict, and not a crash).
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             write(root, "AGENTS.md", "# docs: wikindie Homelab/k8s-home-ops/Agents\n")
