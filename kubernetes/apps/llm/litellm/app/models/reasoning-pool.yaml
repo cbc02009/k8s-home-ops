@@ -6,11 +6,24 @@
 #
 # Every opencode_go rung draws from the ONE shared $240 Go Plus allowance;
 # the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),
-# NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, glm-5.3 0.60x,
-# mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash
-# 3.00x, gpt-6-luna 4.00x. Off-peak landmines on record: gemini's 2x
-# multiplier, deepseek's off-peak pricing (rates on the cheap-pool direct
-# rung).
+# NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, minimax-m4
+# 4.00x, mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x,
+# minimax-m3.1-flash 3.00x, gpt-6-luna 4.00x. Off-peak landmines on record:
+# gemini's 2x multiplier, deepseek's off-peak pricing (rates on the
+# cheap-pool direct rung).
+#
+# 2026-12-06 eval cycle (bench-1206 promotions): minimax-m4 PROMOTED to
+# order 1 w1 - best registry score of the cycle (0.929 reg / 0.969 code, the
+# ONLY lane with zero length-caps and zero empty answers), independently
+# corroborated (AA Intelligence Index 47 = top of the class, AA
+# Terminal-Bench 4.1 56.1%, ~$1.74/task). The opencode_go/glm-5.3 rung was
+# REMOVED in the same cycle: its 2026-11-22 record (reg 0.929, p50 14.4s) is
+# NOT reproducible - 12-06 re-runs at the record's own 16k cap scored reg
+# 0.071 with 10 cap-runnaways (0.357 at 32k), i.e. an upstream regression.
+# Its code lane is intact (1.00), so the implementation/workhorse ladders
+# keep it; the zai-paygo order-3 rung below still serves the same model id
+# from the prepaid wallet (billing-driven, the user's burn-down call), but
+# long-context overflow now lands on the regressed model - flagged.
 #
 # Ladder (order is a priority FILTER: only the lowest healthy level is
 # eligible; weight splits traffic WITHIN a level. A 429 puts a rung in the
@@ -22,9 +35,14 @@
 #     drains non-rolling weekly credits before they expire (a dried window
 #     429s, cools 300s, and the Go rungs carry on). The coding endpoint's
 #     training/retention terms differ from OpenCode Go's no-training pool.
-#   Order 2 - glm-5.3 (w1: best registry score 0.929 at the lowest 0.60x
-#     burn; latency p50 14.4s / p90 93.1s accepted for second-wave
-#     overflow), deepseek-v4.1-flash (w2: KEPT below the primaries - on
+#     minimax-m4 (w1, promoted 2026-12-06): the quality primary - one of
+#     three equal-weight order-1 rungs, so the 4.00x-burn rung carries a
+#     third of the tier while the flash primaries keep the other two
+#     thirds (the tier mix is what bounds the expensive rung's share).
+#   Order 2 - [glm-5.3 slot VACATED 2026-12-06: upstream regression, its
+#     0.929 record not reproducible - see the cycle note above; the
+#     cheap-overflow role rotates to the remaining rungs]
+#     deepseek-v4.1-flash (w2: KEPT below the primaries - on
 #     multi-hop/whole-scan aggregation it runs hidden reasoning to its
 #     2048-token ceiling and returns 200 with EMPTY content, a silent
 #     failure the 429/5xx failover cannot see), mimo-v2.6-flash (w2: the
@@ -33,7 +51,8 @@
 #     price, same latency, on a lane ~93% cache-read), gpt-6-luna (w1: the
 #     fast lane, p50 ~2s; on the cached mix pooled cost ~$0.12/1M input is
 #     burn-neutral-or-better; NEVER scored on the 23-task deterministic
-#     bench - bench before any order-1 promotion).
+#     bench - bench before any order-1 promotion). Tier mix 2/2/2/1 of a
+#     weight-7 total.
 #   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, maxpar 1): flagship
 #     NON-flash on the user's prepaid usage-bundle wallet (1P item zai,
 #     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
@@ -52,46 +71,46 @@
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
-# registry score of the five-lane suite (0.929 vs m3's 0.500; suite history
-# in eval-candidates.yaml) at 0.60x burn - effective $0.84/$2.64 per 1M vs
-# m3's $0.40/$1.60 - winning the equal-or-lower-effective-cost gate on BOTH
-# axes. Latency is the accepted trade: p50 14.4s / p90 93.1s (one reasoning
-# runaway capped at 16k out) vs m3's 2.1s/4.0s - acceptable for an order-2
-# overflow rung; the order-1 primaries and luna's fast lane stay the latency
-# paths.
+# Order-1 primary (2026-12-06 bench-cycle promotion): 0.929 reg / 0.969 code
+# on the 61.6k-ctx suite, the ONLY lane with zero length-caps and zero empty
+# answers (glm-5.4: 5 caps, step-5: 2, glm-5.3: 8 - all silent-failure
+# class). Independent corroboration: AA Intelligence Index 47 (top of the
+# cycle's class), AA Terminal-Bench 4.1 56.1%, ~$1.74/task. cap 60 -> 4.00x
+# burn, effective $3.20/$12.40 per 1M (cache $0.20) - the priciest order-1
+# rung on the output axis; w1 co-primary (a third of the tier's order-1
+# weight) bounds the exposure. Latency p50 98.1s / p90 152.7s in-bench: the
+# slowest primary, accepted for quality on the hardest tier. Catalog
+# caveats verified in-bench: effort_updates FALSE (reasoning_effort inert -
+# fixed effort-max serving, the token burn is intrinsic);
+# temperature/top_p accepted-but-ignored despite the catalog claiming
+# unsupported.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: reasoning-pool-glm-5.3
+  name: reasoning-pool-minimax-m4
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: reasoning-pool
   proxyRef: litellm
   params:
-    model: opencode_go/glm-5.3
+    model: opencode_go/minimax-m4
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      # Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
-      # registry score of the five-lane suite (0.929 vs m3's 0.500; suite
-      # history in the eval-candidates cycle log) at 0.60x burn. Latency is
-      # the accepted trade (p50 14.4s / p90 93.1s) - the order-1 primaries
-      # and luna stay the latency paths.
-      order: 2
+      order: 1
       weight: 1
       max_parallel_requests: 2
   info:
     mode: chat
     maxInputTokens: 1000000
-    maxOutputTokens: 131072
+    maxOutputTokens: 262144
     supportsFunctionCalling: true
-    supportsVision: false
+    supportsVision: true
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 1.4e-06
-      output_cost_per_token: 4.4e-06
-      cache_read_input_token_cost: 2.6e-07
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -308,11 +327,17 @@ spec:
 # Order 3, w1, maxpar 1: glm-5.3 NON-flash via the NORMAL z.ai API - the
 # user's prepaid usage-bundle wallet (1P zai/paygo_api_key -> env
 # zai_paygo_api_key), not the coding-plan endpoint, not the plan quota, not
-# the Go pool. Same model id as the production-proven opencode_go/glm-5.3
-# rung (bench reg 0.929, seed 4224), so no bench was required; the billing
-# path was probed via its eval lane in the 12-05 cycle (bundle billing
-# verified 200, $0.36 draw). The finite wallet self-limits: on exhaustion
-# the rung 402s -> cooldown -> the global fallback chain carries it.
+# the Go pool. Same model id as the opencode_go/glm-5.3 rung REMOVED
+# 2026-12-06: upstream regression - the 11-22 reg-0.929 record is not
+# reproducible (reg 0.071 with 10 cap-runnaways at the record's own 16k cap,
+# 0.357 at 32k), but the CODE lane is intact (1.00), so glm-5.3 stays fit
+# for the short-context/coding overflow this wallet rung mostly serves. Kept
+# as PREPAID billing overflow (burn-down of the expiring wallet is wanted);
+# its long-context overflow quality is degraded until upstream reverts -
+# flagged, not bench-gated. The billing path was probed via its eval lane in
+# the 12-05 cycle (bundle billing verified 200, $0.36 draw). The finite
+# wallet self-limits: on exhaustion the rung 402s -> cooldown -> the global
+# fallback chain carries it.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
