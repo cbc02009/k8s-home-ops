@@ -82,7 +82,15 @@ spec:
                 drop:
                   - ALL
 
+    # The SA comes from rbac.yaml (kustomize-owned, with the imgtagger scaler
+    # Role); letting the chart mint its own would collide on the name.
+    global:
+      createDefaultServiceAccount: false
+
     defaultPodOptions:
+      # app-template defaults this off at pod level; gpuscale needs the token
+      # mounted to scale the imgtagger isvc (repo precedent: alert-triage).
+      automountServiceAccountToken: true
       securityContext:
         fsGroup: 568
         fsGroupChangePolicy: "OnRootMismatch"
