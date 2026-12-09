@@ -87,6 +87,25 @@ module "secret_mealie" {
   item   = "mealie"
 }
 
+# Service account the agents sign into (OIDC username/password) to mint
+# Outline API keys. Password lives in the same-named 1Password item.
+resource "authentik_user" "svc_agents" {
+  username   = "svc-agents"
+  name       = "Agents (service)"
+  email      = "svc-agents@ctec.run"
+  path       = "agents"
+  type       = "internal"
+  password   = module.secret_svc_agents.fields["password"]
+  groups     = [authentik_group.users.id]
+  attributes = jsonencode({ agent = true })
+}
+
+module "secret_svc_agents" {
+  source = "./modules/1password-item"
+  vault  = "k8s-home-ops"
+  item   = "svc-agents"
+}
+
 module "secret_openwebui" {
   source = "./modules/1password-item"
   vault  = "k8s-home-ops"
