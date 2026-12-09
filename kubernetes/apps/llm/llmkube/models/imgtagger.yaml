@@ -40,8 +40,9 @@ spec:
   replicas: 1
   priority: normal
   # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst,
-  # 500). The nvidia ModelPool owns spec.replicas; manual scale is honored
-  # as an external slot request.
+  # 500). The pool owns spec.replicas: scale-ups are slot requests, bare
+  # scale-downs are reverted; parks go through the modelpool-drained
+  # annotation + replicas 0 (just swarm tag-down).
   priorityClassName: gpu-interactive
   runtimeClassName: nvidia
   nodeSelector:
