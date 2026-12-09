@@ -36,7 +36,7 @@ spec:
               # Baked by idea-forge/container-images from the prompt2tags
               # commit below; bump = VERSION commit there. Entry point is
               # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
-              tag: ccf802ef2526f3824e71faae8688bcdcc7b35ab2@sha256:435455c7450c95bfe8a2cac3a44cd57d5dde188b224bd2f08d32257a6fb98b7e
+              tag: 5db89ef6c6c19e6b44414e9aa9ee58eff5a5117d@sha256:f00f05aa6955d6fa596beb94003516bc0dc174903a6e1fca93a87b363c861a13
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake

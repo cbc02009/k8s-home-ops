@@ -15,8 +15,8 @@ PushSecret/ExternalSecret hop. `app/rbac.yaml` grants the serviceAccount
 subresource, nothing else.
 
 - Host: `prompt2tags.ctec.run` (envoy-internal gateway)
-- Image: `git.ctec.run/idea-forge/prompt2tags:ccf802ef…` (v2.9.3 — gpu-status
-  probes the worker lane, not the always-on central UI)
+- Image: `git.ctec.run/idea-forge/prompt2tags:5db89ef…` (v2.9.4 — history
+  groups the paragraphs of one send into a single card)
 - Keys via ExternalSecret: `litellm/imgtags_api_key`,
   `swarmui/settings_upload_token`, `prompt2tags/civitai_api_key`
 - History on a 1Gi kopiur PVC at `/data` (`P2T_HISTORY`)
