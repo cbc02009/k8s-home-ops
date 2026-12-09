@@ -16,6 +16,7 @@ resources:
   - ./llmkube/ks.yaml
   - ./memini/ks.yaml
   - ./open-webui/ks.yaml
+  - ./outline/ks.yaml
   - ./swarmui/ks.yaml
   - ./toolhive/ks.yaml
   - ./wikindie/ks.yaml
