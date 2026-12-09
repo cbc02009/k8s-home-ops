@@ -12,12 +12,14 @@ spec:
   groups:
     - name: cloudnative-pg.rules
       rules:
+        # 30m: immich's nightly integrity check holds one transaction for its whole pass (~10m);
+        # BackendsWaiting (>300s) still covers lock pileups
         - alert: LongRunningTransaction
           annotations:
-            description: Pod {{ $labels.pod }} is taking more than 5 minutes (300 seconds) for a query.
-            summary: A query is taking longer than 5 minutes.
+            description: Pod {{ $labels.pod }} has a transaction running for more than 30 minutes (1800 seconds).
+            summary: A transaction is running for longer than 30 minutes.
           expr: |-
-            cnpg_backends_max_tx_duration_seconds > 300
+            cnpg_backends_max_tx_duration_seconds > 1800
           for: 1m
           labels:
             severity: warning
