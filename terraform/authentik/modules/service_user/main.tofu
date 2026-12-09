@@ -52,7 +52,3 @@ resource "authentik_user" "service_user" {
 output "id" {
   value = authentik_user.service_user.id
 }
-
-output "uuid" {
-  value = authentik_user.service_user.uuid
-}
