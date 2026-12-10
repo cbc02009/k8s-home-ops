@@ -31,6 +31,33 @@ spec:
               - 1010 # shana:zfswrite
           terminationGracePeriodSeconds: 120
 
+        initContainers:
+          # The completion hook is a script the qBittorrent container shells
+          # out to, so it must exist on disk at start-up. Package it as an
+          # image (idea-forge/companion-hook, built from the tooling repo) and
+          # copy it onto a shared emptyDir here -- upstream qBittorrent stays
+          # the image that runs, and no shell lives in this manifest.
+          01-companion-hook:
+            image:
+              repository: git.ctec.run/idea-forge/companion-hook
+              tag: 5f93040ab0aafdac35e734b215ddc0a9b4400640@sha256:d43721626c226b314e42d4f70f681f5e304cad32440fa65a95dff8517fa84b3a
+            # The image's default command copies to /out; this deployment
+            # mounts the shared volume at /scripts instead (the path
+            # qBittorrent's saved autorun command calls).
+            command:
+              - sh
+              - -c
+              - cp /hook/companion-hook.sh /scripts/companion-hook.sh
+            securityContext:
+              runAsUser: 2000
+              runAsGroup: 2000
+              runAsNonRoot: true
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+
         containers:
           app:
             nameOverride: *app
@@ -41,6 +68,12 @@ spec:
               TZ: "America/New_York"
               UMASK: "002"
               QBITTORRENT__PORT: &port 8080
+              HOOK_QBTHISTORY: http://qbt-history.default.svc.cluster.local:8080
+              HOOK_QBTH_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: qbt-history
+                    key: API_TOKEN
             probes:
               liveness:
                 enabled: true
@@ -104,6 +137,10 @@ spec:
           qbittorrent:
             app:
               - path: /config
+      scripts:
+        type: emptyDir
+        globalMounts:
+          - path: /scripts
       media:
         type: nfs
         server: "shana.ctec.internal"
@@ -121,10 +158,3 @@ spec:
           qbittorrent:
             app:
               - path: /torrents
-      scripts:
-        type: configMap
-        name: qbittorrent-companion-hook
-        advancedMounts:
-          qbittorrent:
-            app:
-              - path: /scripts
