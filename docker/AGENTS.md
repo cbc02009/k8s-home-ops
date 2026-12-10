@@ -8,8 +8,8 @@ docker hosts, one **instance** per host: `truenas/` (TrueNAS SCALE box "shana", 
 ## Full agent guide
 
 How an instance works, the secret injection model, the full iot-pi bring-up (traefik,
-serial devices, mosquitto, Z-Wave JS UI) and host ports live in Wikindie:
-`docs: wikindie Homelab/k8s-home-ops/Agents` (section `docker/`).
+serial devices, mosquitto, Z-Wave JS UI) and host ports live in Outline:
+`docs: outline Homelab/k8s-home-ops/Agents` (section `docker/`).
 
 ## Rules that always apply
 

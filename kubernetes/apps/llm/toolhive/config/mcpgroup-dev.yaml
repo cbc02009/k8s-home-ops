@@ -5,4 +5,4 @@ kind: MCPGroup
 metadata:
   name: mcp-tools-dev
 spec:
-  description: Git, docs and reference MCP tools, served by mcp-gateway-dev (github, forgejo, mtg-mcp, context7, wikindie).
+  description: Git, docs and reference MCP tools, served by mcp-gateway-dev (github, forgejo, mtg-mcp, context7, outline).

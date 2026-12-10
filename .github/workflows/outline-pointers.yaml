@@ -1,0 +1,43 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Outline Pointers
+
+# Manifests and markdown point into Outline with `# docs: outline <path>`
+# comments. A pointer that outlives its document silently rots, so every PR and
+# a weekly sweep verify that each one still resolves.
+#
+# The toolhive MCP gateway is cluster-internal, so this job must run on the
+# in-cluster ARC runner. GitHub-hosted runners cannot reach it.
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: 0 6 * * 1
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Outline Pointers
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checker self-test
+        run: python3 tools/tests/test_check_outline_pointers.py
+
+      - name: Check pointers resolve
+        env:
+          OUTLINE_MCP_URL: http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+        run: python3 tools/check-outline-pointers.py

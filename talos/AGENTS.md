@@ -7,7 +7,7 @@ Cluster `home-ops` (`https://k8s.internal:6443`): `uiharu`/`miri`/`sakura` contr
 ## Full agent guide
 
 The topf source-of-truth layout, schematic handling, patch layers, operations and the
-add-a-node procedure live in Wikindie: `docs: wikindie Homelab/k8s-home-ops/Agents`
+add-a-node procedure live in Outline: `docs: outline Homelab/k8s-home-ops/Agents`
 (section `talos/`).
 
 ## Rules that always apply

@@ -6,7 +6,7 @@ root Kustomization is `flux/cluster/ks.yaml` (`cluster-apps`).
 ## Full agent guide
 
 Layout, `ks.yaml` conventions, the "adding a new app" procedure, chart/image rules and
-gotchas live in Wikindie: `docs: wikindie Homelab/k8s-home-ops/Agents` (section
+gotchas live in Outline: `docs: outline Homelab/k8s-home-ops/Agents` (section
 `kubernetes/`). Read it before adding or restructuring an app.
 
 ## Rules that always apply
@@ -26,5 +26,5 @@ gotchas live in Wikindie: `docs: wikindie Homelab/k8s-home-ops/Agents` (section
   flate test all --path kubernetes/flux/cluster --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml
   flate diff ks --path kubernetes/flux/cluster --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml
   ```
-- Long explanations belong in Wikindie, not in the YAML: keep comments to the one-line
-  intent plus a `# docs: wikindie Homelab/k8s-home-ops/<path>` pointer.
+- Long explanations belong in Outline, not in the YAML: keep comments to the one-line
+  intent plus a `# docs: outline Homelab/k8s-home-ops/<path>` pointer.

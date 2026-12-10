@@ -2,7 +2,7 @@
 
 ComfyUI frontend for image generation, split into two pods in the `llm`
 namespace. Design + lifecycle:
-`docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI`
+`docs: outline Homelab/k8s-home-ops/Apps/SwarmUI`
 
 | Pod | Section | Role | GPU |
 |---|---|---|---|

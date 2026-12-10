@@ -6,8 +6,8 @@ Terraform). State is a shared PostgreSQL backend.
 ## Full agent guide
 
 What each project owns, which records belong to external-dns/cert-manager instead, the
-in-cluster tofu-controller flow and DNS coordination live in Wikindie:
-`docs: wikindie Homelab/k8s-home-ops/Agents` (section `terraform/`).
+in-cluster tofu-controller flow and DNS coordination live in Outline:
+`docs: outline Homelab/k8s-home-ops/Agents` (section `terraform/`).
 
 ## Rules that always apply
 

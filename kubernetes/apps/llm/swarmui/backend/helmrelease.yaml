@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
-# docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+# docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
@@ -17,7 +17,7 @@ spec:
       # gpu-burst (500) < imgtagger's gpu-interactive (1000): the worker is
       # the default GPU holder whenever the tagger is parked and sits
       # Pending through a tag burst. Never manually scaled.
-      # docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+      # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
       priorityClassName: gpu-burst
       runtimeClassName: nvidia
     controllers:
