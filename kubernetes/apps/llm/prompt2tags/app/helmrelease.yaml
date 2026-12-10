@@ -36,11 +36,12 @@ spec:
               # Baked by idea-forge/container-images from the prompt2tags
               # commit below; bump = VERSION commit there. Entry point is
               # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
-              # v2.9.7: readiness means the litellm lane will route, not
-              # just that the isvc reports ready - the first send after a
-              # scale-up used to 502 on a backend litellm still had marked
-              # unhealthy. Also carries v2.9.6 button help.
-              tag: d737f4615c2d6465af01365b80d752ebe9033134@sha256:4dc6f6e72f2da59a505c891b2c1872d8b539beed6f04bc8907323207ea1397f7
+              # v2.9.8: /gpu-status reads the tagger's residency from the
+              # isvc instead of probing it with a completion - every probe
+              # reached the nvidia ModelPool as demand, re-warmed a parked
+              # tagger and cleared its drained mark, so the SwarmUI worker
+              # could never bind while a page was open.
+              tag: 3b8bbd2fe142101e3afbb36294142dba38e147ad@sha256:18cbe47e8268c510f19ecdf1031e7d5642777a9036ea1b306e906c5395f34f63
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
