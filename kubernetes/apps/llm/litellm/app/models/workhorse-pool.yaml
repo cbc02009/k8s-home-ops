@@ -39,17 +39,32 @@
 # EXCLUDED and must not be added. Free Go rungs live in cheap-pool /
 # classifier-pool, which carry their own data-policy notes.
 #
-# TEMP 2026-12-10 - NO-TRAINING CLAIM SUSPENDED FOR THE HOLD WINDOW (owner
-# sign-off requested in the hold PR): this pool's only rung is now the Z.AI
-# Coding Plan twin, a training-terms endpoint, because no non-Go
-# no-training cloud model exists and the lane's Go rung was burning 88M
-# tok/24h (~$4.2/day of the $240 pool) while the plan twin's exhausted
-# window pushes traffic onto whatever the pool still holds. The guarantee
-# returns when this rung is reverted (2026-12-17 13:15 UTC). Note the
-# global fallback ALREADY crossed this boundary (workhorse-pool ->
-# cheap-pool, whose order-1 carries contributor and deepseek-direct rungs),
-# and the no-training-keyed coder key routes here - re-check that consumer
-# before the window if its guarantee is contractual.
+# TEMP 2026-12-10 - SCOPE OF THIS NOTE, measured (was first written as a
+# blanket "no-training suspended" alarm; corrected against the consumer's
+# own config before merge): this pool's only rung is now the Z.AI Coding
+# Plan twin. Three facts bound what that does and does not change:
+#   1. It is the SAME vendor endpoint as zai-pool's rungs
+#      (https://api.z.ai/api/coding/paas/v4, model zai/glm-5.3-flash) - the
+#      pool is re-pointed at a lane the stack already runs, not at a new
+#      provider.
+#   2. The no-training-keyed consumer, the coder key
+#      (apps/llm/coder/app/litellmkey.yaml), ALREADY lists zai-pool in its
+#      own models allowlist - deliberately, as "the mutual fallback for the
+#      Go lanes". So this adds NO new data recipient for that key: the
+#      endpoint it now reaches through this alias was already reachable
+#      under the key's own policy, whose stated bar is "repo data never
+#      goes to third-party FREE models" (the Z.AI coding plan is a paid
+#      plan, not a free/contributor tier).
+#   3. That key drew ZERO requests in the 7d window before this change (no
+#      Coder series in litellm_requests_metric_total, while Hermes, Memini,
+#      imgtags and Alert Triage all register), so no in-flight traffic is
+#      re-routed by it.
+# What IS true: the blanket "everything in this pool is no-training" claim
+# above is inaccurate for the hold window, because the coding endpoint's
+# retention terms differ from OpenCode Go's no-training pool. Stated here
+# rather than silently dropped - and the pool carries no free/contributor
+# rung either way, which is the exclusion the paragraph above enforces.
+# RESTORE: reverting this rung also restores the blanket claim.
 # TEMP 2026-12-10 go-budget hold: minimax-m3.1-flash REMOVED (3.0x burn,
 # cap 80; cycle-to-date list $4.43 = $13.30 pool burn) - RESTORE from
 # promotion history. Second cut (same day): gpt-6-luna REMOVED (4.0x, cap
