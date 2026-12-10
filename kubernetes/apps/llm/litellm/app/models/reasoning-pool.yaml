@@ -18,28 +18,27 @@
 # router's 300s cooldown and the next eligible level carries the request.
 # Every rung after the order-1 primaries must be cheap enough that a
 # mid-conversation failover does not silently become the session's model):
-#   Order 1 - glm-5.3-flash (w1) + zai/glm-5.3-flash (w1): cheap
-#     high-scoring primaries; the Z.AI rung is the flat-plan half that
-#     drains non-rolling weekly credits before they expire (a dried window
-#     429s, cools 300s, and the Go rungs carry on). The coding endpoint's
-#     training/retention terms differ from OpenCode Go's no-training pool.
-#   Order 2 - glm-5.3 (w1: best registry score 0.929 at the lowest 0.60x
-#     burn; latency p50 14.4s / p90 93.1s accepted for second-wave
-#     overflow), deepseek-v4.1-flash (w2: KEPT below the primaries - on
-#     multi-hop/whole-scan aggregation it runs hidden reasoning to its
-#     2048-token ceiling and returns 200 with EMPTY content, a silent
-#     failure the 429/5xx failover cannot see), mimo-v2.6-flash (w2: the
-#     cost floor - no deterministic bench in this set).
-#   2026-12-10 go-budget hold: minimax-m3.1-flash (w2, the 3.0x cache
-#     vehicle - 4x cheaper cache-read, half the fresh-input price, on a
-#     lane ~93% cache-read) and gpt-6-luna (w1, the 4.0x fast lane, p50
-#     ~2s; on the cached mix pooled cost ~$0.12/1M input is
-#     burn-neutral-or-better; NEVER scored on the 23-task deterministic
-#     bench - bench before any order-1 promotion) are TEMP-REMOVED for the
-#     remainder of the Go Plus cycle (resets 2026-12-17 13:15 UTC; the
-#     pool hit 87% of the $240 shared allowance with ~7.5 days left).
-#     RESTORE: re-add both rung docs verbatim from the promotion history
-#     and regenerate the rung graph.
+#   Order 1 - zai/glm-5.3-flash (w1) ONLY, for the hold window: the
+#     flat-plan half that drains non-rolling weekly credits. The coding
+#     endpoint's training/retention terms differ from OpenCode Go's
+#     no-training pool.
+#   2026-12-10 go-budget hold, SECOND CUT (conservation through the cycle
+#     reset 2026-12-17 13:15 UTC): every Go rung is TEMP-REMOVED from this
+#     pool - glm-5.3-flash (order-1 twin, 1.33x: 170M tok/24h ~= $9.8/day
+#     of pool burn, because its plan twin's exhausted weekly window 429s
+#     and the Go twin absorbed that share), glm-5.3 (0.60x, but
+#     $0.84/$2.64 per 1M effective - a dry-window fallback onto it costs
+#     more than the rung it replaces), mimo-v2.6-flash and
+#     deepseek-v4.1-flash (order-2 overflow), minimax-m3.1-flash (3.0x;
+#     the first hold PR's note claimed it removed but the rung was still
+#     live - corrected here). WHY: `order` is a within-pool priority
+#     filter, so with the plan rung dry any surviving Go rung silently
+#     becomes the lane's whole model; with none left the lane falls to the
+#     global chain (reasoning-pool -> cheap-pool: beam-contributor $0,
+#     deepseek-direct cash, muse, plan) and no Go allowance is spent.
+#     RESTORE 2026-12-17: re-add all five rung docs verbatim from git
+#     history (the commit before this PR) and regenerate the rung graph.
+#     Prior hold (same PR series): gpt-6-luna TEMP-REMOVED (4.0x fast lane).
 #   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, maxpar 1): flagship
 #     NON-flash on the user's prepaid usage-bundle wallet (1P item zai,
 #     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
@@ -55,84 +54,12 @@
 #     hy3 (2026-12-07, retired upstream - every request 410s; had been the
 #     order-1 primary since 2026-11-20, bench 0.895),
 #     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15),
-#     gpt-6-luna + minimax-m3.1-flash (2026-12-10, TEMP go-budget hold -
-#     the 3.0-4.0x-burn premium rungs pulled for the cycle; see the
-#     ladder hold note; restore is a revert of the hold PR).
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
-# registry score of the five-lane suite (0.929 vs m3's 0.500; suite history
-# in eval-candidates.yaml) at 0.60x burn - effective $0.84/$2.64 per 1M vs
-# m3's $0.40/$1.60 - winning the equal-or-lower-effective-cost gate on BOTH
-# axes. Latency is the accepted trade: p50 14.4s / p90 93.1s (one reasoning
-# runaway capped at 16k out) vs m3's 2.1s/4.0s - acceptable for an order-2
-# overflow rung; the order-1 primaries and luna's fast lane stay the latency
-# paths.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-glm-5.3
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/glm-5.3
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      # Order 2, w1 (promoted 2026-11-22, replacing minimax-m3's slot): best
-      # registry score of the five-lane suite (0.929 vs m3's 0.500; suite
-      # history in the eval-candidates cycle log) at 0.60x burn. Latency is
-      # the accepted trade (p50 14.4s / p90 93.1s) - the order-1 primaries
-      # and luna stay the latency paths.
-      order: 2
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: false
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.4e-06
-      output_cost_per_token: 4.4e-06
-      cache_read_input_token_cost: 2.6e-07
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 primary: the cheapest of the high-scoring Go rungs (1.33x burn,
-# ~$0.67/1M effective out, bench 0.952, sub-second TTFT).
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-glm-5.3-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/glm-5.3-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.5e-07
-      output_cost_per_token: 5e-07
-      cache_read_input_token_cost: 3e-08
+#     gpt-6-luna (2026-12-10, TEMP go-budget hold - the 4.0x fast lane),
+#     minimax-m3.1-flash (2026-12-10 hold, actually removed in the second
+#     cut), glm-5.3-flash + glm-5.3 + mimo-v2.6-flash +
+#     deepseek-v4.1-flash (2026-12-10 second cut - ALL Go rungs, so the
+#     lane lands on the global chain instead of the Go pool while the
+#     z.ai window is dry; restore is a revert of the hold PR).
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -170,110 +97,6 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w2: the designated cache vehicle - cache-read 4x cheaper than m3
-# on the list, fresh input half m3's, same measured latency; this lane's
-# input is ~93% cache-read, so mixed cost ~$0.12/1M input vs m3's ~$0.14.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-minimax-m3.1-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/minimax-m3.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 2
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 512000
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.5e-07
-      output_cost_per_token: 6e-07
-      cache_read_input_token_cost: 1.5e-08
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w2: cheapest effective per-token model on the plan (2.0x burn,
-# ~$0.56/1M effective output, 1M ctx, vision, live 200 verified). No
-# deterministic bench in the reasoning set, so it is a low-order cost floor
-# rather than a primary - it only fires when order 1 saturates.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-mimo-v2.6-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/mimo-v2.6-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 2
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.4e-07
-      output_cost_per_token: 2.8e-07
-      cache_read_input_token_cost: 2.8e-09
-
----
-
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w2: 1.20x burn (the only sub-2x left) but KEPT below the
-# primaries - on multi-hop/whole-scan tasks it can return 200 with EMPTY
-# content after burning hidden reasoning to its 2048 ceiling, a silent
-# failure the pool's failover cannot see.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-deepseek-v4.1-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/deepseek-v4.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 2
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    # cache_read_input_token_cost is the real $0.06/M list price (6e-08;
-    # a 10x-low value stood until 2026-11-20).
-    extra:
-      input_cost_per_token: 3e-07
-      output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-08
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

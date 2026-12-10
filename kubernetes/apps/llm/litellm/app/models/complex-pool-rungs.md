@@ -10,16 +10,15 @@
 > Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.
 > **This file must be regenerated whenever the pool YAML changes.** Do not hand-edit; re-run the command above and re-validate (pre-commit + flate).
 
-## Pool: `complex-pool`  (6 rungs)
+## Pool: `complex-pool`  (5 rungs)
 
 ```
-1 deepseek-paygo-flash(w1) · glm-flash(w2) · minimax-m4(w1) · zai-glm-5.3-flash(w2) → 2 mimo-v2.6-flash(w1) · muse-spark-1.3-contributor(w1)
+1 deepseek-paygo-flash(w1) · minimax-m4(w1) · zai-glm-5.3-flash(w2) → 2 mimo-v2.6-flash(w1) · muse-spark-1.3-contributor(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `deepseek-paygo-flash` | `deepseek/deepseek-flash` | 1M | 131K | 1 | 2 | 0.300 | 1.20 | 0.0060 |
-| 1 | `glm-flash` | `opencode_go/glm-5.3-flash` | 1M | 131K | 2 | 4 | 0.150 | 0.500 | 0.0300 |
 | 1 | `minimax-m4` | `openai/MiniMax-M4` | 1M | 262K | 1 | 2 | 0.800 | 3.10 | 0.0500 |
 | 1 | `zai-glm-5.3-flash` | `zai/glm-5.3-flash` | 1.05M | 131K | 2 | 4 | 0.150 | 0.500 | 0.0300 |
 | 2 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 1 | 2 | 0.140 | 0.280 | 0.0028 |

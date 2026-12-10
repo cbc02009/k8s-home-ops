@@ -6,7 +6,7 @@
 # router's 300s cooldown and the next level carries the request. Every
 # fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
 # starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 (w 30+30+20+10+1) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
+#   Order 1 (w 30+30+5+40+8) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
 #     Coding Plan rung; weekly credit windows reset and never roll over, so
 #     draining them is free money; promo halves the burn again),
 #     deepseek/deepseek-flash DIRECT (w30: prepaid cash at list beats the Go
@@ -44,6 +44,16 @@
 # Session header: paid Go rungs serve headerless and z.ai ignores it, but
 # hermes still sends x-litellm-session-id and it keeps per-conversation
 # prompt-cache affinity on the cloud rungs.
+# 2026-12-10 go-budget hold (second cut, same PR): beam-contributor
+# w10 -> w40 (the $0 floor - now the lane's absorber while the z.ai weekly
+# window is dry) and muse-spark-1.3-contributor w20 -> w5 (2.0x burn; it
+# was taking ~29% of order-1 picks once the plan rung started 429ing).
+# With plan + wallet both 429ing, order-1 picks split beam 40 / deepseek 30
+# / muse 5 = beam ~53%, deepseek ~40%, muse ~7%, so the Go pool only sees
+# muse's slice plus the order-2 spill. Combined with the reasoning-pool and
+# complex-pool Go removals, the auto lanes now land here: this pool is the
+# sole absorber for the hard tiers until the Go reset. RESTORE 2026-12-17:
+# w40 -> w10 and w5 -> w20 (revert the hold PR).
 # 2026-12-08 wallet-drain rung (cheap-pool-zai-paygo-glm-5.3-flash, order 1,
 # w1): the account's prepaid z.ai usage bundle (20M tokens, expires
 # ~2027-03-08, console-managed - the monitor API exposes plan windows only)
@@ -51,12 +61,23 @@
 # order-3 insurance rung (0 draws ever, Prometheus model_id 75638c2f..).
 # This rung serves the SAME model id as the plan rung over the normal API
 # (api/paas/v4, env zai_paygo_api_key) so organic cheap-tier traffic drains
-# the bundle before expiry. Order-1 weights scaled x10 to admit the 1-part
-# slice (~1.1% of draws; lane volume 74-223M tok/24h -> ~1-2.5M tok/day ->
-# bundle empty in ~1-3 weeks; the wallet weight is the tempo dial). Wallet
-# billing probe-verified 200 on 2026-12-05 (eval lane, non-flash twin);
-# flash-on-normal-API is the post-merge probe gate - on 400 swap
-# params.model to zai/glm-5.3 and regen. The bundle debits TOKENS blended,
+# the bundle before expiry. 2026-12-10 TEMPO RAISE w1 -> w8: measured
+# reality under w1 was 7 requests / 154 tokens in 7d (vs 1826 on the
+# deepseek-direct rung and 1075 on the plan rung) - ~0.1% realized share,
+# far under the 1.1% nominal, so the bundle drained nowhere. w8 of a 98
+# order-1 weight total is ~8.2% nominal; weights split REQUESTS, not
+# tokens, so re-read the realized share from Prometheus and re-weight on
+# drift after a few days of traffic. Drain math: ~64-110k tokens/request
+# on this lane -> 20M is on the order of 200 large requests, so expect a
+# fast empty once draws actually flow. flash-on-normal-API is
+# PRODUCTION-PROVEN as of 2026-12-10 (successful 200s on this exact
+# deployment; the 12-05 non-flash eval-lane probe was the earlier gate).
+# Window gate to know: z.ai enforces its weekly credit window
+# ACCOUNT-WIDE - when the plan window is exhausted this rung 429s with the
+# same "limit will reset at" timestamp (observed 2026-12-10: monitor
+# 10001/10000 credits, reset 2026-12-13 23:47 UTC) and the request falls
+# through harmlessly until that reset; expect exactly that until it lands.
+# The bundle debits TOKENS blended,
 # so the rung's cost block is list-price accounting only; drain progress =
 # increase(litellm_total_tokens_metric_total{model_id=<rung hash>}) vs 20M.
 # On exhaustion the rung 402s -> cooldown -> order 1 carries; REMOVE the CR
@@ -241,7 +262,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 10
+      weight: 40
       max_parallel_requests: 2
   info:
     mode: chat
@@ -276,7 +297,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 20
+      weight: 5
       max_parallel_requests: 2
   info:
     mode: chat
@@ -327,7 +348,7 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Wallet-drain rung (order 1, w1, maxpar 2): zai/glm-5.3-flash via the NORMAL
+# Wallet-drain rung (order 1, w8, maxpar 2): zai/glm-5.3-flash via the NORMAL
 # z.ai API - the account's prepaid usage-bundle wallet (1P zai item, field
 # paygo_api_key -> env zai_paygo_api_key), not the coding-plan endpoint, not
 # the plan quota, not the Go pool. Rationale, sizing, and the removal recipe
@@ -349,7 +370,7 @@ spec:
     apiKey: "os.environ/zai_paygo_api_key"
     additional:
       order: 1
-      weight: 1
+      weight: 8
       max_parallel_requests: 2
   info:
     mode: chat
