@@ -36,9 +36,9 @@ spec:
               # Baked by idea-forge/container-images from the prompt2tags
               # commit below; bump = VERSION commit there. Entry point is
               # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
-              # v2.9.4: yield-on-demand releases the tagger early when the
-              # swarmui-backend worker is Pending behind it.
-              tag: 59afff1bb32397c01b3ac5b578444dfe29020009@sha256:edab956d364989809237d8d46c451024c52f75e8d7c0580dbc1a68de96922e83
+              # v2.9.5: the idle loop survives a failing yield probe (one
+              # transient API error used to kill the thread for the pod's life).
+              tag: 1a66c4704b4d72c0dedb53176ae1581024b5c91e@sha256:e7f339b8e56cef6b0eb41b481fea55290b872214c5a7b2eb424a8dffd5b5e058
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
