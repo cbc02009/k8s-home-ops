@@ -3,21 +3,34 @@
 # never stall the per-ask tier calls, so the whole path stays cloud-only
 # (2026-11-24). 2026-12-02 rebuild: beam-free (order 1) 410-deprecated
 # upstream and every verdict failed over to the floor, so glm-5.3-flash
-# was promoted to order 1 and a deepseek-v4.1-flash floor joined at
-# order 2:
-#   glm-5.3-flash       (order 1, w1)  paid no-training Go rung, cheapest
-#     fresh-input effective cost (0.20/1M in at 1.33x), bench 0.952;
-#     reasoning_effort: none keeps verdicts ~1-2s.
-#   deepseek-v4.1-flash (order 2, w1)  floor, drawn only when order 1
-#     cools: schema-clean verdicts gate-tested 2026-11-22 (memini lane:
-#     ~1.5s, reasoning_tokens 0, effort none), 1.2x burn.
+# was promoted to order 1 and a deepseek floor joined at order 2.
+# 2026-12-10 go-budget hold: the classifier moves OFF the Go pool entirely
+# for the remainder of the Go Plus cycle (resets 2026-12-17 13:15 UTC; the
+# pool hit 87% of the $240 shared allowance with ~7.5 days left; the lane
+# drew 35.5M tokens/30d ~= 2% of fleet traffic, all on paid Go rungs).
+# Order 1 is now deepseek/deepseek-flash DIRECT (prepaid cash rail,
+# ~$0.31/1M at 1.33x burn-equivalence, ~12x cheaper on cache reads).
+# RESTORE: re-add the glm-5.3-flash order-1 doc and the deepseek-v4.1-
+# flash order-2 floor doc verbatim from the hold PR's history and
+# regenerate the rung graph.
+# History (2026-12-02 rebuild): glm-5.3-flash (order 1, w1) was the paid
+#   no-training Go rung, cheapest fresh-input effective cost (0.20/1M in
+#   at 1.33x), bench 0.952, reasoning_effort: none keeping verdicts ~1-2s;
+#   its floor was deepseek-v4.1-flash (order 2, w1), drawn only when order
+#   1 cooled - schema-clean verdicts gate-tested 2026-11-22 (memini lane:
+#   ~1.5s, reasoning_tokens 0, effort none), 1.2x burn.
 # Why NO Z.AI rung (2026-12-02 max-drain push): the coding endpoint accepts
 # reasoning_effort: none but does not obey it (verdict probes 259-611
 # reasoning tokens at 4.4-8.2s vs ~1-2s), this call gates every auto
 # user-turn behind a 20s timeout whose breaker (300s cooldown) pins ALL
 # auto traffic to the default model, and the credit gain would be ~3
 # credits/day - speed risk wins; Z.AI burn lives in cheap-pool and
-# implementation-pool.
+# implementation-pool. The 2026-12-10 swap applies the same discipline to
+# the deepseek-direct rail: verdict probes already passed there (1.1s,
+# reasoning_tokens 0 via the memini lane 2026-12-02; re-probed through
+# this pool 2026-12-10: 200 @ 0.67s, clean tier JSON), and the cash rail
+# is non-windowed, so a burst day cannot pin auto traffic the way a dry
+# plan window would.
 # Semantics (v1.109.1, unchanged): classifier calls go out with
 # num_retries=0 and disable_fallbacks=True, so a failed draw is NOT
 # escalated within the request - the order ladder matters only across
@@ -35,76 +48,53 @@
 # memini-pool, tier+score parsed clean.
 # Data policy: both rungs are no-training Go pool ids (glm-5.3-flash 0-day
 # retention, deepseek 0 days*); free endpoints that train on request data
-# (Iceman/Muse Contributor) stay excluded.
+# (Iceman/Muse Contributor) stay excluded. The 2026-12-10 swap pulls the
+# slot to deepseek/deepseek-flash DIRECT, which trains on submitted data
+# (opt-out right, published policy) - an explicit crossing of the
+# deepseek-pool data-policy EXCEPTION's "no classifier slot" clause;
+# user-directed 2026-12-10, scoped to tier-verdict traffic for the hold
+# window (the restore recipe reverts it with the rungs; the verdict prompt
+# carries routing metadata, not personal content). Recorded here so a
+# future audit reads it as granted scope, not drift.
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# 2026-12-02: the floor joined off the dead beam pattern - deepseek is the
+# only Go rung with a live structured-output gate pass (1.1s verdict probe
+# via memini-pool, tier+score parsed clean, effort none, reasoning_tokens
+# 0). 2026-12-10 go-budget hold: deepseek/deepseek-flash DIRECT replaces
+# BOTH Go rungs for the cycle (order 1; see the header hold note) -
+# probe-verified through this pool 2026-12-10 (200 @ 0.67s, clean tier
+# JSON, thinking disabled - same param set the cheap-pool direct rung
+# probe-verified). Drawn on EVERY classification while the hold is in
+# force.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: classifier-pool-glm-5.3-flash
+  name: classifier-pool-deepseek-paygo-flash
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
   modelName: classifier-pool
   proxyRef: litellm
   params:
-    model: opencode_go/glm-5.3-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
     additional:
       order: 1
       weight: 1
       max_parallel_requests: 2
-      reasoning_effort: none
-      allowed_openai_params:
-        - reasoning_effort
+      thinking:
+        type: disabled
   info:
     mode: chat
     maxInputTokens: 1000000
-    maxOutputTokens: 131072
+    maxOutputTokens: 384000
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1.5e-07
-      output_cost_per_token: 5e-07
-      cache_read_input_token_cost: 3e-08
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-02: the floor moves off the dead beam pattern - deepseek is the
-# only Go rung with a live structured-output gate pass (1.1s verdict probe
-# via memini-pool, tier+score parsed clean, effort none, reasoning_tokens
-# 0). Drawn only when order 1 is in cooldown.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: classifier-pool-deepseek-v4.1-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: classifier-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/deepseek-v4.1-flash
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 1
-      max_parallel_requests: 2
-      reasoning_effort: none
-      allowed_openai_params:
-        - reasoning_effort
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    # cache_read_input_token_cost is the real $0.06/M list price (6e-08; was 6e-09,
-    # 10x low until 2026-11-20 - material because ~94% of deepseek traffic is
-    # cache-read on the 11-18 bench).
     extra:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
-      cache_read_input_token_cost: 6e-08
+      cache_read_input_token_cost: 6e-09
