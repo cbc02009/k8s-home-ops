@@ -36,9 +36,9 @@ spec:
               # Baked by idea-forge/container-images from the prompt2tags
               # commit below; bump = VERSION commit there. Entry point is
               # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
-              # v2.9.5: the idle loop survives a failing yield probe (one
-              # transient API error used to kill the thread for the pod's life).
-              tag: 1a66c4704b4d72c0dedb53176ae1581024b5c91e@sha256:e7f339b8e56cef6b0eb41b481fea55290b872214c5a7b2eb424a8dffd5b5e058
+              # v2.9.6: every button explains itself on hover (650ms) or
+              # keyboard focus; no behaviour change beyond the help text.
+              tag: e40f75d7e08849517aafe8e536153771c79a4b56@sha256:73b4bd634044c8068b375561c135686980a94305a65e99a861e9e027760d7f3b
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
