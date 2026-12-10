@@ -8,7 +8,8 @@
 # the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),
 # NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, glm-5.3 0.60x,
 # mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash
-# 3.00x, gpt-6-luna 4.00x. Off-peak landmines on record: gemini's 2x
+# 3.00x (TEMP-REMOVED 2026-12-10, hold note below), gpt-6-luna 4.00x
+# (TEMP-REMOVED 2026-12-10). Off-peak landmines on record: gemini's 2x
 # multiplier, deepseek's off-peak pricing (rates on the cheap-pool direct
 # rung).
 #
@@ -28,12 +29,17 @@
 #     multi-hop/whole-scan aggregation it runs hidden reasoning to its
 #     2048-token ceiling and returns 200 with EMPTY content, a silent
 #     failure the 429/5xx failover cannot see), mimo-v2.6-flash (w2: the
-#     cost floor - no deterministic bench in this set), minimax-m3.1-flash
-#     (w2: the cache vehicle - 4x cheaper cache-read, half the fresh-input
-#     price, same latency, on a lane ~93% cache-read), gpt-6-luna (w1: the
-#     fast lane, p50 ~2s; on the cached mix pooled cost ~$0.12/1M input is
+#     cost floor - no deterministic bench in this set).
+#   2026-12-10 go-budget hold: minimax-m3.1-flash (w2, the 3.0x cache
+#     vehicle - 4x cheaper cache-read, half the fresh-input price, on a
+#     lane ~93% cache-read) and gpt-6-luna (w1, the 4.0x fast lane, p50
+#     ~2s; on the cached mix pooled cost ~$0.12/1M input is
 #     burn-neutral-or-better; NEVER scored on the 23-task deterministic
-#     bench - bench before any order-1 promotion).
+#     bench - bench before any order-1 promotion) are TEMP-REMOVED for the
+#     remainder of the Go Plus cycle (resets 2026-12-17 13:15 UTC; the
+#     pool hit 87% of the $240 shared allowance with ~7.5 days left).
+#     RESTORE: re-add both rung docs verbatim from the promotion history
+#     and regenerate the rung graph.
 #   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, maxpar 1): flagship
 #     NON-flash on the user's prepaid usage-bundle wallet (1P item zai,
 #     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
@@ -48,7 +54,10 @@
 #     requests; the ladder now ends at order 3, no renumbering needed),
 #     hy3 (2026-12-07, retired upstream - every request 410s; had been the
 #     order-1 primary since 2026-11-20, bench 0.895),
-#     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15).
+#     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15),
+#     gpt-6-luna + minimax-m3.1-flash (2026-12-10, TEMP go-budget hold -
+#     the 3.0-4.0x-burn premium rungs pulled for the cycle; see the
+#     ladder hold note; restore is a revert of the hold PR).
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -265,43 +274,6 @@ spec:
       input_cost_per_token: 3e-07
       output_cost_per_token: 1.2e-06
       cache_read_input_token_cost: 6e-08
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2, w1: the plan's fastest paid rung (p50 ~2s / p90 ~5s) so the
-# second wave stops being this lane's slowest tier. 4.0x burn, but on this
-# lane's ~93%-cached mix its pooled cost is ~$0.12/1M input -
-# burn-neutral-or-better. The 5x price tier only starts above 272k context;
-# the $12 5h window plus the 300s cooldown bound a window 429 to the rest
-# of order 2. Quality caveat: NEVER scored on the deterministic bench -
-# bench before it may ever become an order-1 primary.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-gpt-6-luna
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/gpt-6-luna
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1050000
-    maxOutputTokens: 128000
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1e-07
-      output_cost_per_token: 5e-07
-      cache_read_input_token_cost: 1e-08
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
