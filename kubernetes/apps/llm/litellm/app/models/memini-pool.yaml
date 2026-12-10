@@ -1,21 +1,11 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Memory consolidation lane. Rung 1: deepseek/deepseek-flash DIRECT
-# (https://api.deepseek.com, prepaid cash) - migrated 2026-12-07 from the
-# opencode_go deepseek-v4.1-flash rung: identical model (DeepSeek serves
-# deepseek-flash with V4.1-Flash-1017), Go bills it at a measured 1.2x list
-# mult while direct is list cash with off-peak exactly half (~79% of hours;
-# peak windows 01:00-04:00 + 06:00-10:00 UTC Mon-Fri) - ~2x cheaper on the
-# lane's measured blend. Gate re-verified direct 2026-12-07: reasoning_effort
-# none accepted, JSON verdict 0.52s, prompt cache live (1664/1835 cached).
-# Thinking DISABLED at the deployment level (the cheap-pool direct rung's
-# probe-verified spelling - the endpoint otherwise defaults effort HIGH).
-# Data policy: DeepSeek trains per its published policy (deepseek-pool.yaml)
-# - user-approved 2026-12-07 for memini personal-note content, consistent
-# with the rung-2 zai floor.
-# Rung 2: zai glm-5.3-flash floor (2026-11-24: replaced the local 27b floor
-# so consolidation never depends on the mayne GPU - SwarmUI preemption
-# stalled memini calls there). memini max_tokens is 4096, well under the
-# zai rung's 131k output cap.
+# Memory consolidation lane. Rung 1: deepseek-flash DIRECT (prepaid cash, off-peak
+# half, ~2x cheaper than the Go rung it replaced); thinking disabled at deployment
+# level. Rung 2: zai glm-5.3-flash floor - cloud, so consolidation never depends on
+# the mayne GPU. memini max_tokens is 4096, far under the zai output cap.
+# DATA POLICY: DeepSeek trains per its published policy - user-approved for memini
+# personal-note content, consistent with the zai floor.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

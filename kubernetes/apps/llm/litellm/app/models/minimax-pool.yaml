@@ -1,44 +1,14 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# The MiniMax M Plan lane: our $22/mo MiniMax subscription, served direct via
-# the M Plan API key (1Password item "minimax", field api_key, delivered to
-# the proxy as MINIMAX_API_KEY by the litellm ExternalSecret - single-field
-# `data` fetch, deliberately NOT whole-item: future key roles in the item
-# (paygo `sk-api-*`) must not auto-surface into the proxy).
-#
-# M4 direct @ api.minimax.io passed the 2026-12-07 parity smoke on equal
-# budget: 1.0/1.0/1.0 vs the Go rail's minimax-m4 (1.0/1.0/1.0), caps 0 both
-# sides; direct-rail p50 6.0s vs Go 7.2s.
-#
-# 2026-12-08 ROLE CHANGE + BURN FIT: the remains gauge DOES move on text (at
-# whole-percent granularity), and one full window of real traffic fitted it:
-# 68pp consumed <-> 65.7M plan-rail tokens <-> $7.03 list-spend, i.e. 1pp ~=
-# 966k tokens and a weekly bucket of ~96M tokens / ~$10.3 list-equivalent.
-# The 2026-12-07 bench anchor (1pp ~= 155k) came from a 2pp delta where
-# +-1pp quantization is +-50% - discard it. Routing the whole auto COMPLEX
-# tier here burned the bucket in 0.91 days, so COMPLEX moved to
-# complex-pool (four-ledger spread, M4 at 1/6 of order-1 picks). NO auto tier
-# points at this pool any more: it is the explicit M-Plan-only lane, for
-# deliberate full-bucket draws and for bench/eval work. M3.1 Flash stays
-# order 2 here (competes with M4 for the SAME weekly bucket; flash draws
-# BOTH windows, secondary rail by construction).
-#
-# DATA POLICY: NO no-training statement and NO retention period. MiniMax's
-# terms (Nanonoble Pte. Ltd., Singapore) say input + generated content may be
-# used to "provide, maintain, develop and improve" services; privacy policy
-# says personal data is not used to profile/target consumers, but states no
-# prompt-retention period and where inference runs is unstated. Treat like a
-# contributor-tier training surface: this pool must NOT join any
-# no-training-pool/memini-pool fallback chain, and no no-training-keyed
-# consumer (imgtags, koharu) may gain a path here. If a future M Plan
-# zero-retention statement appears, re-evaluate the placement.
-#
-# Ladder (order is a priority FILTER; weight splits within a level; a 429
-# cools the rung 300s and the next level carries):
-#   Order 1 - eval-verified M4 direct (mpr 2; thinking always-on, no effort
-#     ladder; ~17% faster than the same id through Go in paired probes).
-#   Order 2 - M3.1 Flash direct (mpr 2; bench-verified at 32k - 16k
-#     out-budgets cap it on BOTH rails).
-#
+# MiniMax M Plan lane ($22/mo) - the explicit M-Plan-only lane: NO auto tier
+# points here; it is for deliberate full-bucket draws and bench/eval work.
+# Order 1: M4 direct (always-on thinking, no effort ladder). Order 2: M3.1 Flash.
+# Both compete for the SAME weekly bucket; flash draws both windows.
+# Key: single-field `data` fetch from the 1Password item - deliberately NOT
+# whole-item, so future key roles (paygo sk-api-*) cannot auto-surface into the
+# proxy.
+# DATA POLICY: no no-training statement and no stated retention period - treat as
+# a training surface; never in a no-training-pool/memini-pool chain.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1

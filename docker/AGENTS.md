@@ -28,3 +28,7 @@ serial devices, mosquitto, Z-Wave JS UI) and host ports live in Outline:
 
 No flate equivalent for this tree (flate only renders Flux trees) and CI only
 lints/secrets-scans it, so run `pre-commit run --all-files` before pushing.
+
+
+Long-form notes that used to live as repo comment blocks (and the rules for
+writing new comments): `docs: outline Homelab/home-ops-agent-docs`

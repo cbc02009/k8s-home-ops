@@ -1,16 +1,8 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
-# Split gateway for the mcp-tools-dev group (the old mcp-gateway-internal is left in
-# place until clients re-point; see PR discussion).
-#
-# No tool optimizer: vMCP lists the ~259 backend tools directly in tools/list
-# with the {workload}_ prefix. That flat list is the surface Hermes agents
-# discover against (their tool index is a lexical search over exactly these
-# names), whereas the optimizer mode #6110 introduced replaced them with
-# find_tool/call_tool meta-tools the index could not see, degrading discovery.
-# Re-enabling the optimizer also pins the gateway to MCP 2025-11-25 (Modern
-# clients negotiate down to Legacy) and needs the toolhive-embed OPENAI_API_KEY
-# env re-added to the pod template.
+# Split gateway for the mcp-tools-dev group. Tool optimizer is OFF on purpose:
+# the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
+# docs: outline Homelab/home-ops-agent-docs/toolhive
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: VirtualMCPServer
 metadata:

@@ -1,30 +1,13 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# COMPLEX lane for the auto router (bulk multi-step / coding work; REASONING
-# uses reasoning-pool, see auto.yaml). Cloud-only since 2026-11-25 (the
-# local 27B rung was removed - a SwarmUI-held GPU stalled its draws; the 27B
-# remains only in local-pool).
-# Ladder (order is a priority FILTER; weight splits traffic within a level):
-#   Order 1 - glm-5.3-flash (w1, mp4; cheapest high-scoring Go rung: 1.33x
-#     burn, ~$0.67/1M effective out) + zai/glm-5.3-flash (w2, mp4; the
-#     Coding Plan's cheap drain rung, 0.4x off-peak credit consumption,
-#     paired so the Z.AI window is never the lane's only cloud cover).
-#     Either subscription's window drying 429s its rung, cools it 300s,
-#     and the partners carry on.
-#   TEMP (through the 2026-12-17 Go reset): the deepseek-v4.1-flash (Go)
-#     order-1 bridge rung is REMOVED - the cycle is projected 91-124%
-#     (spike-excluded 97%), so its remaining pool$ draw is parked out.
-#     Restore after the reset by re-adding the rung doc from PR #6341
-#     (order 1, w1, mp2, default thinking, no effort pin) and regenerating
-#     the rung graph.
-#   Order 2 - muse-spark-1.3-contributor (w2, mp2) + mimo-v2.6-flash (w2,
-#     mp2) - the mid window.
-#   Order 3 - deepseek/deepseek-flash DIRECT (w1; cash at list beats the
-#     burn multiplier, 12x cheaper on the cache axis that dominates this
-#     lane) - the sole tier-2 overflow rung since 2026-12-07.
-#   REMOVED 2026-12-07 - zai/glm-5.3 (order 3, w1, mp1, coding endpoint):
-#     ZERO draws in the 30d window - the 50/50 tier-2 split never needed
-#     its half. No renumbering: deepseek/deepseek-flash DIRECT still
-#     holds order 3.
+# Fallback partner + explicit coder-key lane - no auto tier points here.
+# Cloud-only. Order 1: glm-5.3-flash Go (w1, mp4) + zai/glm-5.3-flash plan
+# (w2, mp4), paired so neither subscription's window is the only cloud cover.
+# Order 2: muse-spark-1.3-contributor + mimo-v2.6-flash. Order 3:
+# deepseek-flash DIRECT, the sole tier-2 overflow rung.
+# HOLD (through 2026-12-17 13:15Z): the deepseek-v4.1-flash Go order-1 bridge is
+# REMOVED; restore from PR #6341 (order 1, w1, mp2, default thinking, no effort
+# pin) + regen the rung graph.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -61,17 +44,11 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w2): muse-spark-1.3-contributor, promoted from the cheap-pool
-# placement on the evalmuse-2026-12-04 bench - quality TIED the mimo
-# incumbent on every family at 4-6x the speed, live reasoning_effort
-# ladder, ~80% reasoning share at $0.40/M effective out, 78-80% prompt-cache
-# hit. Coder-lane rationale: agent coding wastes tokens/time re-sending
-# full context on mistake-retry loops; a faster quality-tied rung with a
-# real effort ladder cuts that waste. CONTRIBUTOR TIER (trains on prompts):
-# grant shape is the beam precedent - user-approved with the same
-# routing-scope finding; this coder-lane placement keeps prompts
-# synthetic-only per the eval data policy. Dual-placed: the cheap-pool
-# order-2 rung remains.
+# Order 2 (w2): muse-spark-1.3-contributor - quality tied the mimo incumbent at
+# 4-6x the speed with a live effort ladder (~80% prompt-cache hit), which cuts
+# the re-send waste of agent coding loops. CONTRIBUTOR TIER (trains on prompts):
+# user-approved grant; this coder-lane placement keeps prompts synthetic-only.
+# Dual-placed - the cheap-pool order-2 rung remains.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -175,14 +152,10 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1): deepseek/deepseek-flash DIRECT - cash at list instead of a
-# burn multiplier, 12x cheaper on the cache axis that dominates this lane's
-# input, on its own prepaid balance instead of the shared $240 pool. Same
-# model the cheap-pool order-2 rung serves (V4.1-Flash-1017); keeps DEFAULT
-# thinking (endpoint default, effort high) because implementation overflow
-# wants the reasoning, unlike the cheap-pool lane. Trains per DeepSeek's
-# published policy (deepseek-pool.yaml) - acceptable here, the lane already
-# carries a Z.AI training-terms rung at order 1.
+# Order 3 (w1): deepseek-flash DIRECT - cash at list instead of a burn multiplier,
+# 12x cheaper on the cache axis that dominates this lane. Keeps DEFAULT thinking
+# (effort high) because overflow wants the reasoning. Trains per DeepSeek's
+# policy - acceptable here, order 1 already carries Z.AI terms.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

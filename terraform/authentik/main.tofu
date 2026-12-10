@@ -4,19 +4,6 @@ terraform {
     schema_name = "authentik"
   }
 
-  # backend "s3" {
-  #   endpoints = {
-  #     s3                        = "https://s3.ctec.run/"
-  #   }
-  #   bucket                      = "terraform"
-  #   key                         = "garage/state.tfstate"
-  #   region                      = "garage"
-  #   use_path_style              = true
-  #   skip_credentials_validation = true
-  #   skip_metadata_api_check     = true
-  #   skip_region_validation      = true
-  # }
-
   required_providers {
     authentik = {
       source  = "goauthentik/authentik"
@@ -116,12 +103,6 @@ module "secret_shelfmark" {
   vault  = "k8s-home-ops"
   item   = "shelfmark"
 }
-
-# module "secret_ocis" {
-#   source = "./modules/1password-item"
-#   vault  = "k8s-home-ops"
-#   item   = "ocis"
-# }
 
 provider "authentik" {
   url   = module.secret_authentik.fields["endpoint"]

@@ -2,14 +2,12 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-# Spread the ~25 single-replica toolhive MCP pods (label toolhive=true)
-# across the untainted nodes: without a hard constraint the scheduler bins
-# them onto the emptiest node (DoNotSchedule, maxSkew 1; nodeTaintsPolicy
-# Honor so tainted nodes don't count as domains). Descheduler evicts existing
-# skew; new servers spread at scheduling time.
-# Wire into every mcp-servers/<name> Flux Kustomization AND the gateway's
-# (toolhive-config): the fleet is mixed v1alpha1/v1beta1, so both versions
-# are patched; one v1beta1 patch covers VirtualMCPServer.
+# Spread the ~25 single-replica toolhive MCP pods (label toolhive=true) across the
+# untainted nodes: without a hard constraint the scheduler bins them onto the
+# emptiest node (DoNotSchedule, maxSkew 1, nodeTaintsPolicy Honor). Wire into
+# every mcp-servers/<name> Kustomization AND toolhive-config; the fleet is mixed
+# v1alpha1/v1beta1 (one v1beta1 patch covers VirtualMCPServer).
+# docs: outline Homelab/home-ops-agent-docs/toolhive
 patches:
   - target:
       group: toolhive.stacklok.dev

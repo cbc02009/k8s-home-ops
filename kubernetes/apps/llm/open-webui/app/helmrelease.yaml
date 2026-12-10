@@ -42,13 +42,6 @@ spec:
               ENABLE_OPENAI_API: false
               ENABLE_OLLAMA_API: true
               ENABLE_IMAGE_GENERATION: false
-              # IMAGE_GENERATION_ENGINE: comfyui
-              # IMAGE_GENERATION_MODEL: dreamshaper_8
-              # IMAGE_SIZE: 400x400
-              # IMAGE_STEPS: 8
-              # COMFYUI_BASE_URL: http://smurf-pc:8188
-              # Open-webui settings
-              # OLLAMA_BASE_URL: http://llama-swap.ai:8080/v1
               ENABLE_RAG_WEB_SEARCH: true
               ENABLE_SEARCH_QUERY: true
               RAG_WEB_SEARCH_ENGINE: searxng

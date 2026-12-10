@@ -1,229 +1,27 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-#
-# TRANSIENT eval-pool fixture: lanes go LIVE only while
-# `- ./eval-candidates.yaml` is listed in models/kustomization.yaml during a
-# bench cycle (flux GCs the eval-* CRs when the line is removed). DORMANT -
-# the 2026-12-07 mplan parity cycle CLOSED; see the cycle log.
-#
-# PRUNE CONVENTION (2026-12-07): this file is pruned at every cycle close.
-# Benched and reference lane CRs are DELETED from the file at close-out -
-# their specs stay recoverable from git history, the cycle log below, and
-# the llm-bench workspace archives. Only REGISTERED-UNBENCHED lanes remain
-# as docs, so a re-activation re-adds exactly what the file holds, never
-# the whole historical set (the old 22-doc resurrection arithmetic is
-# retired with the 2026-12-07 declutter).
-#
-# Lanes are individual (non-pool) deployments because a pool's shuffle
-# router ignores a pinned model_id - per-model attribution requires
-# separate eval-* names, never a shared pool modelName. Promote a winner
-# only after a deterministic bench shows it beats the current rung at
-# equal-or-lower effective cost (effective = list x 240 / goplus_cap; the
-# CR comments carry cap/burn and benchmark signal). No OpenRouter: all
-# opencode_go/ via the Go key, except the noted reference lanes (Z.AI
-# coding/paygo endpoints, DeepSeek direct paygo).
-#
-# Standing rules for any new cycle:
-#   - PROBE-FIRST: a model can look registered upstream and still 400 "isn't
-#     included in OpenCode Go" on switch-day (iceman-free, hy4-flash-free) -
-#     gate every bench on a proxy-level 200 through the eval lane, and treat
-#     console/catalog rows as STALE until probed.
-#   - Contributor-tier candidates (train on prompts/completions: beam,
-#     muse-spark) need an explicit user decision for pool promotion ON TOP of
-#     the bench gate; eval prompts are synthetic suite material only.
-#   - Score all lanes of a cycle on ONE suite (fixed seed) - numbers from
-#     older harnesses are not comparable.
-#
-# CYCLE LOG (full records: PR history + litellm-stack skill refs)
-#   2026-11-17: hy4 + gemini-4-argon registered -> argon promoted to
-#     reasoning-pool; hy4 rejected (36% SimpleBench vs 46% workhorse-pool).
-#   2026-11-18 spend audit: gpt-6-luna, hy3, claude-haiku-5-5 registered for
-#     the implementation-pool order-3 slot.
-#   2026-11-20: hy3 promoted to reasoning-pool order 1 (bench 0.895 @ 1.00x
-#     burn, ~$0.101/1M pooled); minimax-m3 demoted; mimo weight 1->2.
-#   2026-11-22: glm-5.3 cycle (five lanes, seed 4224): glm-5.3 best registry
-#     score 0.929 at the catalog's LOWEST burn (0.60x) -> promoted to
-#     reasoning-pool order 2; haiku beat luna on quality but drew 0% provider
-#     cache hits vs luna's 93% - implementation order-3 left unresolved (haiku
-#     4.0x output vs m3.1-flash 3.0x fails the cost gate anyway).
-#   2026-12-02: iceman-free cycle DEAD before benching - catalog listed it and
-#     the console plan table showed UNLIMITED, but plan inclusion is absent
-#     upstream (400 "Model iceman-free isn't included in OpenCode Go"); the
-#     id serves only the anonymous free tier. CR removed; re-register only
-#     after a Go-key 200 for opencode_go/iceman-free.
-#   2026-12-02: headroom-compression A/B KILLED the guardrail: provider-billed
-#     prompt tokens byte-identical with/without the guardrail in 6 paired
-#     long-context requests (+0.00%), best filler case -1.22% for +0.8s
-#     latency. Removed the app, the LiteLLMGuardrail and the env wiring in
-#     the cycle-close PR. Re-open only if a future cycle measures a real
-#     saving on >=100k-token transcripts (quality-under-compression untested).
-#   2026-12-03: beam-contributor benched (seed 4224): registry 0.357 tied the
-#     glm-5.3-flash incumbent, code 0.75, but p50 84.8s (fixed effort burns
-#     18-33k reasoning tokens/task; latency is the model's character, not a
-#     cold start) -> NOT promoted to an interactive slot. User approved
-#     contributor insertion at free-pool order 2 w1 maxpar 2, merged as
-#     PR #6298 after a review HOLD corrected the data-policy scope (free-pool
-#     is every paid lane's first fallback; the training grant was
-#     re-confirmed against that real scope). free-pool was renamed cheap-pool
-#     in PR #6317 (only one rung is actually $0 now); dated entries above
-#     keep the old name as written.
-#   2026-12-04 muse cycle closed: evalmuse-2026-12-04 (23-task suite, 32k
-#     budget, lane-economics mode, 182 draws / 0 errors / 0 fallbacks / 0
-#     caps, burn $0.45). muse-1.3: math 0.875, code 1.000 corrected, tools
-#     0.917, longctx 1.000, p50 1.7-2.5s, LIVE effort ladder (rt 77->456) ->
-#     PROMOTED (user decision in chat) to cheap-pool order 2 w2. muse-1.2:
-#     math 0.625, rest tied muse-1.3 -> NOT promoted, bench-documented
-#     alternate. eval-mimo (incumbent ref) stays order 3; zai-paygo glm-5.3
-#     corrected code 1.000 at 32k (the historical 0.75 was a pure 16k cap
-#     artifact) - reasoning order-3 overflow role validated. SUITE GOLD
-#     AUDIT: 3 provably-wrong golds (code1/4/5); corrected column in
-#     graded_eval_muse.jsonl is the honest number; suite untouched mid-cycle
-#     (cross-cycle comparability) - fix queued for the NEXT cycle's rebuild.
-#   2026-12-05 flash-vs-deepseek + frontier cycle (open PR #6339, close
-#     PR #6342): probe-first 200s on all three new lanes; seed-4224 harness,
-#     32k out-budget, DEFAULT thinking, session-id header on every call;
-#     gold audit 14/14 recomputed clean. (a) flash-vs-deepseek RESOLVED in
-#     deepseek's favor: registry 0.857 / code 1.00 (p50 95.4s, 1 length-cap)
-#     vs glm-flash 0.357 (12-03, same harness); BenchLM third-party agrees in
-#     direction (70.3/77.6 vs 57.8/61.3 overall/coding, non-overlapping
-#     intervals) - the earlier in-house 10-item glm 0.952 result stands as
-#     small-sample noise. PROMOTION: deepseek-v4.1-flash to
-#     implementation-pool order 1 at w1, the user-directed equal-weight
-#     bridge (PR #6341; quarter-share ~+$5/mo allowance vs ~+$19/mo for a
-#     full takeover). (b) frontier argon-vs-max TABLED by the user (frontier
-#     pool currently unused; the $25-40 argon bench-cost warning stood;
-#     qwen3.8-max keeps frontier-pool order 1 with its 0.786 registry
-#     reference on record - re-open a cycle if frontier draws production
-#     traffic). Fixture closed: kustomization line removed, flux GCs all 15
-#     eval CRs; lane JSONs + logs archived in the llm-bench workspace
-#     (results/2026-12-05/).
-#   2026-12-06 cycle REGISTERED - RUNNING (open PR #6344): new-gen premium
-#     Go generation candidates eval-qwen4-max (2026-11-16), eval-step-5
-#     (2026-11-30), eval-glm-5.4 + eval-minimax-m4 (both 2026-12-03); none
-#     routed in any pool; all four cap 60 -> 4.0x burn. Bench questions:
-#     (a) which new-gen premium carries reasoning-pool order 1 (the tier's
-#     order-1 is still flash-class - the inversion the 12-06
-#     reasoning-ceiling analysis flagged); (b) qwen4-max vs qwen3.8-max
-#     (reference lane on file, reg 0.786) for frontier-pool order 1 - the
-#     pool now draws production traffic (~2.2M tok/30d), re-opening the
-#     question the 12-05 cycle tabled. effort_updates FALSE on all four:
-#     ladder liveness is bench question (a0) via the one-call probe + 3-task
-#     effort sweep; minimax-m4 DEFAULTS to effort max (fixed-max serving =
-#     beam-class token burn until proven otherwise) and rejects
-#     temperature/top_p; step-5 has no structured-output capability key.
-#     Serving mode: default thinking + 32k out-budget (the
-#     effort_updates-false accommodation). PROBE-FIRST on all four lanes
-#     before any suite row is recorded. BENCH COST WARNING: 4.0x-burn
-#     premium lanes draw an estimated $10-30/lane of the $240 pool
-#     (argon-class warning) - sequence cheap-first (minimax-m4, step-5,
-#     glm-5.4, qwen4-max), gate each lane start on the pool's cycle
-#     position, trim the registry subset if the projection tightens.
-#     Prior-gen comparators stay registered so all lanes score on ONE suite
-#     (glm-5.3 reg 0.929, deepseek-v4.1-flash 0.857, same harness).
-#     Housekeeping: gemini-4-argon dies 2026-12-15 (upstream routes to
-#     Carbon) - the tabled 12-05 eval-gemini-4-argon CR can never run; drop
-#     it at this cycle's close-out.
-#   2026-12-06 hy4-flash + subq-savant-1.4-free wave (registration: #6351):
-#     the two new console models the user surfaced. hy4-flash (paid): cap 200
-#     -> 1.20x burn, tied lowest flash-class; probe-fitted 2026-12-06 at
-#     7.0e-08/2.81e-07 in/out list. subq-savant-1.4-free: unlimited
-#     allowance, no-training but Not ZDR (retained + misuse review). Both
-#     served keylessly (429 = anonymous free tier, 2026-12-06); probe-first
-#     after flux converges. WAVE-2 RESULT: both benched and PROMOTED -
-#     subq-savant-1.4-free to cheap-pool order 1 w2 maxpar 2 (reg 0.929 /
-#     code 1.00, p50 87s / p90 207s - valid ONLY at effort LOW, default
-#     HIGH DNFs hard tasks; the rung pins reasoning_effort low), hy4-flash
-#     to cheap-pool order 3 w1 (reg 0.786 / code 0.75, p50 74s - the
-#     fitted-price cost rung; deepseek-v4.1-flash holds the quality crown).
-#     subq REMOVED from cheap-pool 2026-12-07: the OpenCode gateway 400s
-#     every tool-bearing request on it (validation_error on the mapped
-#     function_call_output); the bench's single-prompt harness never
-#     exercised tool loops. See cheap-pool.yaml header for the probe record.
-#   2026-12-06 RESULT (premium lanes, benched via the llm-bench harness,
-#   61.6k-ctx registry seed 4224 + 4 sandbox-code tasks, 32k budget
-#   accommodation; probe gate passed on all six lanes, fallbacks=0; gold
-#   pre-flight: deterministic build, golds byte-match the 12-05 root-level
-#   record):
-#     eval-minimax-m4  avg 0.938  reg 0.929  code 0.969  p50 98.1s   0 caps
-#     eval-qwen4-max   avg 0.917  reg 0.893  code 1.00   p50 33.2s   1 cap
-#     eval-step-5      avg 0.833  reg 0.786  code 1.00   p50 100.2s  2 caps
-#     eval-glm-5.4     avg 0.556  reg 0.429  code 1.00   p50 89.8s   5 caps
-#     eval-glm-5.3(ref) avg 0.444 reg 0.357  code 0.75   p50 207.2s  8 caps
-#   VERDICTS: minimax-m4 PROMOTED reasoning-pool order 1 w1 and qwen4-max
-#   PROMOTED frontier-pool order 1 (promotions PR filed alongside this
-#   close-out); qwen3.8-max NOT re-run - its 12-05 same-suite 0.786 stands
-#   as the question-(b) comparator; step-5 NOT promoted (mid-pack, lowest
-#   AA index 40, 2 caps); glm-5.4 NOT promoted (5-cap silent-failure class;
-#   AA independently measures ~47k reasoning tokens/task = above our 32k
-#   budget, so its true capability sits above our number - any future
-#   candidacy requires a >=64k-budget re-bench; also 3x the leaders' AA
-#   cost-per-index-point). glm-5.3 REFERENCE REGRESSION CONFIRMED: the
-#   11-22 record (0.929) is not reproducible - 0.357 at 32k AND a
-#   counterfactual re-run at the record's own 16k cap scored reg 0.071
-#   with 10 cap-runnaways (code lane perfect 1.00 both runs, so the
-#   collapse is long-context-specific, not global). Go rung removed in
-#   the promotions PR; zai-paygo order-3 rung flagged in its comment.
-#   LESSONS (carried to the eval-candidate reference): (1) cross-cycle
-#   anchors are hazardous - the 11-22 "0.929 anchor" (66.8k ctx, 16k cap,
-#   different context size) biased the cycle's framing; equal-budget
-#   in-cycle comparators are mandatory for promotion decisions. (2)
-#   catalog capability claims need in-bench verification: effort_updates
-#   FALSE confirmed inert (sweep delta 0 on qwen4-max/minimax-m4), and
-#   minimax-m4 accepts temperature despite the catalog claiming
-#   unsupported. (3) registration-PR phantom additions are attributable
-#   via a clean-tree control run (stash + re-diff) - used on PR #6344.
-#   SPEND: ~$19 of the $240 shared pool for the full cycle incl. the
-#   16k counterfactual; pool at 61.4% entering the final lane.
-#   Close-out: fixture line removed from kustomization.yaml, flux GCs all
-#   eval CRs incl. the dead argon one (dropped from this file too).
-#   2026-12-07 minimax M-PLAN parity smoke - TWO lanes (registration inside
-#     PR #6366; second lane added on user approval same day): the user
-#     directed eval-FIRST for the M Plan rail. eval-minimax-mplan = the
-#     SAME MiniMax-M4 the 12-06 cycle benched through opencode_go, served
-#     DIRECT by api.minimax.io on the sk-cp- M Plan key;
-#     eval-minimax-m3.1-flash-mplan = M3.1 Flash on the plan rail.
-#     RESULTS (2026-12-07): M4 parity CONFIRMED - 1.0/1.0/1.0 both rails,
-#     0 caps, bench p50 83.0s plan vs 77.2s Go, micro-latency p50 6.0s vs
-#     7.2s direct; flash INDISTINGUISHABLE at smoke depth (2-task noise
-#     flips the ranking between 16k/32k budgets; flash burns >16k reasoning
-#     tokens on long-context on BOTH rails - 32k is the permanent
-#     accommodation). Burn meter: coarse whole-percent gauge. 2026-12-08
-#     full-window fit: 1pp ~= 966k plan-rail tokens, weekly bucket ~ 96M
-#     tok / ~$10.3 list-equivalent (68pp <-> 65.7M tok <-> $7.03 list in
-#     one window). RETRACTED: the 1pp ~ 155k / ~15.6M tok anchor below-
-#     dated 2026-12-07 came from a 2pp delta where +-1pp quantization is
-#     +-50% error. The fit is traffic-shape-dependent (~95% cache hit
-#     during the fit window) - re-fit from remains-% vs the Prometheus
-#     token ledger when the COMPLEX mix changes.
-#   2026-12-07 VERDICT + CLOSE-OUT (declutter PR): parity + economics
-#     held, so the plan rail landed as a DURABLE pool, not a fixture lane:
-#     models/minimax-pool.yaml (PR #6368) takes the auto-router COMPLEX
-#     tier. Kustomization line removed in the same-day declutter PR - flux
-#     GCs all 22 eval CRs. Prune convention applied for the first time:
-#     benched/reference CRs deleted from this file (including the two
-#     #6351 lanes - both were benched and promoted in the 12-06 wave-2,
-#     verdicts recorded above); only eval-deepseek-v4-pro remains, moved
-#     here from the individual deepseek-v4-pro.yaml lane (file deleted) -
-#     its own header always said the next step is the fixture + a
-#     deterministic bench, so the fixture is where it lives.
-#     Lane JSONs + logs: llm-bench workspace results/2026-12-07-mplan-smoke/.
+# TRANSIENT eval fixture: lanes go live only while this file is listed in
+# models/kustomization.yaml during a bench cycle (Flux GCs the eval-* CRs when the
+# line is removed). Pruned at every cycle close - only REGISTERED-UNBENCHED lanes
+# stay, so a re-activation re-adds exactly what the file holds and never the
+# historical set.
+# PROBE-FIRST: a model can look registered upstream and still 400 "isn't included
+# in OpenCode Go". Gate every bench on a proxy-level 200 through the eval lane.
+# Promote only after a deterministic bench beats the current rung at equal-or-
+# lower effective cost (effective = list x 240 / goplus_cap). Score all lanes of
+# a cycle on ONE suite (fixed seed); cross-cycle anchors are not comparable.
+# Lanes are individual deployments because a pool's shuffle router ignores a
+# pinned model_id - attribution needs separate eval-* names.
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REGISTERED-UNBENCHED (moved here 2026-12-07 from the individual
-# deepseek-v4-pro.yaml lane, which was deleted in the declutter).
-# DeepSeek V4 Pro, the open-MoE flagship: 1M ctx / 384K out, tools +
-# structured output, NO vision, a thinking toggle. The model the stack
-# does NOT already have (Go carries only deepseek-v4.1-flash; the Go
-# catalog list price for v4-pro is 2.6x the direct API's peak rate before
-# any burn multiplier). A DIRECT deepseek rail (prepaid balance, like the
-# cheap/implementation direct rungs) - a fixture exception to the
-# opencode_go rule, same class as the Z.AI reference lanes. Concurrency
-# limit 500 (vs 2500 flash), hence maxpar 2. Cost fields = PEAK rates
-# (off-peak halves them; peak windows 01:00-04:00 + 06:00-10:00 UTC).
-# Trains per DeepSeek's published policy (see deepseek-pool.yaml) - never
-# a no-training lane candidate. Bench, when a cycle re-opens: is it worth
-# a pool slot at ~1x list (vs 2.6x Go-catalog equivalent), and where -
-# implementation-pool mid-ladder is the standing hypothesis.
+# REGISTERED-UNBENCHED: DeepSeek V4 Pro, the open-MoE flagship - 1M ctx /
+# 384K out, tools + structured output, no vision, thinking toggle. DIRECT rail on
+# the prepaid balance, a fixture exception to the opencode_go rule: the Go
+# catalog list price is 2.6x the direct peak rate before any burn multiplier.
+# Concurrency limit 500 -> maxpar 2. Cost fields are PEAK rates. Trains per
+# DeepSeek's policy, so never a no-training candidate. Bench question when a
+# cycle re-opens: worth a pool slot at ~1x list, and where.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

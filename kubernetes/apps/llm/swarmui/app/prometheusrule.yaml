@@ -8,16 +8,12 @@ spec:
   groups:
     - name: swarmui.rules
       rules:
-        # Session sentinel, not a page (routed to the null receiver). Watches
-        # the swarmui-backend WORKER (not the always-up central UI pod): when
-        # the worker holds the dGPU, imgtagger is parked by the ModelPool
-        # (swapPolicy reclaim-down) and its down-alerts are expected, not an
-        # outage. Alertmanager inhibits the tagger down-family while this is
-        # firing (see kube-prometheus-stack/app/alertmanagerconfig.yaml).
-        # When a tag burst preempts the worker, the sentinel resolves and
-        # normal tagger alerting resumes. status_replicas counts the
-        # deployment's pod as soon as it is created (Pending included), so a
-        # worker rebind is seen before the sentinel resolves.
+        # Session sentinel, not a page (null receiver). Watches the swarmui-backend
+        # WORKER: while it holds the dGPU, imgtagger is parked by the ModelPool and its
+        # down-alerts are expected. Alertmanager inhibits the tagger down-family while
+        # this fires; a tag burst preempting the worker resolves the sentinel and normal
+        # tagger alerting resumes.
+        # docs: outline Homelab/home-ops-agent-docs/observability
         - alert: SwarmUIActive
           expr: |-
             max by (namespace, deployment) (kube_deployment_status_replicas{namespace="llm", deployment="swarmui-backend"}) > 0

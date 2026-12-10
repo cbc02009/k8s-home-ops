@@ -19,3 +19,7 @@ add-a-node procedure live in Outline: `docs: outline Homelab/k8s-home-ops/Agents
 - Talos/Kubernetes versions are Renovate-managed via `# renovate:` directives — do not
   hand-edit them.
 - `apply-node` needs `--insecure` on a node's first-ever apply.
+
+
+Long-form notes that used to live as repo comment blocks (and the rules for
+writing new comments): `docs: outline Homelab/home-ops-agent-docs`

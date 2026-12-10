@@ -1,16 +1,10 @@
 ---
-# Frontier lane: the two Go flagship models, both 1M context and $15/mo
-# allowance. Use sparingly; max_parallel is kept at 1 to ration them.
-# TEMP 2026-12-10 go-budget hold: qwen3.8-max REMOVED for the remainder of
-# the Go Plus cycle (resets 2026-12-17 13:15 UTC; the pool hit 87% of the
-# $240 shared allowance with ~7.5 days left). It is a 4.0x-burn rung (cap
-# 60); cycle-to-date list $4.29 = $17.14 pool burn (8% of cycle spend, all
-# of it pre-hold). RESTORE: re-add the qwen3.8-max rung doc verbatim from
-# the promotion PR's history (order 1, max_parallel_requests: 1, info
-# block unchanged) and regenerate this file's rung graph. kimi-k3.1-pro
-# (order 2) carries the lane meanwhile; the lane draws nothing unless
-# dispatched.
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Frontier lane: the Go flagship models, 1M context, $15/mo allowance each.
+# max_parallel stays 1 to ration them, and the lane draws nothing unless
+# dispatched. HOLD (through 2026-12-17 13:15Z): qwen3.8-max (4.0x burn) is
+# TEMP-REMOVED; kimi-k3.1-pro carries the lane. RESTORE: re-add the rung doc from
+# the promotion PR (order 1, max_parallel_requests 1) + regen the rung graph.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

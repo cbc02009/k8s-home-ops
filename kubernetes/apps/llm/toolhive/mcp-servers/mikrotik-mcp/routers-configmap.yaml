@@ -7,18 +7,10 @@ metadata:
 data:
   routers.yaml: |
     # MikroMCP router registry. Credentials come from env (ExternalSecret
-    # toolhive-mikrotik); envPrefix here must match the template keys there.
-    #
-    # Devices verified live on 2026-11-25:
-    #   REST https (401): backbone-switch 10.0.0.2  CRS317-1G-16S+
-    #   REST http  (401): office-switch   10.0.0.4  CRS305-1G-4S+
-    #                     media-switch    10.0.0.6  CRS305-1G-4S+
-    #                     cluster-switch  10.0.0.7  CRS310-8G+2S+
-    #   SwOS .b    (401): 1gb-switch      10.0.0.3  CSS326-24G-2S+ (full SwOS,
-    #                     MikroMCP-verified dialect)
-    #                     workbench-switch 10.0.0.5 CSS106-5G-1S (older RB260
-    #                     SwOS generation - reads best-effort, _raw keys;
-    #                     WRITES UNVERIFIED - review compatibility verdict)
+    # toolhive-mikrotik) and envPrefix must match that template. Dialects verified
+    # live: full SwOS on 1gb-switch, REST https/http on the CRS3xx fleet, and
+    # workbench-switch (CSS106, older RB260 SwOS) is reads-only - WRITES UNVERIFIED.
+    # docs: outline Homelab/home-ops-agent-docs/toolhive
     routers:
       backbone-switch:
         host: "10.0.0.2"

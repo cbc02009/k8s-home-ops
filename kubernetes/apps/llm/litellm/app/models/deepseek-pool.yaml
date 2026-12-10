@@ -1,55 +1,18 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# DeepSeek DIRECT API lane (https://api.deepseek.com). Key: DEEPSEEK_API_KEY
-# (1Password item deepseek, via the litellm ExternalSecret); a one-off $20
-# prepaid top-up - NOT a subscription, NOT a windowed plan.
-#
-# WHY: the only NON-WINDOWED cloud floor in the stack. Every other fallback
-# rung is rationed (Z.AI weekly windows, the shared $240 Go Plus
-# allowance); when the primary lane AND the Z.AI windows are both
-# unavailable the chain would end in a 503. Prepaid, quota-window-free, and
-# a different provider + network path, it is appended LAST to every global
-# fallback chain (litellmproxy.yaml) - insurance, not the default route.
-#
-# ECONOMICS: peak/off-peak billing (peak Mon-Fri 01:00-04:00 +
-# 06:00-10:00 UTC, ~27% of the week; off-peak exactly half). Cost fields
-# carry PEAK rates (conservative). deepseek-flash: $0.30 in / $1.20 out /
-# $0.006 cache-read per 1M peak vs the pooled Go rung's $0.36/$1.44/$0.072
-# effective: 1.2-2.4x cheaper on in/out and 12-24x cheaper on cache reads -
-# the axis ~94% of deepseek traffic rides (11-18 bench). At measured
-# traffic the $20 is months of runway; it is not meant to be drained.
-#
-# DATA POLICY - NOT NO-TRAINING: DeepSeek's published privacy policy trains
-# on submitted data with an opt-out right, no API-side no-training
-# commitment. EXCEPTION, user-directed 2026-12-07 (PR #6369, merged): the
-# owner accepted DeepSeek's training terms for memini personal-note
-# content, and memini-pool now runs this rung as its order-1 primary -
-# consistent with that lane's zai glm-5.3-flash fallback, already
-# training-terms. Still forbidden everywhere else: no-training-pool, the
-# classifier slot, and no-training-keyed consumers (imgtags, koharu);
-# every other chain this rung is appended to already passes through
-# training-permitted Z.AI rungs, so no chain gains a crossing it did not
-# already have.
-#
-# STATUS: probed and live since 2026-12-03 - the direct rail carries
-# production traffic as cheap-pool's order-2 (w3) rung, and the thinking
-# toggle was probe-verified 200 @ 0.53s through the deepseek-pool lane
-# (see models/cheap-pool.yaml). Earlier cycles registered it unprobed (the
-# 1Password key is not readable from the agent pod; only endpoint shapes
-# via dummy-key 401s and prices from the official pricing page were
-# verified then).
-# POST-MERGE GATE: probe deepseek-pool through the proxy as a consumer key,
-# confirm a 200 with real content, and remove any rung that 400/401s. The
-# unbenched flagship deepseek-v4-pro lives as the eval-fixture lane
-# eval-deepseek-v4-pro (models/eval-candidates.yaml, dormant between
-# cycles) - never pooled without a deterministic bench.
-#
-# THINKING: the direct API has thinking ENABLED BY DEFAULT (effort high);
-# `reasoning_effort: none` is NOT carried over - on the OpenAI wire DeepSeek
-# accepts low/high/max and only disables thinking via
-# `thinking: {type: disabled}` (shipping `none` would 400). The cheap-pool
-# direct rung sets exactly that toggle (probe-verified 2026-12-03: 200 @
-# 0.53s, zero reasoning tokens); ship no other extra params until a live
-# probe confirms what litellm forwards.
+# DeepSeek DIRECT API lane - the only NON-WINDOWED cloud floor in the stack, so it
+# is appended LAST to every global fallback chain: insurance, not the default
+# route. $20 prepaid top-up, not a subscription. Cost fields are PEAK rates
+# (off-peak exactly half): 1.2-2.4x cheaper than the pooled Go rung on in/out and
+# 12-24x on cache reads, the axis ~94% of deepseek traffic rides.
+# THINKING: the endpoint enables thinking by default and `reasoning_effort: none`
+# is NOT accepted (shipping it 400s) - rungs disable it with
+# `thinking: {type: disabled}`, probe-verified 200 @ 0.53s. Ship no other extra
+# params without a live probe.
+# DATA POLICY: trains on submitted data (opt-out right). Forbidden in
+# no-training-pool, in no-training-keyed consumers, and in the classifier slot
+# save the user-granted hold exception. Exception on record: memini personal
+# notes.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 apiVersion: litellm.home-operations.com/v1alpha1

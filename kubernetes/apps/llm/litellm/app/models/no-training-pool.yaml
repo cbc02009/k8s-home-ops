@@ -1,22 +1,12 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Dedicated cloud lane for image-prompt -> tag conversion (prompt2tags.py)
-# so tagging never queues behind agent/coding traffic on workhorse-pool; it
-# is allow-listed to its own consumer key (virtualkeys/imgtags.yaml).
-# Cloud-only by design: the GPU lane (imgtagger, the dGPU tagger) is not
-# resident while ComfyUI/SwarmUI hold the 4090 - exactly when this lane is
-# used. All rungs sit at ONE order with equal weights: the order field is a
-# priority filter, so a cost ladder would pin the pool to a single rung's Go
-# allowance bucket; equal weights spread load across three distinct buckets
-# whose list rates differ by <$0.10/Mtok on this ~750-in/~100-out shape.
-# mimo carries the lowest burn multiplier (2.0x vs 3.0x/4.0x), draining
-# slowest. Subscription: OpenCode Go Plus (billing mechanics in
-# workhorse-pool.yaml). DATA POLICY: everything here is no-training; models
-# that train on prompts in exchange for free/discounted tokens (Iceman/Muse
-# Contributor) are deliberately EXCLUDED; Z.AI and cheap-pool rungs carry
-# different training/retention terms and stay out. Rung blocks are
-# byte-spliced from workhorse-pool.yaml (glm-5.3-flash, gpt-6-luna) and
-# cheap-pool.yaml (mimo). Sessions: LiteLLM forwards x-litellm-session-id
-# as x-opencode-session; prompt2tags sends a stable per-invocation id.
+# Dedicated cloud lane for image-prompt -> tag conversion (prompt2tags.py),
+# allow-listed to its own consumer key (virtualkeys/imgtags.yaml) so tagging never
+# queues behind agent/coding traffic. Cloud-only by design - the GPU lane is not
+# resident exactly when this lane is used.
+# All rungs sit at ONE order with EQUAL weights: because `order` is a filter, a
+# cost ladder would pin the pool to a single Go allowance bucket. DATA POLICY:
+# everything here is no-training; Z.AI and contributor rungs stay out.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

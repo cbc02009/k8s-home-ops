@@ -402,25 +402,6 @@ spec:
     name: flux-system
     namespace: flux-system
   targetNamespace: llm
-# ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
-# apiVersion: kustomize.toolkit.fluxcd.io/v1
-# kind: Kustomization
-# metadata:
-#   name: seerr-mcp
-# spec:
-#   dependsOn:
-#     - name: toolhive
-#     - name: seerr
-#       namespace: media
-#   interval: 1h
-#   path: ./kubernetes/apps/llm/toolhive/mcp-servers/seerr-mcp
-#   wait: false
-#   prune: true
-#   sourceRef:
-#     kind: GitRepository
-#     name: flux-system
-#     namespace: flux-system
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/kustomize.toolkit.fluxcd.io/kustomization_v1.json
 apiVersion: kustomize.toolkit.fluxcd.io/v1

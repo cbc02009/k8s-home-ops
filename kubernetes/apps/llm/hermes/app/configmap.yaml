@@ -10,20 +10,16 @@ metadata:
 data:
   config.yaml: |
     model:
-      # Complexity router: simple/medium traffic shares the hybrid
-      # cheap-pool; only complex/reasoning turns burn the shared Go
-      # allowance (reasoning-pool). Sessions re-classify per user turn but
-      # replay the held decision across an agent loop's tool continuations,
-      # so a long loop neither re-classifies per step nor switches tiers
-      # mid-loop.
+      # Complexity router: simple/medium shares cheap-pool; only complex/reasoning
+      # turns burn the allowance-metered lanes. Re-classifies per user turn but
+      # replays the held decision across an agent loop's tool continuations.
       default: auto
       provider: litellm
-      # The router's window isn't discoverable via /v1/models. Pinned at
-      # 524288 (trigger ~256k): the smallest pin above the compressor's 512k
-      # _SMALL_CTX_WINDOW_LIMIT, so the configured 0.50 threshold actually
-      # governs (below 512k the code floors the trigger at 75%). Measured
-      # live working set ~100-120k tokens, so a ~256k trigger gives ~2x
-      # headroom while average prefill stays ~half of a 1M pin's cost.
+      # Router window isn't discoverable via /v1/models, so pin it: 524288 is the
+      # smallest pin above the compressor's 512k _SMALL_CTX_WINDOW_LIMIT, so the 0.50
+      # threshold actually governs (below 512k the code floors the trigger at 75%).
+      # Live working set ~100-120k tokens -> ~256k trigger = ~2x headroom at ~half the
+      # prefill cost of a 1M pin.
       context_length: 524288
     fallback_providers:
       # Last resort if the whole pool chain fails: the free pool first
@@ -183,12 +179,10 @@ data:
       vision:
         provider: litellm
         model: workhorse-pool
-      # Primaries moved off qwen3.8-27b-chat: the gpu-preemptible engine
-      # goes Pending when SwarmUI holds the GPU and each lane burned its
-      # whole timeout on a dead primary before the chain kicked in.
-      # workhorse-pool is the shared Go lane (1M window, ~1s answers); the
-      # chains keep cheap-pool, whose free rung covers paid-lane outages at
-      # no extra cost.
+      # Primaries moved off qwen3.8-27b-chat: the gpu-preemptible engine goes Pending
+      # when SwarmUI holds the GPU and each lane burned its timeout on a dead primary.
+      # workhorse-pool is the shared Go lane; the chains keep cheap-pool as
+      # no-extra-cost cover for paid-lane outages.
       compression:
         provider: litellm
         model: zai-pool

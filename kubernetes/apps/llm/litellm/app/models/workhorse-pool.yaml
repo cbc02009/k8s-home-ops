@@ -1,97 +1,24 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# The workhorse pool: the stack's general-purpose bulk cloud lane -
-# everyday agent/coding/chat traffic drains here first, it is the
-# vision-capable cloud lane (absorbed the former go-chat lane), and
-# frontier-pool's overflow rung. Subscription: OpenCode Go Plus ($40/mo
-# since 2026-11-17); provider opencode_go/ requires LiteLLM >= v1.109.0
-# (first shipped in v1.109.0-rc.1, NOT in the 1.108.x LTS line). Auth:
-# OPENCODE_GO_API_KEY on the proxy (1Password item "opencode-go", field
-# api_key, via the litellm ExternalSecret - kept separate from the item
-# used for cluster opencode's own cloud sign-in). Billing: flat
-# subscription; each model has a monthly allowance at Go list rates ($60
-# workhorses, $20-30 mid, $15 premium) with a 5h window at 20% of monthly;
-# the prices below mirror LiteLLM's built-in opencode_go catalog and track
-# allowance burn on the economics dashboard - they are not extra charge.
-# Members carry `order` so big-allowance cheap models drain first and the
-# $15-20 models are rationed last.
-# History: 2026-11-21 - gpt-6-luna joined as the fast lane (pooled cost on
-# the 93%-cached mix ~$0.12/1M input, on par with m3.1-flash, keeping the
-# ladder cost-ascending). 2026-11-22 - the ladder was trimmed 10 -> 4 rungs
-# (dropped: mimo + qwen3.8-flash redundant with the glm head, minimax-m3
-# superseded, kimi-k2.7-code (in reasoning-pool then, removed there
-# 2026-12-07), beam-free region-locked, hy4-flash-free 66k output cap -
-# no cluster capability
-# lost; the named go-coder/go-strong/go-max/go-chat lanes were removed the
-# same day and their consumers now ride this pool). Renamed go-pool ->
-# workhorse-pool: the name states the lane's FUNCTION, not provenance;
-# longcat-2.5-free moved out (a free floor, not workhorse capacity -
-# already order 1 of cheap-pool, whose fallback chain keeps the zero-burn
-# floor reachable). claude-haiku-5-5 stays out: its 5x price tier starts
-# above 100k context, which heavy agent loops cross.
-# Sessions: LiteLLM forwards x-litellm-session-id as x-opencode-session
-# (the envoy filter maps x-session-id -> x-litellm-session-id); agents that
+# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the
+# vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung.
+# OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and
+# track allowance burn; they are not extra charge. `order` rations the $15-20
+# models last.
+# HOLD (through 2026-12-17 13:15Z): the only rung is the Z.AI Coding Plan twin;
+# minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED, and the user approved
+# training-terms use on this pool FOR THE HOLD WINDOW ONLY - so the standing
+# "everything here is no-training" rule does not hold until the revert.
+# sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that
 # send a stable x-session-id get the better prompt-cache behaviour.
-# DATA POLICY: Go publishes per-model training/retention terms. Normally
-# everything in this pool is no-training (paid endpoints that train on
-# request data are blocked by default in the workspace privacy settings).
-# Models that train on prompts in exchange for free/discounted tokens -
-# Iceman Contributor Free, Muse Spark 1.x Contributor - are deliberately
-# EXCLUDED and must not be added. Free Go rungs live in cheap-pool /
-# classifier-pool, which carry their own data-policy notes.
-#
-# TEMP 2026-12-10 - SCOPE OF THIS NOTE, measured (was first written as a
-# blanket "no-training suspended" alarm; corrected against the consumer's
-# own config before merge): this pool's only rung is now the Z.AI Coding
-# Plan twin. Three facts bound what that does and does not change:
-#   1. It is the SAME vendor endpoint as zai-pool's rungs
-#      (https://api.z.ai/api/coding/paas/v4, model zai/glm-5.3-flash) - the
-#      pool is re-pointed at a lane the stack already runs, not at a new
-#      provider.
-#   2. The no-training-keyed consumer, the coder key
-#      (apps/llm/coder/app/litellmkey.yaml), ALREADY lists zai-pool in its
-#      own models allowlist - deliberately, as "the mutual fallback for the
-#      Go lanes". So this adds NO new data recipient for that key: the
-#      endpoint it now reaches through this alias was already reachable
-#      under the key's own policy, whose stated bar is "repo data never
-#      goes to third-party FREE models" (the Z.AI coding plan is a paid
-#      plan, not a free/contributor tier).
-#   3. That key drew ZERO requests in the 7d window before this change (no
-#      Coder series in litellm_requests_metric_total, while Hermes, Memini,
-#      imgtags and Alert Triage all register), so no in-flight traffic is
-#      re-routed by it.
-# What IS true: the blanket "everything in this pool is no-training" claim
-# above is inaccurate for the hold window, because the coding endpoint's
-# retention terms differ from OpenCode Go's no-training pool. Stated here
-# rather than silently dropped - and the pool carries no free/contributor
-# rung either way, which is the exclusion the paragraph above enforces.
-# OWNER SIGN-OFF 2026-12-10: the user explicitly approved training-terms
-# use on this pool to get through the Go-budget hold ("I'm okay with
-# allowing training on workhorse pool to get us through"); the grant is
-# scoped to the hold window and the rung reverts on the 2026-12-17 reset.
-# RESTORE: reverting this rung also restores the blanket claim.
-# TEMP 2026-12-10 go-budget hold: minimax-m3.1-flash REMOVED (3.0x burn,
-# cap 80; cycle-to-date list $4.43 = $13.30 pool burn) - RESTORE from
-# promotion history. Second cut (same day): gpt-6-luna REMOVED (4.0x, cap
-# 60) and the Go glm-5.3-flash rung REPLACED by its Z.AI plan twin - see
-# the data-policy note above. Rationale: with the z.ai weekly window
-# exhausted, a 429 on the plan rail pushes traffic within the pool onto
-# whatever Go rung survives, so the lane is landed on the flat plan rail
-# and the global chain (-> cheap-pool: beam $0, deepseek cash, muse) while
-# the pool is being conserved to its 2026-12-17 13:15 UTC reset (87% of
-# $240 consumed, ~$17.8 list/day of Go draw at the time of the cut).
-# RESTORE 2026-12-17: revert this PR.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# 2026-12-10 go-budget hold: the Go twin (opencode_go/glm-5.3-flash,
-# 1.33x, 88M tok/24h ~= $4.2/day of pool burn) is replaced by this Z.AI
-# Coding Plan rung - the SAME model id on the flat plan rail. While the
-# plan window is dry (through 2026-12-13 23:47 UTC) this 429s and the
-# lane falls to the global chain (workhorse-pool -> cheap-pool: beam
-# free, deepseek cash, plan); after the reset the plan carries it and no
-# Go allowance is spent. RESTORE 2026-12-17: revert this doc (model,
-# apiBase, apiKey, metadata.name) and re-add gpt-6-luna, that is: revert
-# the hold PR.
+# HOLD rung: the Z.AI Coding Plan twin of glm-5.3-flash - same model id on the
+# flat plan rail, no Go allowance spent. While the plan window is dry this 429s
+# and the lane falls to the global chain (cheap-pool: beam $0, deepseek cash).
+# RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name) and re-add
+# gpt-6-luna.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

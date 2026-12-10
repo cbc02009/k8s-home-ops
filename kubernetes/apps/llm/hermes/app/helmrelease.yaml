@@ -51,13 +51,11 @@ spec:
                 # volume top level - repair the whole tree up front.
                 chown -R 10000:10000 /opt/data
                 cp /tmp/config.yaml /opt/data/config.yaml
-                # Expand dollar-brace refs from the pod env before hermes
-                # reads the config (v0.21.5 stopped expanding LITELLM_API_KEY
-                # at config-load time -> LiteLLM 401s). No dollar-brace
-                # literals in this script on purpose: strict flux postBuild
-                # substitution fails the whole build on an unescaped one
-                # (configmap.yaml shows the double-dollar escape
-                # convention).
+                # Expand $-brace refs from the pod env before hermes reads the config: v0.21.5
+                # stopped expanding LITELLM_API_KEY at config-load time -> LiteLLM 401s. No
+                # $-brace literals here: strict postBuild substitution fails the build on an
+                # unescaped one (configmap.yaml shows the $$ escape).
+                # docs: outline Homelab/home-ops-agent-docs/hermes-app
                 envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
                 mv /opt/data/config.yaml.tmp /opt/data/config.yaml
                 chown 10000:10000 /opt/data/config.yaml
@@ -74,12 +72,10 @@ spec:
                 # Set (not --add): --add appends duplicates on every boot;
                 # set replaces and self-heals.
                 git config --global safe.directory '*'
-                # Both git hosts over SSH: rewrite https:// remotes to scp
-                # form and point git's ssh at the deploy key (read-only
-                # projection, never on the PVC or in env; known_hosts pins
-                # both hosts, StrictHostKeyChecking=yes, IdentitiesOnly). A
-                # deploy key is useless against either REST API - API work
-                # goes through the toolhive github-mcp / forgejo-mcp servers.
+                # Both git hosts over SSH: rewrite https:// remotes to scp form and point ssh at
+                # the deploy key (read-only projection, never on the PVC or in env; known_hosts
+                # pins both, StrictHostKeyChecking=yes, IdentitiesOnly). A deploy key cannot do
+                # REST API work - that goes through the toolhive MCP servers.
                 git config --global core.sshCommand 'ssh -i /opt/data/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/data/.ssh/known_hosts -o StrictHostKeyChecking=yes'
                 git config --global url.git@github.com:.insteadOf 'https://github.com/'
                 git config --global url.git@ssh.git.ctec.run:.insteadOf 'https://git.ctec.run/'
@@ -102,12 +98,9 @@ spec:
                 git config --file /opt/data/home/.gitconfig include.path /opt/data/.gitconfig
                 chown 10000:10000 /opt/data/home/.gitconfig 2>/dev/null || true
 
-                # Clone the home-ops repo if absent. GIT_SSH_COMMAND
-                # (overrides global core.sshCommand for this one call)
-                # points at this container's own projection at
-                # /run/hermes-git-ssh - deliberately not mounted into the
-                # PVC so the chown -R below never touches the read-only
-                # projection.
+                # Clone home-ops if absent. GIT_SSH_COMMAND points at this container's own
+                # projection at /run/hermes-git-ssh, deliberately not on the PVC so the chown -R
+                # below never touches the read-only projection.
                 mkdir -p /opt/data/workspace
                 if [[ ! -d /opt/data/workspace/k8s-home-ops/.git ]]; then
                   GIT_SSH_COMMAND="ssh -i /run/hermes-git-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/hermes-git-ssh/known_hosts -o StrictHostKeyChecking=yes" \
@@ -127,13 +120,10 @@ spec:
                 fi
                 chown -R 10000:10000 /opt/data/workspace/nas-ops 2>/dev/null || true
 
-                # Install the memini memory-provider plugin from the
-                # standalone mirror eleboucher/memini-hermes (release-synced
-                # copy of integrations/hermes/plugin/memini). Pinned to a
-                # commit with a .ref marker so restarts stay offline and
-                # refetch only when the pin changes; the mirror is untagged,
-                # so bump the SHA by hand (handle_tool_call **kwargs fix
-                # landed in v0.7.29).
+                # memini memory-provider plugin from the mirror eleboucher/memini-hermes
+                # (release-synced copy of integrations/hermes/plugin/memini), pinned to a commit
+                # with a .ref marker so restarts stay offline. The mirror is untagged - bump the
+                # SHA by hand.
                 MEMINI_PLUGIN_REF=ad5e12b3ade70e0afaa011513aa97920d2b66b46
                 PLUGIN_DIR=/opt/data/plugins/memini
                 if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
@@ -159,13 +149,9 @@ spec:
                   if wget -qO /tmp/memini-per-profile-ns.py "https://raw.githubusercontent.com/cbc02009/k8s-home-ops/main/kubernetes/apps/llm/hermes/app/memini-per-profile-namespace.py"; then
                     python3 /tmp/memini-per-profile-ns.py || echo "WARN: per-profile namespace patch failed to apply; keeping the upstream plugin"
                     chown -R 10000:10000 "$PLUGIN_DIR" 2>/dev/null || true
-                    # Each profile carries its own clone of the plugin dir
-                    # (copied once at profile creation) and discovery
-                    # prefers the scope's own plugins dir - a stale clone
-                    # shadows the patched shared file. Re-run the same
-                    # idempotent patcher over each clone on boot (v2 marker
-                    # short-circuits, v1 block replaced, moved anchor = no-op
-                    # warning); new clones inherit the patched shared copy.
+                    # Each profile carries its own clone of the plugin dir and discovery prefers the
+                    # scope's own dir, so a stale clone shadows the patched shared file. Re-run the
+                    # idempotent patcher over each clone on boot (v2 marker short-circuits).
                     if [ -f /tmp/memini-per-profile-ns.py ]; then
                       for plugin_init in /opt/data/profiles/*/plugins/memini/__init__.py; do
                         [ -f "$plugin_init" ] || continue
@@ -189,14 +175,10 @@ spec:
               # ignored -> localhost dial). .svc.local is not served by this
               # cluster's CoreDNS (search domains *.svc.cluster.local).
               MEMINI_BASE_URL: http://memini.llm.svc.cluster.local:8080
-              # The gateway multiplexes every profile through one process
-              # and a routed profile's .env never loads into os.environ; the
-              # in-repo plugin patch derives each profile's namespace by
-              # convention: <this value>/<profile-name>. Every profile keeps
-              # the shared "hermes" root as an ancestor (root + home-leg
-              # facts cascade down); transcripts live in each profile's own
-              # child namespace. MEMINI_NAMESPACE_<PROFILE> stays an
-              # optional override honored by the same patch.
+              # The gateway multiplexes every profile through one process and a routed
+              # profile's .env never reaches os.environ, so the plugin patch derives each
+              # namespace by convention: <this value>/<profile-name>. Every profile keeps the
+              # shared root as an ancestor; transcripts live in the profile's own child.
               MEMINI_NAMESPACE: hermes
               # Shared home leg: personal/user-level facts (personal/
               # cbc02009) merge into every profile's recall on both sides;
@@ -206,12 +188,10 @@ spec:
               HERMES_HOME: /opt/data
               HOME: /opt/data
               TZ: ${CONFIG_TZ}
-              # Managed scope: the projected /etc/hermes-managed volume
-              # carries the admin .env + config overlay Hermes applies LAST
-              # with override to every profile's scope (launch + all routed
-              # profiles, including later ones). A separate path (not the
-              # image's /etc/hermes) keeps chromium-executable-path and
-              # image-provenance.json visible.
+              # Managed scope: the projected /etc/hermes-managed volume carries the admin .env
+              # + config overlay Hermes applies LAST with override to every profile.
+              # Separated from the image's /etc/hermes so chromium-executable-path and
+              # image-provenance.json stay visible.
               HERMES_MANAGED_DIR: /etc/hermes-managed
               SEARXNG_URL: http://searxng.default.svc.cluster.local:8080
               # The Webapp (browser-hosted Desktop workspace) engages the
@@ -345,15 +325,11 @@ spec:
             app:
               - path: /etc/hermes-managed
                 readOnly: true
-      # The deploy-key material, projected read-only: the private key
-      # (Secret hermes-git-ssh, from the 1Password item "mahoro-ai deploy
-      # key"; source optional so the pod boots before the item exists and
-      # the file appears in place once synced) and the pinned host keys of
-      # both git hosts (hermes-ssh-known-hosts). The key file is 0400 (the
-      # kubelet adds group-read for fsGroup 10000, which is what the hermes
-      # process needs); the init container gets the same content at a path
-      # outside /opt/data so the chown -R above never touches this
-      # projection.
+      # Deploy-key material, read-only: the private key (hermes-git-ssh, from the
+      # 1Password "mahoro-ai deploy key" item; source optional so the pod boots before
+      # the item exists) and the pinned host keys. Key file is 0400 (kubelet adds
+      # group-read for fsGroup 10000). The init container gets the content at a path
+      # outside /opt/data so the chown -R never touches it.
       git-ssh:
         type: projected
         sources:

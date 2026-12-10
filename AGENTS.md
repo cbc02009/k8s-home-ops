@@ -13,6 +13,18 @@ Repository layout, toolchain, conventions, per-tree rules and gotchas live in Ou
 Read it before editing this tree. The rules below are the load-bearing ones, repeated
 here so they survive a wiki outage.
 
+## Agent notes: what belongs in a comment
+
+Long-form notes that used to sit as comment blocks in this repo — bench records, model
+cycle logs, alert design, boot-wiring rationale, incident narratives — live in Outline:
+
+`docs: outline Homelab/home-ops-agent-docs`
+
+Keep manifest comments to what an editor needs at the edit site: an invariant, a failure
+mode, or the one-line reason a non-obvious value is what it is. Anything longer goes on a
+page there, linked back with that pointer. The full split (including which commented-out
+blocks must be deleted rather than moved) is on `.../home-ops-agent-docs/repo-comment-policy`.
+
 ## Rules that always apply
 
 - **Destructive operations need an explicit, current instruction from the user** — the

@@ -5,20 +5,16 @@ kind: MCPServer
 metadata:
   name: litellm-admin
 spec:
-  # BerriAI/liteadmin-mcp: standalone connector for the LiteLLM management API
-  # (keys, teams, budgets, spend, activity, request logs). Upstream publishes
-  # neither a release cycle nor a container image, so the pod pip-installs the
-  # pinned source tarball at startup (same install-at-startup pattern as
-  # arr-mcp's npx). To bump: update the commit SHA below to a newer main commit
-  # (3d4cd40225 is the latest as of 2026-10-23 and matches the commit the
-  # in-cluster LiteLLM v1.109.0-rc.1 bundles in its admin-mcp dependency group).
+  # BerriAI/liteadmin-mcp: LiteLLM management API connector (keys, teams,
+  # budgets, spend, activity, logs). No release cycle and no image upstream, so the
+  # pod pip-installs the pinned source tarball at startup. Bump by updating the
+  # commit SHA below.
+  # docs: outline Homelab/home-ops-agent-docs/toolhive
   image: docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
-  # stdio transport: the connector reads its gateway credential from
-  # LITELLM_API_KEY (injected from the litellm Secret below) and is bridged to
-  # streamable-http by the ToolHive proxy — the same shape as github-mcp/arr-mcp.
-  # The connector's own HTTP transport would not work here: it refuses a shared
-  # credential and demands a per-client bearer token, which the ToolHive proxy
-  # consumes for its own authentication.
+  # stdio transport bridged to streamable-http by the ToolHive proxy; the
+  # connector reads its credential from LITELLM_API_KEY below. Its own HTTP
+  # transport is unusable here - it refuses a shared credential and demands a
+  # per-client bearer token, which the proxy consumes itself.
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080

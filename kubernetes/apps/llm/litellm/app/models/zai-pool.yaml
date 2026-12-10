@@ -1,19 +1,13 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Z.AI Coding Plan lane: the flat subscription whose weekly credit windows
-# reset and never roll over, so the goal is to DRAIN them. Three roles:
-# (1) named fallback target for every lane (litellmproxy fallbacks) when a
-# Go window runs dry - both subscriptions back each other up; (2)
-# co-primary weighted rung paired with the Go rungs at the same order in
-# implementation-pool (Go w1 : ZAI w2 since 2026-12-02, credits drain
-# first) and reasoning-pool (Go 2 : ZAI 1), so ordinary traffic steadily
-# drains the credits (removed from cheap-pool 2026-11-16 when that lane
-# rebalanced); (3) vision fallback for workhorse-pool - both GLM rungs are
-# vision-capable. Flash first (w2, the cheap drain rung: 0.4x off-peak
-# credit consumption, largest window); GLM-5.3 (w1) is the stronger but
-# credit-hungry rung (1x off-peak / 3x peak, peak Mon-Fri 14:00-18:00 SGT).
-# A dried window 429s and cools 300s; the paired Go rung carries on.
-# NOTE: the coding endpoint's training/retention terms differ from
-# OpenCode Go's strict no-training pool.
+# Z.AI Coding Plan lane - a flat subscription whose weekly credit windows reset
+# and never roll over, so the goal is to DRAIN them. Roles: (1) named fallback
+# target for every lane in litellmproxy when a Go window runs dry; (2) co-primary
+# at the same order as the Go rungs in implementation-pool (Go w1 : ZAI w2);
+# (3) vision fallback for workhorse-pool.
+# Flash first (w2, 0.4x off-peak credits, largest window); GLM-5.3 (w1) is stronger
+# but credit-hungry (1x off-peak / 3x peak, peak Mon-Fri 14:00-18:00 SGT).
+# NOTE: the coding endpoint's training/retention terms differ from Go's pool.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

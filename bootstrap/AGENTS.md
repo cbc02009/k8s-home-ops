@@ -17,3 +17,7 @@ The ordered flow, what each step applies, and the readiness gates live in Outlin
   never plaintext.
 - `base` runs `just template` (minijinja + `op inject`), so every 1Password item it
   references must already exist.
+
+
+Long-form notes that used to live as repo comment blocks (and the rules for
+writing new comments): `docs: outline Homelab/home-ops-agent-docs`
