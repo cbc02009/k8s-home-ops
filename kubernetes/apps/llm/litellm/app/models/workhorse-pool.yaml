@@ -64,6 +64,10 @@
 # retention terms differ from OpenCode Go's no-training pool. Stated here
 # rather than silently dropped - and the pool carries no free/contributor
 # rung either way, which is the exclusion the paragraph above enforces.
+# OWNER SIGN-OFF 2026-12-10: the user explicitly approved training-terms
+# use on this pool to get through the Go-budget hold ("I'm okay with
+# allowing training on workhorse pool to get us through"); the grant is
+# scoped to the hold window and the rung reverts on the 2026-12-17 reset.
 # RESTORE: reverting this rung also restores the blanket claim.
 # TEMP 2026-12-10 go-budget hold: minimax-m3.1-flash REMOVED (3.0x burn,
 # cap 80; cycle-to-date list $4.43 = $13.30 pool burn) - RESTORE from
