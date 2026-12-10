@@ -1,27 +1,29 @@
 #!/usr/bin/env python3
-"""Verify that every `# docs: wikindie <path>` pointer resolves to a live wiki page.
+"""Verify that every `# docs: outline <path>` pointer resolves to a live Outline document.
 
-Documentation for this repo lives in Wikindie (see Homelab/k8s-home-ops/Agents).
+Documentation for this repo lives in Outline (see Homelab/k8s-home-ops/Agents).
 Manifests and markdown keep one-line pointers back into it. A pointer that
-outlives its page is worse than no pointer at all, so this script fails CI
+outlives its document is worse than no pointer at all, so this script fails CI
 when one goes dead.
 
 Usage:
-    python3 tools/check-wikindie-pointers.py            # scan the default roots
-    python3 tools/check-wikindie-pointers.py --root DIR # scan DIR instead
-    python3 tools/check-wikindie-pointers.py FILE ...   # scan specific files
+    python3 tools/check-outline-pointers.py            # scan the default roots
+    python3 tools/check-outline-pointers.py --root DIR # scan DIR instead
+    python3 tools/check-outline-pointers.py FILE ...   # scan specific files
 
 Environment:
-    WIKINDIE_MCP_URL   default http://wikindie.llm.svc.cluster.local:3000/mcp
-    WIKINDIE_API_KEY   bearer key (a `wk_` key from the wikindie UI)
+    OUTLINE_MCP_URL   default http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+
+The first path segment names an Outline collection; the remaining segments walk
+that collection's document tree by exact title. No credential lives in CI: the
+toolhive gateway injects the Outline key.
 
 Exit codes:
     0  every pointer resolved (or there were none)
-    1  at least one pointer is dead, or the wiki could not be reached
-    2  configuration error (no API key)
+    1  at least one pointer is dead
+    2  configuration error, or the wiki could not be reached
 
 Stdlib only: this runs on the self-hosted runner with no package installs.
-The key is never printed.
 """
 
 from __future__ import annotations
@@ -35,12 +37,12 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_URL = "http://wikindie.llm.svc.cluster.local:3000/mcp"
+DEFAULT_URL = "http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp"
 DEFAULT_ROOTS = ("kubernetes", "talos", "terraform", "bootstrap", "docker")
 SCAN_SUFFIXES = {".yaml", ".yml", ".md", ".j2"}
 SKIP_DIRS = {".git", "node_modules", ".terraform", ".venv", "__pycache__", ".archive"}
 
-POINTER_RE = re.compile(r"docs: wikindie (\S+)")
+POINTER_RE = re.compile(r"docs: outline (\S+)")
 # Trailing punctuation that can follow a path in prose or a code span.
 TRIM_CHARS = "\"'`,;:)]}>"
 
@@ -53,29 +55,39 @@ def is_placeholder(target: str) -> bool:
     return "<" in target or ">" in target
 
 
-class WikiError(RuntimeError):
-    """The wiki endpoint could not answer us at all."""
+class OutlineError(RuntimeError):
+    """The Outline endpoint could not answer us at all."""
 
 
-class WikiClient:
+def _parse_payload(text: str) -> list[dict]:
+    """Parse one text content item into a list of JSON objects."""
+    try:
+        payload = json.loads(text)
+    except json.JSONDecodeError:
+        raise OutlineError("unparseable tools/call result") from None
+    return payload if isinstance(payload, list) else [payload]
+
+
+class OutlineClient:
     """Minimal MCP streamable-HTTP client: initialize, then tools/call."""
 
-    def __init__(self, url: str, token: str, timeout: float = 20.0) -> None:
+    def __init__(self, url: str, timeout: float = 20.0) -> None:
         self.url = url
-        self.token = token
         self.timeout = timeout
         self.session_id: str | None = None
         self._seq = 0
+        self._collections: dict[str, str] | None = None
+        self._trees: dict[str, list[dict]] = {}
 
     def _next_id(self) -> int:
         self._seq += 1
         return self._seq
 
     def _post(self, payload: dict) -> tuple[dict | None, dict]:
+        # No Authorization header: the gateway holds the Outline credential.
         headers = {
             "Content-Type": "application/json",
             "Accept": "application/json, text/event-stream",
-            "Authorization": f"Bearer {self.token}",
         }
         if self.session_id:
             headers["Mcp-Session-Id"] = self.session_id
@@ -116,65 +128,110 @@ class WikiClient:
                 }
             )
         except (urllib.error.URLError, OSError, TimeoutError, json.JSONDecodeError) as exc:
-            raise WikiError(str(exc)) from exc
+            raise OutlineError(str(exc)) from exc
         if result is None or "error" in result:
             message = (result or {}).get("error", {}).get("message", "initialize failed")
-            raise WikiError(str(message))
+            raise OutlineError(str(message))
         self.session_id = headers.get("mcp-session-id")
         try:
             self._post({"jsonrpc": "2.0", "method": "notifications/initialized", "params": {}})
         except (urllib.error.URLError, OSError, TimeoutError, ValueError):
             pass  # A server that does not accept the notification still serves tools.
 
-    def page_exists(self, path: str) -> bool:
+    def call(self, name: str, arguments: dict) -> list[dict]:
+        """Call a tool and return its JSON payloads, one per text content item."""
         try:
             result, _ = self._post(
                 {
                     "jsonrpc": "2.0",
                     "id": self._next_id(),
                     "method": "tools/call",
-                    # The wikindie MCP server registers this tool as `get_page`.
-                    # The toolhive gateway exposes it as `wikindie_get_page`, but
-                    # this client speaks to the server directly, so the bare name
-                    # is the one that exists here.
-                    "params": {"name": "get_page", "arguments": {"path": path}},
+                    # The gateway registers these as `outline_list_*`; this client
+                    # reaches the server through the gateway, so the gateway's bare
+                    # name is the one that exists here.
+                    "params": {"name": name, "arguments": arguments},
                 }
             )
         except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
-            # Transport/protocol failure is not evidence that the page is gone.
+            # Transport/protocol failure is not evidence that a document is gone.
             # Fail the run as "unreachable" rather than mislabelling pointers dead.
-            raise WikiError(str(exc)) from exc
+            raise OutlineError(str(exc)) from exc
         if result is None:
-            raise WikiError("empty tools/call response")
+            raise OutlineError("empty tools/call response")
 
         # A JSON-RPC error envelope (unknown tool, bad request, server fault) says
-        # nothing about whether the page exists. Reporting it as a missing page is
-        # how a wrong tool name once condemned every pointer at once.
+        # nothing about whether the document exists. Reporting it as a missing
+        # document is how a wrong tool name once condemned every pointer at once.
         if "error" in result:
-            raise WikiError(f"protocol error: {result.get('error')}")
+            raise OutlineError(f"protocol error: {result.get('error')}")
 
         body = result.get("result")
         if not isinstance(body, dict):
-            raise WikiError(f"unexpected tools/call response: {result}")
+            raise OutlineError(f"unexpected tools/call response: {result}")
 
-        text = next(
-            (item.get("text", "") for item in body.get("content") or [] if item.get("type") == "text"),
-            "",
+        text = "\n".join(
+            item.get("text", "") for item in body.get("content") or [] if item.get("type") == "text"
         )
         if body.get("isError"):
-            # Only an explicit "not found" is evidence the page is gone; any other
-            # tool error (permissions, internal fault) stays ambiguous.
-            if "not found" in text.lower():
-                return False
-            raise WikiError(f"tool error: {text.strip()[:200] or 'no message'}")
+            # Absence is expressed by an empty tree, never by a tool error, so any
+            # tool error (permissions, unknown collection, internal fault) stays
+            # ambiguous and must not be read as "gone".
+            raise OutlineError(f"tool error: {text.strip()[:200] or 'no message'}")
 
-        try:
-            payload = json.loads(text) if text else None
-        except json.JSONDecodeError:
-            raise WikiError("unparseable tools/call result") from None
-        if not isinstance(payload, dict):
-            raise WikiError("tools/call result is not an object")
-        return bool(payload.get("path") or payload.get("id"))
+        payloads: list[dict] = []
+        for item in body.get("content") or []:
+            if item.get("type") != "text" or not item.get("text", "").strip():
+                continue
+            chunk = item["text"]
+            try:
+                payloads.extend(_parse_payload(chunk))
+            except OutlineError:
+                # Some servers concatenate payloads, one per line.
+                for line in chunk.splitlines():
+                    if line.strip():
+                        payloads.extend(_parse_payload(line))
+        if not all(isinstance(payload, dict) for payload in payloads):
+            raise OutlineError("tools/call result is not an object")
+        return payloads
+
+    def collections(self) -> dict[str, str]:
+        """Collection name -> id, fetched once per run."""
+        if self._collections is None:
+            self._collections = {
+                str(item["name"]): str(item["id"])
+                for item in self.call("outline_list_collections", {"limit": 100})
+                if item.get("name") and item.get("id")
+            }
+        return self._collections
+
+    def documents(self, collection_id: str) -> list[dict]:
+        """Root documents of a collection, fetched once per run."""
+        if collection_id not in self._trees:
+            self._trees[collection_id] = self.call(
+                "outline_list_collection_documents", {"collectionId": collection_id}
+            )
+        return self._trees[collection_id]
+
+
+def resolve(client: OutlineClient, target: str) -> tuple[bool, str]:
+    """Walk the document tree by exact title. Returns (found, why not)."""
+    segments = [segment for segment in target.split("/") if segment]
+    if not segments:
+        return False, "empty pointer"
+
+    collection = client.collections().get(segments[0])
+    if collection is None:
+        return False, f"no collection {segments[0]!r}"
+
+    tree = client.documents(collection)
+    trail = segments[0]
+    for title in segments[1:]:
+        match = next((doc for doc in tree if doc.get("title") == title), None)
+        if match is None:
+            return False, f"no document {title!r} under {trail!r}"
+        tree = [child for child in match.get("children") or [] if isinstance(child, dict)]
+        trail = f"{trail}/{title}"
+    return True, ""
 
 
 def iter_files(args: argparse.Namespace) -> list[pathlib.Path]:
@@ -210,7 +267,7 @@ def iter_files(args: argparse.Namespace) -> list[pathlib.Path]:
 
 
 def find_pointers(files: list[pathlib.Path], display_root: pathlib.Path | None) -> list[tuple[str, int, str]]:
-    """Return (file, line_number, wiki_path) for every pointer found."""
+    """Return (file, line_number, outline_path) for every pointer found."""
     found: list[tuple[str, int, str]] = []
     for path in files:
         try:
@@ -240,59 +297,54 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--root", help="scan this directory instead of the default roots")
     args = parser.parse_args(argv)
 
-    token = os.environ.get("WIKINDIE_API_KEY", "").strip()
-    if not token:
-        print(
-            "error: WIKINDIE_API_KEY is not set — cannot verify wikindie pointers.\n"
-            "       Set it to the repository secret of the same name (a wikindie `wk_`\n"
-            "       API key, 1Password item `wikindie`, field `api_key`).",
-            file=sys.stderr,
-        )
+    url = os.environ.get("OUTLINE_MCP_URL", DEFAULT_URL).strip() or DEFAULT_URL
+    if not url.startswith(("http://", "https://")):
+        print(f"error: OUTLINE_MCP_URL is not an http(s) URL: {url}", file=sys.stderr)
         return 2
 
-    url = os.environ.get("WIKINDIE_MCP_URL", DEFAULT_URL).strip() or DEFAULT_URL
     display_root = pathlib.Path(args.root) if args.root else None
 
     pointers = find_pointers(iter_files(args), display_root)
     if not pointers:
-        print("no wikindie pointers found — nothing to check")
+        print("no outline pointers found — nothing to check")
         return 0
 
     unique_targets = sorted({target for _, _, target in pointers})
-    client = WikiClient(url, token)
-    dead: set[str] = set()
+    client = OutlineClient(url)
+    dead: dict[str, str] = {}
     try:
         client.connect()
         for target in unique_targets:
-            if not client.page_exists(target):
-                dead.add(target)
-    except WikiError as exc:
-        print(f"error: could not reach the wikindie MCP endpoint at {url}: {exc}", file=sys.stderr)
+            found, reason = resolve(client, target)
+            if not found:
+                dead[target] = reason
+    except OutlineError as exc:
+        print(f"error: could not reach the Outline MCP endpoint at {url}: {exc}", file=sys.stderr)
         for shown, number, target in pointers:
             print(f"UNVERIFIED: {shown}:{number} -> {target}")
         print(
             f"\n{len(pointers)} pointer(s) unverified — the endpoint failed, so this is "
-            "a reachability problem, not evidence of dead pages. Re-run once the wiki is up.",
+            "a reachability problem, not evidence of dead documents. Re-run once the gateway is up.",
             file=sys.stderr,
         )
-        return 1
+        return 2
 
     failures = 0
     for shown, number, target in pointers:
         if target in dead:
             failures += 1
-            print(f"DEAD POINTER: {shown}:{number} -> {target}")
+            print(f"DEAD POINTER: {shown}:{number} -> {target} ({dead[target]})")
 
     if failures:
         print(
             f"\n{failures} dead of {len(pointers)} pointer(s). "
-            "Point the comment at an existing page (Homelab/k8s-home-ops/...), "
-            "or fix the page path in Wikindie.",
+            "Point the comment at an existing document (Homelab/k8s-home-ops/...), "
+            "or fix the document path in Outline.",
             file=sys.stderr,
         )
         return 1
 
-    print(f"ok: {len(pointers)} pointer(s) resolved across {len(unique_targets)} page(s)")
+    print(f"ok: {len(pointers)} pointer(s) resolved across {len(unique_targets)} document(s)")
     return 0
 
 

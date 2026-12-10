@@ -25,4 +25,4 @@ subresource, nothing else.
   The residency dot reads the SwarmUI worker (probe) and the tagger
   (1-token completion).
 
-# docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+# docs: outline Homelab/k8s-home-ops/Apps/SwarmUI

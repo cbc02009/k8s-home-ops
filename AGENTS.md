@@ -7,8 +7,8 @@ cluster. **Treat every change as a production change.**
 
 ## Full agent guide
 
-Repository layout, toolchain, conventions, per-tree rules and gotchas live in Wikindie:
-`docs: wikindie Homelab/k8s-home-ops/Agents`
+Repository layout, toolchain, conventions, per-tree rules and gotchas live in Outline:
+`docs: outline Homelab/k8s-home-ops/Agents`
 
 Read it before editing this tree. The rules below are the load-bearing ones, repeated
 here so they survive a wiki outage.

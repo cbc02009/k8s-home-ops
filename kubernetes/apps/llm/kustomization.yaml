@@ -20,4 +20,3 @@ resources:
   - ./prompt2tags/ks.yaml
   - ./swarmui/ks.yaml
   - ./toolhive/ks.yaml
-  - ./wikindie/ks.yaml

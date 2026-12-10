@@ -5,8 +5,8 @@ Provisions a **brand-new** cluster end-to-end. Recipes live in `mod.just` (group
 
 ## Full agent guide
 
-The ordered flow, what each step applies, and the readiness gates live in Wikindie:
-`docs: wikindie Homelab/k8s-home-ops/Agents` (section `bootstrap/`).
+The ordered flow, what each step applies, and the readiness gates live in Outline:
+`docs: outline Homelab/k8s-home-ops/Agents` (section `bootstrap/`).
 
 ## Rules that always apply
 

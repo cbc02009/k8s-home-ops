@@ -2,7 +2,7 @@
 # The nvidia dGPU slot: sole member imgtagger. reclaim-down parks the tagger
 # after reclaimAfter idle (the pool owns spec.replicas) and re-warms it on
 # the next request through the router; gpu-interactive priority evicts the
-# swarmui-backend worker. docs: wikindie Homelab/k8s-home-ops/Apps/SwarmUI
+# swarmui-backend worker. docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelPool
 metadata:
