@@ -34,9 +34,12 @@ spec:
         containers:
           app:
             nameOverride: *app
+            # Upstream qBittorrent with the completion hook baked in at
+            # /scripts/companion-hook.sh (image built from idea-forge/
+            # lanraragi-userscripts at the tag below). No ConfigMap script.
             image:
-              repository: ghcr.io/home-operations/qbittorrent
-              tag: 5.3.1
+              repository: git.ctec.run/idea-forge/qbittorrent
+              tag: 5f93040ab0aafdac35e734b215ddc0a9b4400640@sha256:4e7eedbb11ff4bf1a0b8a09974115c602e09ce171b1e356f2097cc6efc5aae5d
             env:
               TZ: "America/New_York"
               UMASK: "002"
@@ -127,10 +130,3 @@ spec:
           qbittorrent:
             app:
               - path: /torrents
-      scripts:
-        type: configMap
-        name: qbittorrent-companion-hook
-        advancedMounts:
-          qbittorrent:
-            app:
-              - path: /scripts
