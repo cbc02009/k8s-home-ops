@@ -41,7 +41,7 @@ spec:
               # reached the nvidia ModelPool as demand, re-warmed a parked
               # tagger and cleared its drained mark, so the SwarmUI worker
               # could never bind while a page was open.
-              tag: 3b8bbd2fe142101e3afbb36294142dba38e147ad@sha256:18cbe47e8268c510f19ecdf1031e7d5642777a9036ea1b306e906c5395f34f63
+              tag: 2.9.8@sha256:18cbe47e8268c510f19ecdf1031e7d5642777a9036ea1b306e906c5395f34f63
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
