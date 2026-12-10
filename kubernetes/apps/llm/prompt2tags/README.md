@@ -15,9 +15,10 @@ PushSecret/ExternalSecret hop. `app/rbac.yaml` grants the serviceAccount
 subresource, nothing else.
 
 - Host: `prompt2tags.ctec.run` (envoy-internal gateway)
-- Image: `git.ctec.run/idea-forge/prompt2tags:59afff1…` (v2.9.4 — history
-  groups the paragraphs of one send into a single card, and yield-on-demand
-  releases the tagger when the swarmui-backend worker wants the GPU)
+- Image: `git.ctec.run/idea-forge/prompt2tags:1a66c47…` (v2.9.5 — history
+  groups the paragraphs of one send into a single card, yield-on-demand
+  releases the tagger when the swarmui-backend worker wants the GPU, and
+  the idle loop survives a kube-apiserver blip mid-window)
 - Keys via ExternalSecret: `litellm/imgtags_api_key`,
   `swarmui/settings_upload_token`, `prompt2tags/civitai_api_key`
 - History on a 1Gi kopiur PVC at `/data` (`P2T_HISTORY`)
