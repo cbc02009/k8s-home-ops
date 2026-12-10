@@ -23,6 +23,14 @@ spec:
       conflictResolution: prefix
       conflictResolutionConfig:
         prefixFormat: "{workload}_"
+    operational:
+      failureHandling:
+        # Nine Outline identity backends are health-checked from one pod IP
+        # at ~5 calls each; 60s halves the ~5350/hr burn vs the 30s default
+        # so Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=5)
+        # holds a full hour with room for real tool calls.
+        healthCheckInterval: 60s
+        unhealthyThreshold: 3
   incomingAuth:
     type: anonymous
   outgoingAuth:
