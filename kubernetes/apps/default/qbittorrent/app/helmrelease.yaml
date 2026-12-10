@@ -40,7 +40,7 @@ spec:
           01-companion-hook:
             image:
               repository: git.ctec.run/idea-forge/companion-hook
-              tag: 5f93040ab0aafdac35e734b215ddc0a9b4400640@sha256:d43721626c226b314e42d4f70f681f5e304cad32440fa65a95dff8517fa84b3a
+              tag: 1.0.0@sha256:d43721626c226b314e42d4f70f681f5e304cad32440fa65a95dff8517fa84b3a
             # The image's default command copies to /out; this deployment
             # mounts the shared volume at /scripts instead (the path
             # qBittorrent's saved autorun command calls).

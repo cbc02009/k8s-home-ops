@@ -34,7 +34,7 @@ spec:
           # correct inside the HelmRelease — here the API server rejects the
           # object (and flate does not type-check PodSpec fields, so CI stays
           # green while the Kustomization goes NotReady).
-          image: git.ctec.run/idea-forge/qbt-history:d2a691070e0b5de5fb282e372039acd22e24a30e@sha256:4971f616cdb16a249afa623860086856b9e41e11d2c9b34ec6c08cde7b6b417c
+          image: git.ctec.run/idea-forge/qbt-history:1.0.0@sha256:4971f616cdb16a249afa623860086856b9e41e11d2c9b34ec6c08cde7b6b417c
           command:
             - python
             - -u
