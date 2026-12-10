@@ -1,6 +1,9 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1alpha1.json
-# Outline's own streamable-HTTP MCP endpoint; one entry per API key (identity).
+# Outline's own streamable-HTTP MCP endpoint. One shared agent identity
+# (`clusterops_key`): per-agent Outline users were removed because they
+# multiplied gateway health-check traffic 9x against Outline's per-IP /mcp
+# rate limit without adding any enforceable attribution.
 apiVersion: toolhive.stacklok.dev/v1alpha1
 kind: MCPServerEntry
 metadata:

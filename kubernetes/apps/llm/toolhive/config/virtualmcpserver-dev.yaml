@@ -25,11 +25,10 @@ spec:
         prefixFormat: "{workload}_"
     operational:
       failureHandling:
-        # Nine Outline identity backends are health-checked from one pod IP
-        # at ~5 calls each; 60s halves the ~5350/hr burn vs the 30s default
-        # so Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=5)
-        # holds a full hour with room for real tool calls.
-        healthCheckInterval: 60s
+        # One shared Outline identity backend health-checks at ~5 calls
+        # per check (~600 req/hour); the stock 30s interval holds easily
+        # inside Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=2).
+        healthCheckInterval: 30s
         unhealthyThreshold: 3
   incomingAuth:
     type: anonymous

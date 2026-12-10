@@ -531,13 +531,13 @@ spec:
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: outline-agents-mcp
+  name: outline-mcp
 spec:
   dependsOn:
     - name: toolhive
     - name: outline
   interval: 1h
-  path: ./kubernetes/apps/llm/toolhive/mcp-servers/outline-agents
+  path: ./kubernetes/apps/llm/toolhive/mcp-servers/outline-mcp
   wait: false
   prune: true
   sourceRef:

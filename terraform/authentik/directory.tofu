@@ -15,30 +15,15 @@ resource "authentik_group" "infrastructure" {
   is_superuser = false
 }
 
-# Service identities for the Outline MCP gateway (one per Hermes agent profile).
-# Passwords are a shared fallback (API keys are the primary login) and all agent
-# API keys live as *_key fields in the 1Password `outline` item.
-locals {
-  outline_agents = ["coder", "default", "image-generation", "maker", "modelops", "mtg", "reviewer", "talos"]
-}
-
+# Service identity for the Outline MCP gateway (one shared identity for all
+# agents; per-agent Outline users were removed 2026-12-10 — they multiplied
+# gateway health-check traffic 9x against Outline's per-IP /mcp rate limit
+# without adding any enforceable attribution).
 module "clusterops_user" {
   source     = "./modules/service_user"
   username   = "clusterops-agent"
   name       = "Cluster Ops (agent)"
   email      = "clusterops-agent@ctec.run"
-  password   = module.secret_outline.fields["clusterops_password"]
-  groups     = [authentik_group.users.id]
-  attributes = jsonencode({ agent = true })
-}
-
-module "outline_agent_users" {
-  source   = "./modules/service_user"
-  for_each = toset(local.outline_agents)
-
-  username   = "${each.key}-agent"
-  name       = "${title(each.key)} (agent)"
-  email      = "${each.key}-agent@ctec.run"
   password   = module.secret_outline.fields["clusterops_password"]
   groups     = [authentik_group.users.id]
   attributes = jsonencode({ agent = true })
