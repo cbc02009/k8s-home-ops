@@ -51,14 +51,11 @@ spec:
               OIDC_USERNAME_CLAIM: preferred_username
               OIDC_SCOPES: openid profile email
               OIDC_LOGOUT_URI: https://auth.ctec.run/application/o/outline/end-session/
-              # The /mcp endpoint has a hardcoded 1000 req/hour limit keyed on
-              # client IP (and on each credential). The dev gateway health-
-              # checks nine per-identity Outline backends from one IP — each
-              # check is two authenticated calls (initialize + tools/list)
-              # every 30s, ~2160 req/hour against the IP bucket — which
-              # exhausts even the doubled limit. Triple the hardcoded
-              # per-endpoint limits to clear that headroom.
-              RATE_LIMITER_MULTIPLIER: "3"
+              # /mcp is limited to 1000 req/hour per IP and credential, scaled
+              # by this multiplier. Nine dev-gateway backends are health-checked
+              # from one IP at ~5 calls each per 60s, ~2700 req/hour; 5 leaves
+              # room for real tool calls. Pair with the gateway's 60s interval.
+              RATE_LIMITER_MULTIPLIER: "5"
             envFrom: *envFrom
             ports:
               - name: http
