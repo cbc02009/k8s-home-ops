@@ -28,9 +28,25 @@
 #   M-Plan-only lane - no tier points at it any more. REASONING is the
 #   lower-volume hardest tier (146 fresh classifications) and keeps the
 #   cloud-first reasoning-pool where quality matters most.
+# 2026-12-10 go-budget hold (conservation through the Go Plus reset 13:15
+#   UTC on 2026-12-17; the shared $240 allowance hit 87% with ~7.5 days
+#   left): every Go rung is TEMP-REMOVED from complex-pool, reasoning-pool
+#   and workhorse-pool, because the z.ai coding-plan window is exhausted
+#   until 2026-12-13 23:47 UTC and a dry plan rung fails over WITHIN its
+#   pool - silently promoting the Go twin to the lane's whole model.
+#   While the window is dry the tiers land as follows: SIMPLE/MEDIUM ->
+#   cheap-pool order 1 = beam-contributor ($0) ~53% / deepseek-direct
+#   (prepaid cash) ~40% / muse ~7%; COMPLEX -> complex-pool order 1 =
+#   deepseek-direct; REASONING -> reasoning-pool has only Z.AI rungs left,
+#   so it falls to the chain (cheap-pool -> zai-pool -> deepseek-pool).
+#   After the window resets the plan rungs serve again (still $0 Go).
+#   Quality cost is real on the REASONING tier for the window: it rides
+#   cheap-pool flash models instead of glm-5.3. Restore = revert the hold
+#   PR.
 #
-# The classifier runs on classifier-pool (paid Go rungs do the per-ask tier
-# calls since 2026-12-02; deepseek floor at order 2), so it is no longer an
+# The classifier runs on classifier-pool (single deepseek-direct rung since
+# the 2026-12-10 hold - the Go rungs that did the per-ask tier calls from
+# 2026-12-02 onward are TEMP-REMOVED), so it is no longer an
 # always-resident 27B consumer and the 4090-busy -> 27B-pinned loop stays
 # broken. The floor fires only when order 1 is in cooldown; a 20s-timeout
 # breaker (300s cooldown) and classifier_fallback (default_model =
@@ -44,8 +60,8 @@
 # step nor switches tiers mid-loop. Pool members are picked per request by
 # simple-shuffle, so sessions hop within the pool; the Go session id keeps
 # per-conversation affinity (prompt cache) on the cloud rungs. No tier lane
-# touches the GPU (all pools cloud-only): the classifier floor is
-# deepseek-v4.1-flash and the unclassified-ask default is cheap-pool.
+# touches the GPU (all pools cloud-only): the classifier rung is
+# deepseek-direct and the unclassified-ask default is cheap-pool.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

@@ -167,10 +167,13 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # complex-pool is the auto router's COMPLEX tier: a four-ledger spread
-      # (M Plan w1, Go flash w2, Z.AI flash w2, deepseek-direct w1) sized so
-      # the M Plan's ~96M-token weekly bucket drains across the week instead
-      # of in a day (models/complex-pool.yaml). First fallback is
+      # complex-pool is the auto router's COMPLEX tier. Normally a four-ledger
+      # spread (M Plan w1, Go flash w2, Z.AI flash w2, deepseek-direct w1)
+      # sized so the M Plan's ~96M-token weekly bucket drains across the week
+      # instead of in a day (models/complex-pool.yaml); during the 2026-12-10
+      # go-budget hold its Go flash rung and reasoning-pool's whole Go set are
+      # TEMP-REMOVED, so this chain is also where a dry REASONING tier lands
+      # (reasoning-pool now holds only Z.AI rungs). First fallback is
       # implementation-pool - the pre-2026-12-07 COMPLEX routing (proven
       # flash pair) - so a dry M Plan degrades to the previously-proven
       # lane, never below it; then the standard chain.

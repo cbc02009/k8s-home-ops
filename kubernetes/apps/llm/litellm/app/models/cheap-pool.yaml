@@ -6,7 +6,7 @@
 # router's 300s cooldown and the next level carries the request. Every
 # fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
 # starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 (w 30+30+20+10+1) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
+#   Order 1 (w 30+30+5+40+8) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
 #     Coding Plan rung; weekly credit windows reset and never roll over, so
 #     draining them is free money; promo halves the burn again),
 #     deepseek/deepseek-flash DIRECT (w30: prepaid cash at list beats the Go
@@ -44,6 +44,16 @@
 # Session header: paid Go rungs serve headerless and z.ai ignores it, but
 # hermes still sends x-litellm-session-id and it keeps per-conversation
 # prompt-cache affinity on the cloud rungs.
+# 2026-12-10 go-budget hold (second cut, same PR): beam-contributor
+# w10 -> w40 (the $0 floor - now the lane's absorber while the z.ai weekly
+# window is dry) and muse-spark-1.3-contributor w20 -> w5 (2.0x burn; it
+# was taking ~29% of order-1 picks once the plan rung started 429ing).
+# With plan + wallet both 429ing, order-1 picks split beam 40 / deepseek 30
+# / muse 5 = beam ~53%, deepseek ~40%, muse ~7%, so the Go pool only sees
+# muse's slice plus the order-2 spill. Combined with the reasoning-pool and
+# complex-pool Go removals, the auto lanes now land here: this pool is the
+# sole absorber for the hard tiers until the Go reset. RESTORE 2026-12-17:
+# w40 -> w10 and w5 -> w20 (revert the hold PR).
 # 2026-12-08 wallet-drain rung (cheap-pool-zai-paygo-glm-5.3-flash, order 1,
 # w1): the account's prepaid z.ai usage bundle (20M tokens, expires
 # ~2027-03-08, console-managed - the monitor API exposes plan windows only)
@@ -252,7 +262,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 10
+      weight: 40
       max_parallel_requests: 2
   info:
     mode: chat
@@ -287,7 +297,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 20
+      weight: 5
       max_parallel_requests: 2
   info:
     mode: chat
