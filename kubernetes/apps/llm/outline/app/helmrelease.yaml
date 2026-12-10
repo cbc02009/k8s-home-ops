@@ -52,10 +52,10 @@ spec:
               OIDC_SCOPES: openid profile email
               OIDC_LOGOUT_URI: https://auth.ctec.run/application/o/outline/end-session/
               # /mcp is limited to 1000 req/hour per IP and credential, scaled
-              # by this multiplier. Nine dev-gateway backends are health-checked
-              # from one IP at ~5 calls each per 60s, ~2700 req/hour; 5 leaves
-              # room for real tool calls. Pair with the gateway's 60s interval.
-              RATE_LIMITER_MULTIPLIER: "5"
+              # by this multiplier. One shared agent identity means one backend
+              # at ~5 calls per 30s health check (~600 req/hour), so 2 leaves
+              # most of the 2000/hour budget for real tool calls.
+              RATE_LIMITER_MULTIPLIER: "2"
             envFrom: *envFrom
             ports:
               - name: http
