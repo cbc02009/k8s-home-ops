@@ -41,6 +41,12 @@ spec:
               TZ: "America/New_York"
               UMASK: "002"
               QBITTORRENT__PORT: &port 8080
+              HOOK_QBTHISTORY: http://qbt-history.default.svc.cluster.local:8080
+              HOOK_QBTH_TOKEN:
+                valueFrom:
+                  secretKeyRef:
+                    name: qbt-history
+                    key: API_TOKEN
             probes:
               liveness:
                 enabled: true

@@ -1,12 +1,14 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/ConfigMap.json
-# "Run external program on torrent completion" hook for the companion-sidecar
-# workflow: pairs metadata sidecar JSON files with their torrent's payload
-# after download completes. Canonical script lives in a private tooling repo;
-# this copy differs only in doubled dollar signs, which postBuild envsubst
-# requires (and un-doubles). Mounted read-only at /scripts; invoke via
-# `/bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"` (ConfigMap files are
-# non-executable).
+# "Run external program on torrent completion" hook (qBittorrent auto_run:
+# /bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"). Two jobs: when a metadata
+# service is configured (HOOK_QBTHISTORY) it completes the torrent's record by
+# infohash and moves the payload only on a confirmed match; otherwise (or in
+# addition, for legacy sidecars) it pairs sidecar JSON files with the payload
+# as before. Canonical script lives in a private tooling repo; this copy
+# differs only in doubled dollar signs, which postBuild envsubst requires (and
+# un-doubles). Mounted read-only at /scripts; ConfigMap files are
+# non-executable, hence the /bin/sh invocation.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -16,20 +18,39 @@ metadata:
 data:
   companion-hook.sh: |
     #!/bin/sh
-    # companion-hook.sh — qBittorrent "Run external program on torrent
-    # completion" hook: moves a finished payload plus its companion sidecar
-    # files (matched as "<name>.json" / "<name>.<suffix>.json", stem fallback)
-    # into a dedicated subfolder; torrents without companions are untouched.
-    # qBittorrent command (no exec bit on ConfigMap mounts):
+    # companion-hook.sh — qBittorrent "Run external program on torrent completion" hook.
+    #
+    # Two jobs, in order:
+    # 1. DB identity (v2): when a metadata service is configured, POST /complete
+    #    with the torrent's infohash (%I) and name (%N). On matched=true the
+    #    payload moves to the destination folder; on matched=false or an
+    #    unreachable service the payload stays put and the reason is logged —
+    #    fail loudly, never guess.
+    # 2. Companion sidecars (v1, unchanged): when sidecar files for the torrent
+    #    exist in the watch folder, move the finished payload and those sidecars
+    #    into the destination subfolder as before.
+    #
+    # qBittorrent command (no exec bit needed on ConfigMap mounts):
     #   /bin/sh /scripts/companion-hook.sh "%N" "%D" "%I"
+    #     %N = torrent name; sidecars are matched as "<name>.json" and
+    #          "<name>.<suffix>.json". Single-file torrents carry the payload
+    #          extension in %N, so the extension-stripped stem is tried as a
+    #          fallback (only when no exact-name sidecars exist, so torrents
+    #          sharing a stem can't steal each other's files).
+    #     %D = save path
+    #     %I = info hash v1 — the identity key for the service call
+    #
     # Env overrides (set on the qbittorrent container):
-    #   HOOK_WATCH_DIR      watch folder (default /torrents)
-    #   HOOK_DEST_DIR       destination (default /media/downloads/bittorrent/companions)
-    #   HOOK_CLEAN_TORRENT  1 = delete the ingested .torrent (default 0)
-    #   HOOK_REMOVE_TORRENT 1 = also remove the torrent via local WebUI API
-    #                         (needs WebUI localhost auth bypass; default 0)
-    #   HOOK_QBT_PORT       WebUI port for the API call (default 8080)
-
+    #   HOOK_QBTHISTORY     service base URL, e.g. http://qbt-history.default.svc.cluster.local:8080.
+    #                       Empty/absent = v1 sidecar behavior only (rollback flag).
+    #   HOOK_QBTH_TOKEN     bearer token for the service (required with HOOK_QBTHISTORY)
+    #   HOOK_WATCH_DIR      watch folder holding .torrent + sidecars (default /torrents)
+    #   HOOK_DEST_DIR       where payloads + sidecars land (default /media/downloads/bittorrent/companions)
+    #   HOOK_CLEAN_TORRENT  1 = delete the ingested .torrent from the watch folder (default 0)
+    #   HOOK_REMOVE_TORRENT 1 = also remove the torrent from qbt via the local WebUI API.
+    #                         Requires "Bypass authentication for clients on localhost"
+    #                         enabled in the WebUI. (default 0)
+    #   HOOK_QBT_PORT       qbt WebUI port for the API call (default 8080)
     set -u
 
     NAME="$${1:-}"
@@ -43,8 +64,54 @@ data:
 
     [ -n "$$NAME" ] && [ -n "$$SAVE" ] || { log "missing args (need name and save path)"; exit 0; }
 
+    # --- v2: complete the record in the metadata service -----------------------
+    # Identity is the infohash (%I), which the browser computed from the same
+    # .torrent at click time — exact, not a stem guess. Outcomes:
+    #   matched=true      payload belongs to the library; move it below
+    #   matched=false     not one of ours: leave everything, log the hash
+    #   unreachable/other warn and fall through to the sidecar path (which may
+    #                     still pair this torrent), never move on a failed call
+    SERVICE="$${HOOK_QBTHISTORY:-}"
+    MATCHED=0
+    if [ -n "$$SERVICE" ] && [ "$$SERVICE" != "0" ]; then
+        if [ -z "$$HASH" ]; then
+            log "WARNING: service configured but no infohash arg (%I) — falling back to sidecar pairing"
+        elif command -v curl >/dev/null 2>&1; then
+            RESP=$$(curl -fsS --max-time 15 "$$SERVICE/complete" \
+                -H "Authorization: Bearer $${HOOK_QBTH_TOKEN:-}" \
+                -H "Content-Type: application/json" \
+                -d "{\"infohash\":\"$$HASH\",\"torrent_name\":\"$$NAME\"}")
+            CURL_STATUS=$$?
+            if [ "$$CURL_STATUS" -ne 0 ]; then
+                log "WARNING: metadata service unreachable (curl exit $$CURL_STATUS) — falling back to sidecar pairing"
+            else
+                # The service answers {matched:true|false}. Compare on a
+                # whitespace-stripped copy: json.dumps emits '"matched": true'
+                # with a space, and key order is not part of the contract. No jq
+                # dependency — the container has curl, but the hook stays POSIX sh.
+                COMPACT=$$(printf '%s' "$$RESP" | tr -d '[:space:]')
+                case "$$COMPACT" in
+                *'"matched":true'*)
+                    MATCHED=1
+                    log "matched=true infohash=$$HASH — payload belongs to the library"
+                    ;;
+                *'"matched":false'*)
+                    log "matched=false infohash=$$HASH — not in the library, payload left in place"
+                    ;;
+                *)
+                    log "WARNING: unexpected service response ($$COMPACT) — falling back to sidecar pairing"
+                    ;;
+                esac
+            fi
+        else
+            log "WARNING: service configured but curl is unavailable — falling back to sidecar pairing"
+        fi
+    fi
+
     # --- collect companion files for this torrent ------------------------------
-    # Case-pattern matching keeps glob metacharacters in torrent names literal.
+    # Iterate the watch folder and match on the file stem with case patterns so
+    # torrent names containing glob metacharacters ("[Group] ...") are compared
+    # literally (quoted $$1 in a case pattern is literal, not a character class).
     COMPANIONS=""
     collect() {
         for f in "$$WATCH"/*.json; do
@@ -60,9 +127,18 @@ data:
     }
     collect "$$NAME"
     [ -n "$$COMPANIONS" ] || collect "$$STEM"
-    [ -n "$$COMPANIONS" ] || exit 0    # no companions; not one of ours — no-op
 
-    log "companion files found for '$$NAME'"
+    # Decide whether to move the payload: matched via the service, or a sidecar
+    # pairs this torrent. Without either, this is not one of ours — no-op.
+    MOVE=0
+    if [ "$$MATCHED" = "1" ]; then
+        MOVE=1
+    fi
+    if [ -n "$$COMPANIONS" ]; then
+        MOVE=1
+        log "companion files found for '$$NAME'"
+    fi
+    [ "$$MOVE" = "1" ] || exit 0
 
     if ! mkdir -p "$$DEST"; then
         log "ERROR: cannot create destination $$DEST"
