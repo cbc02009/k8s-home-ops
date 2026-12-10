@@ -27,4 +27,6 @@ gotchas live in Outline: `docs: outline Homelab/k8s-home-ops/Agents` (section
   flate diff ks --path kubernetes/flux/cluster --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml
   ```
 - Long explanations belong in Outline, not in the YAML: keep comments to the one-line
-  intent plus a `# docs: outline Homelab/k8s-home-ops/<path>` pointer.
+  intent plus a `# docs: outline Homelab/home-ops-agent-docs/<page>` pointer. Per-area
+  pages (model lanes, proxy, hermes, memini, toolhive, authentik, observability) are
+  indexed at `docs: outline Homelab/home-ops-agent-docs`

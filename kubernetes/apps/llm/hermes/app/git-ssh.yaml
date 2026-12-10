@@ -5,14 +5,10 @@ kind: ConfigMap
 metadata:
   name: hermes-ssh-known-hosts
 data:
-  # github.com host keys pinned from https://api.github.com/meta
-  # (fingerprints cross-checked against that document's
-  # ssh_key_fingerprints block). ssh.git.ctec.run: the ed25519 key
-  # fingerprint SHA256:8IUyzf3J9n1bPgsrm9Go6XdUeNHV8pak7xnjkFj1+fM,
-  # re-verified against the live server 2026-12-01 (Forgejo publishes no
-  # meta endpoint; trust-on-first-use). Verified with
-  # StrictHostKeyChecking=yes - no accept-new path; on a key rotation,
-  # re-pin from the same source.
+  # github.com host keys pinned from api.github.com/meta; ssh.git.ctec.run pinned
+  # from the live server (Forgejo publishes no meta endpoint -
+  # trust-on-first-use). Verified with StrictHostKeyChecking=yes, so there is no
+  # accept-new path: on a key rotation, re-pin from the same source.
   known_hosts: |
     github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
     github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=

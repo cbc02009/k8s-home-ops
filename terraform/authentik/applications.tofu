@@ -1,42 +1,3 @@
-# module "proxy-frigate" {
-#   source                = "./modules/proxy_application"
-#   name                  = "Frigate"
-#   description           = "DVR"
-#   icon_url              = "https://raw.githubusercontent.com/blakeblackshear/frigate/dev/web/images/favicon-32x32.png"
-#   group                 = "Home"
-#   slug                  = "frigate"
-#   domain                = var.public_domain
-#   authorization_flow    = resource.authentik_flow.provider-authorization-implicit-consent.uuid
-#   invalidation_flow     = resource.authentik_flow.provider-invalidation.uuid
-#   auth_groups           = [authentik_group.home.id]
-#   access_token_validity = "weeks=20"
-# }
-
-# module "proxy-mealieproxy" {
-#   source             = "./modules/proxy_application"
-#   name               = "Mealie Proxy"
-#   description        = "Recipes"
-#   icon_url           = "https://raw.githubusercontent.com/mealie-recipes/mealie/refs/heads/mealie-next/frontend/static/icons/icon-x64.png"
-#   slug               = "mealie"
-#   domain             = var.public_domain
-#   authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
-#   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
-#   auth_groups        = [authentik_group.users.id]
-#   access_token_validity = "weeks=20"
-# }
-
-# module "proxy-shelfmarkproxy" {
-#   source             = "./modules/proxy_application"
-#   name               = "Shelfmark Proxy"
-#   description        = "Book Downloads"
-#   icon_url           = "https://raw.githubusercontent.com/calibrain/shelfmark/refs/heads/main/src/frontend/public/favicon.ico"
-#   group              = "Downloads"
-#   slug               = "shelfmark"
-#   domain             = var.public_domain
-#   authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
-#   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
-#   auth_groups        = [authentik_group.users.id]
-# }
 
 module "oauth2-coder" {
   source             = "./modules/oauth2_application"
@@ -355,18 +316,3 @@ module "oauth2-Shelfmark" {
   client_secret      = module.secret_shelfmark.fields["oidc_secret"]
   redirect_uris      = ["https://shelfmark.${var.public_domain}/api/auth/oidc/callback"]
 }
-
-# module "oauth2-pgadmin" {
-#   source = "./modules/oauth2_application"
-#   name = "PGadmin"
-#   icon_url = "https://codeberg.org/forgejo/forgejo/raw/branch/forgejo/public/assets/img/forgejo.svg"
-#   launch_url = "https://git.${var.public_domain}"
-#   description = "Database Access"
-#   newtab = true
-#   group = "Infrastructure"
-#   auth_groups = [authentik_group.admins.id]
-#   authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
-#   client_id          = module.secret_pgadmin.fields["oidc_id"]
-#   client_secret      = module.secret_pgadmin.fields["oidc_secret"]
-#   redirect_uris = ["https://git.${var.public_domain}/accounts/oidc/authentik/login/callback/"]
-# }

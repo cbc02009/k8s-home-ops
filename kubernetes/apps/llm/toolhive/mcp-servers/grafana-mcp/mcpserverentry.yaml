@@ -1,15 +1,3 @@
-# ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1alpha1.json
-# apiVersion: toolhive.stacklok.dev/v1alpha1
-# kind: MCPServerEntry
-# metadata:
-#   name: grafana
-# spec:
-#   allowPrivateEndpoint: true
-#   remoteUrl: http://mcp-grafana.observability.svc.cluster.local:8000/
-#   transport: streamable-http
-#   groupRef:
-#     name: mcp-tools
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServer
 metadata:

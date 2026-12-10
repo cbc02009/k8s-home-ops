@@ -1,96 +1,23 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# SIMPLE/MEDIUM lane for the auto complexity router (renamed free-pool ->
-# cheap-pool 2026-12-03; beam-contributor is the lane's $0 rung).
-# Composition (order is a priority FILTER: only the lowest healthy level is
-# eligible; weight splits traffic within a level. A 429 puts a rung in the
-# router's 300s cooldown and the next level carries the request. Every
-# fallback rung stays at max_parallel_requests 2 so a cooldown storm cannot
-# starve workhorse-pool / implementation work on the shared $240 Go pool):
-#   Order 1 (w 30+30+5+40+8) - zai/glm-5.3-flash (w30, maxpar 4: the PREPAID Z.AI
-#     Coding Plan rung; weekly credit windows reset and never roll over, so
-#     draining them is free money; promo halves the burn again),
-#     deepseek/deepseek-flash DIRECT (w30: prepaid cash at list beats the Go
-#     flash mults; thinking DISABLED - a seconds-class lane), muse-spark-
-#     1.3-contributor (w20: $0-promo-class contributor rung), beam-
-#     contributor (w10: the lane's $0 contributor rung; fixed effort burns
-#     18-33k reasoning tokens/task - its latency is the model's character),
-#     zai/glm-5.3-flash WALLET (w1: zai_paygo drain rung - dated note below).
-#   Order 2 (w 2+1+1) - mimo-v2.6-flash (w2: cheapest effective Go rung,
-#     2.0x burn) + deepseek-v4.1-flash (w1: 1.2x burn, effort none) +
-#     hy4-flash (w1: 1.2x burn, ZDR, the fitted-price cost rung) - prepaid
-#     Go spill, second in line so drought traffic stops burning the 1.2-2.0x
-#     Go mults while the direct rail is healthy. mimo/deepseek remain the
-#     vision-capable floor so image traffic never dead-ends.
-# DATA POLICY: the lane carries training-terms rungs - Z.AI, deepseek
-# direct (trains per DeepSeek's published policy, see deepseek-pool.yaml),
-# and the beam + muse contributor tiers; hy4-flash is ZDR (0-day).
-# The contributor grants were user-approved 2026-12-03/04 against the
-# lane's REAL routing scope: cheap-pool is the first fallback of every
-# paid lane (litellmproxy.yaml) and is keyed directly by alert-triage and
-# mealie, so agent/coder traffic can draw these rungs. What genuinely
-# cannot reach them: the no-training keys (imgtags, koharu) are scoped to
-# no-training-pool/imgtagger with no fallback entry, and no other lane's
-# POOL carries a contributor id.
-# Removed 2026-12-02/03: beam-free + longcat-2.0 (410-deprecated upstream),
-# hy4 (cost; re-added 2026-12-06 as hy4-flash at the probe-fitted 1.2x).
-# Removed 2026-12-07: subq-savant-1.4-free - the OpenCode gateway 400s
-# EVERY tool-bearing request ("Upstream request failed: [validation_error]
-# Validation failed: input/N/output: must be string; must be array" - the
-# function_call_output the gateway maps from role:tool messages fails its
-# own string|array anyOf; null passes). Only fresh non-tool turns served;
-# ~575 failed order-1 hops in 24h (Prometheus, model_group=auto). Same
-# payload 200s on muse/mimo/zai/deepseek twins - probe-verified 2026-12-07.
-# Re-add only after a live tool-message probe returns 200.
-# Session header: paid Go rungs serve headerless and z.ai ignores it, but
-# hermes still sends x-litellm-session-id and it keeps per-conversation
-# prompt-cache affinity on the cloud rungs.
-# 2026-12-10 go-budget hold (second cut, same PR): beam-contributor
-# w10 -> w40 (the $0 floor - now the lane's absorber while the z.ai weekly
-# window is dry) and muse-spark-1.3-contributor w20 -> w5 (2.0x burn; it
-# was taking ~29% of order-1 picks once the plan rung started 429ing).
-# With plan + wallet both 429ing, order-1 picks split beam 40 / deepseek 30
-# / muse 5 = beam ~53%, deepseek ~40%, muse ~7%, so the Go pool only sees
-# muse's slice plus the order-2 spill. Combined with the reasoning-pool and
-# complex-pool Go removals, the auto lanes now land here: this pool is the
-# sole absorber for the hard tiers until the Go reset. RESTORE 2026-12-17:
-# w40 -> w10 and w5 -> w20 (revert the hold PR).
-# 2026-12-08 wallet-drain rung (cheap-pool-zai-paygo-glm-5.3-flash, order 1,
-# w1): the account's prepaid z.ai usage bundle (20M tokens, expires
-# ~2027-03-08, console-managed - the monitor API exposes plan windows only)
-# drew NOTHING before this: its only registration was reasoning-pool's
-# order-3 insurance rung (0 draws ever, Prometheus model_id 75638c2f..).
-# This rung serves the SAME model id as the plan rung over the normal API
-# (api/paas/v4, env zai_paygo_api_key) so organic cheap-tier traffic drains
-# the bundle before expiry. 2026-12-10 TEMPO RAISE w1 -> w8: measured
-# reality under w1 was 7 requests / 154 tokens in 7d (vs 1826 on the
-# deepseek-direct rung and 1075 on the plan rung) - ~0.1% realized share,
-# far under the 1.1% nominal, so the bundle drained nowhere. w8 of a 98
-# order-1 weight total is ~8.2% nominal; weights split REQUESTS, not
-# tokens, so re-read the realized share from Prometheus and re-weight on
-# drift after a few days of traffic. Drain math: ~64-110k tokens/request
-# on this lane -> 20M is on the order of 200 large requests, so expect a
-# fast empty once draws actually flow. flash-on-normal-API is
-# PRODUCTION-PROVEN as of 2026-12-10 (successful 200s on this exact
-# deployment; the 12-05 non-flash eval-lane probe was the earlier gate).
-# Window gate to know: z.ai enforces its weekly credit window
-# ACCOUNT-WIDE - when the plan window is exhausted this rung 429s with the
-# same "limit will reset at" timestamp (observed 2026-12-10: monitor
-# 10001/10000 credits, reset 2026-12-13 23:47 UTC) and the request falls
-# through harmlessly until that reset; expect exactly that until it lands.
-# The bundle debits TOKENS blended,
-# so the rung's cost block is list-price accounting only; drain progress =
-# increase(litellm_total_tokens_metric_total{model_id=<rung hash>}) vs 20M.
-# On exhaustion the rung 402s -> cooldown -> order 1 carries; REMOVE the CR
-# doc + regen within days of exhaustion or by 2027-03-01 at the latest,
-# restoring order-1 weights to 3/3/2/1 in the same PR.
+# SIMPLE/MEDIUM lane for the auto router, and the FIRST fallback of every paid
+# lane - so agent/coder traffic reaches these rungs. The no-training keys are
+# scoped to no-training-pool/imgtagger with no fallback entry.
+# Order 1: zai/glm-5.3-flash plan (w30, mp4) · deepseek-flash DIRECT (w30,
+# thinking off) · beam-contributor $0 (w40) · muse-spark-1.3-contributor (w5) ·
+# zai/glm-5.3-flash wallet (w8). Order 2: mimo-v2.6-flash (w2) ·
+# deepseek-v4.1-flash Go (w1) · hy4-flash (w1), the vision floor.
+# Fallback rungs stay at max_parallel_requests 2 so a cooldown storm cannot
+# starve the workhorse/implementation lanes on the shared Go allowance.
+# HOLD (through 2026-12-17 13:15Z): w40/w5 are the hold split (restore 10/20);
+# this pool is the sole absorber for the hard tiers while the z.ai window is dry.
+# DATA POLICY: Z.AI, deepseek-direct and the beam/muse contributor tiers train;
+# hy4-flash is ZDR.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Lane floor (order 1, w30, maxpar 4): zai/glm-5.3-flash, the PREPAID Z.AI
-# Coding Plan rung - promoted from order 2 on 2026-12-07 when the $0 subq
-# rung was removed (gateway rejected all tool traffic; see header). Vision +
-# caching + tools, 1M ctx, 1.0-2.3s measured latency, json_schema verdicts
-# parse clean.
+# Order 1 (w30, mp4): the PREPAID Z.AI Coding Plan rung - vision + caching +
+# tools, 1M ctx, 1.0-2.3s measured latency, json_schema verdicts parse clean.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -121,17 +48,10 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 fallback (w30): deepseek/deepseek-flash via the DIRECT API
-# (https://api.deepseek.com, prepaid balance - not a subscription, not the
-# Go pool). Same model family as the Go order-2 rung but at LIST price:
-# 17% cheaper per token, 12x cheaper on the cache reads that dominate
-# deepseek traffic. Cost fields = PEAK rates (off-peak exactly half; peak
-# windows 01:00-04:00 + 06:00-10:00 UTC). Thinking DISABLED at the
-# deployment level (litellm forwards the thinking param; probe-verified
-# 200 @ 0.53s, zero reasoning tokens - the endpoint otherwise defaults
-# effort HIGH, wrong for a seconds-class lane). Vision-capable. Trains per
-# DeepSeek's published policy (deepseek-pool.yaml) - acceptable here, the
-# lane already carries Z.AI + beam training-terms rungs.
+# Order 1 (w30): deepseek-flash DIRECT - prepaid cash at list beats the Go
+# multipliers, and it is 12x cheaper on the cache reads that dominate this
+# traffic. Thinking DISABLED at deployment level (the endpoint defaults effort
+# HIGH). Vision-capable. Cost fields = PEAK rates, off-peak exactly half.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -198,11 +118,9 @@ spec:
       cache_read_input_token_cost: 2.8e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 2, w1): 1.2x multiplier, 1M ctx, vision,
-# gate-tested JSON verdicts with reasoning_effort none. Cost fields match
-# MEASURED plan billing ($0.30/$1.20/$0.006 per 1M, verified against
-# usage.opencode.list_cost 2026-12-02; the public catalog's cheaper "1017"
-# repricing has NOT hit plan billing).
+# Order 2 (w1): deepseek-v4.1-flash on Go. Cost fields match MEASURED plan
+# billing ($0.30/$1.20/$0.006 per 1M, verified 2026-12-02); the public
+# catalog's cheaper repricing has NOT hit plan billing.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -238,16 +156,11 @@ spec:
       cache_read_input_token_cost: 6e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# $0 contributor rung (order 1, w10): beam-contributor - the named
-# replacement for the 410'd beam-free. CONTRIBUTOR TIER: OpenCode serves it
-# free in exchange for training on prompts/completions - audit-policy ban
-# lifted by explicit user approval 2026-12-03, re-confirmed against the
-# real routing scope (header data policy). Bench: registry quality TIED
-# glm-5.3-flash (0.357), code 0.75, p50 84.8s on 50k contexts - fixed-effort
-# reasoning (params inert) burns 18-33k tokens/task; the latency is the
-# model's character, not a cold start. Rejected for classifier-pool: fixed
-# effort + 57-101s draws would blow the 20s verdict budget, and verdict
-# prompts must not ride the training grant.
+# Order 1 (w10 normally, w40 during the hold): beam-contributor, the $0 floor.
+# CONTRIBUTOR TIER - trains on prompts/completions, user-approved against this
+# lane's real routing scope. Fixed effort (params inert) burns 18-33k reasoning
+# tokens/task, so its 57-101s draws are the model's character, not a cold start;
+# never usable for classifier verdicts (20s budget).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -277,12 +190,9 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Contributor rung (order 1, w20): muse-spark-1.3-contributor - quality TIED
-# the mimo incumbent on every bench family at 4-6x the speed, live effort
-# ladder. Multimodal, 1M ctx / 131k out. CONTRIBUTOR TIER (trains on
-# prompts/completions) - same grant shape as beam, user-approved for this
-# lane 2026-12-04 against the real routing scope (header data policy).
-# Costs are Go list for the contributor id ($0.10/$0.002/$0.20 per 1M).
+# Order 1 (w20 normally, w5 during the hold): muse-spark-1.3-contributor -
+# quality tied the mimo incumbent at 4-6x the speed, live effort ladder,
+# multimodal 1M ctx / 131k out. CONTRIBUTOR TIER (trains on prompts).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -313,12 +223,9 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Paid Go Plus fallback (order 2, w1): Hy4 flash - cheapest flash output on
-# the plan ($0.084/$0.337 per 1M effective at the 1.2x cap multiplier,
-# probe-fitted); deepseek-v4.1-flash holds the quality crown, this is the
-# cost rung. 1M ctx (983k in) / 64k out, vision, ZDR (0-day retention).
-# Caching unproven (false until a probe shows cache reads); thinks by
-# default.
+# Order 2 (w1): hy4-flash - the cost rung (cheapest flash output on the plan at
+# the 1.2x cap multiplier, probe-fitted); deepseek-v4.1-flash holds the quality
+# crown. 1M ctx / 64k out, vision, ZDR. Caching unproven; thinks by default.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -348,13 +255,14 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Wallet-drain rung (order 1, w8, maxpar 2): zai/glm-5.3-flash via the NORMAL
-# z.ai API - the account's prepaid usage-bundle wallet (1P zai item, field
-# paygo_api_key -> env zai_paygo_api_key), not the coding-plan endpoint, not
-# the plan quota, not the Go pool. Rationale, sizing, and the removal recipe
-# live in the file header's 2026-12-08 note. Cost fields = the vendor page's
-# GLM-5.3-Flash standard API rates ($0.15/$0.03/$0.50 per 1M in/cache/out,
-# docs.z.ai pricing 2026-12-08) - accounting only; the bundle debits tokens.
+# Order 1 (w8, mp2): zai/glm-5.3-flash via the NORMAL z.ai API - the prepaid
+# usage-bundle wallet (zai_paygo_api_key), not the plan endpoint, not the Go pool.
+# The bundle is 20M tokens expiring ~2027-03-08 and debits blended tokens, so the
+# cost block is list-price accounting only; drain =
+# increase(litellm_total_tokens_metric_total{model_id=<rung>}) vs 20M. The z.ai
+# weekly window is enforced ACCOUNT-WIDE, so this rung 429s alongside a dry plan
+# window. REMOVE within days of exhaustion or by 2027-03-01, restoring order-1
+# weights 3/3/2/1 in the same PR.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

@@ -13,18 +13,14 @@ spec:
     creationPolicy: Owner
     template:
       data:
-        # The managed-scope .env (HERMES_MANAGED_DIR -> the projected
-        # /etc/hermes-managed volume below): applied LAST with override to
-        # EVERY profile's secret scope, which per-profile .env files can
-        # never guarantee (coder/image-generation lacked the camofox
-        # entries; a new profile would start without them). Values are
-        # cluster-internal addresses plus the camofox/swarmui keys; URLs
-        # live next to the keys because a projected volume cannot merge a
-        # ConfigMap and a Secret into one file. SWARMUI_URL points at the
-        # parked-by-default swarmui Deployment - clients must treat
-        # connection-refused as "bring swarmui up", not misconfig. ONE
-        # `.env` key: the projected volume mounts exactly this key as the
-        # file, so the block must be a single multi-line KEY=value entry.
+        # The managed-scope .env (HERMES_MANAGED_DIR -> the projected /etc/hermes-managed
+        # volume) is applied LAST with override to EVERY profile's secret scope, which
+        # per-profile .env files cannot guarantee (a new profile would start without the
+        # camofox entries). URLs live beside the keys because a projected volume cannot
+        # merge a ConfigMap and a Secret. SWARMUI_URL points at the parked swarmui
+        # Deployment - clients treat connection-refused as "bring swarmui up". ONE .env
+        # key: the volume mounts exactly this key as the file.
+        # docs: outline Homelab/home-ops-agent-docs/hermes-app
         .env: |
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
@@ -57,20 +53,13 @@ metadata:
   labels:
     app.kubernetes.io/part-of: hermes
 data:
-  # The managed-scope config overlay: deep-merged over every profile's
-  # config.yaml, managed values winning at the leaf. Search goes to the
-  # in-cluster SearXNG; extract stays keyless on the keenable free tier -
-  # without an explicit extract backend every web_extract call hard-errors
-  # ("search-only backend") instead of falling back to the keyless ring.
-  # agent.disabled_toolsets hard-strips the built-in `browser` toolset
-  # (browser_exec / browser_cdp / browser_dialog / browser_vault - the
-  # local Chromium path) from every profile, applied as a strict
-  # end-of-pipeline subtraction: the tools leave the session, tool_search
-  # included, and delegate children inherit the suppression. Agents
-  # browse through the camofox toolset only. CAMOFOX_* auth and env-var
-  # API keys resolve via the secret scope and are unaffected; the
-  # trade-off is vault fills into web-page forms, which no agent
-  # workflow currently uses.
+  # Managed-scope config overlay: deep-merged over every profile's config.yaml,
+  # managed values winning at the leaf. Search goes to in-cluster SearXNG; extract
+  # stays keyless on the keenable free tier (without an explicit backend,
+  # web_extract hard-errors "search-only backend"). agent.disabled_toolsets
+  # hard-strips the built-in browser toolset from every profile as an
+  # end-of-pipeline subtraction (delegate children inherit it) - agents browse
+  # through camofox only.
   config.yaml: |
     web:
       search_backend: searxng

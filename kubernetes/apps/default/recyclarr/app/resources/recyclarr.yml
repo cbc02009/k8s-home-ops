@@ -15,11 +15,6 @@ sonarr:
         trash_id: 20e0fc959f1f1704bed501f23bdae76f  # [Anime] Remux-1080p
         reset_unmatched_scores:
           enabled: true
-    # custom_format_groups:
-    #   add:
-    #     - trash_id: f4a0410a1df109a66d6e47dcadcce014
-    #       select:
-    #         - c9eafd50846d299b862ca9bb6ea91950
     # Custom Formats: https://recyclarr.dev/wiki/yaml/config-reference/custom-formats/
     custom_formats:
       - trash_ids:

@@ -1,74 +1,20 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REASONING lane for the auto router's hardest tier (deep reasoning, advanced
-# math, intricate multi-step logic). COMPLEX/coding traffic rides
-# complex-pool since 2026-12-08 (see auto.yaml; it rode minimax-pool for one
-# day, and implementation-pool before that).
-#
-# Every opencode_go rung draws from the ONE shared $240 Go Plus allowance;
-# the per-model cap is a rate MULTIPLIER divisor (mult = 240 / goplus_cap),
-# NOT a budget slice. Rung multipliers: glm-5.3-flash 1.33x, glm-5.3 0.60x,
-# mimo-v2.6-flash 2.00x, deepseek-v4.1-flash 1.20x, minimax-m3.1-flash
-# 3.00x (TEMP-REMOVED 2026-12-10, hold note below), gpt-6-luna 4.00x
-# (TEMP-REMOVED 2026-12-10). Off-peak landmines on record: gemini's 2x
-# multiplier, deepseek's off-peak pricing (rates on the cheap-pool direct
-# rung).
-#
-# Ladder (order is a priority FILTER: only the lowest healthy level is
-# eligible; weight splits traffic WITHIN a level. A 429 puts a rung in the
-# router's 300s cooldown and the next eligible level carries the request.
-# Every rung after the order-1 primaries must be cheap enough that a
-# mid-conversation failover does not silently become the session's model):
-#   Order 1 - zai/glm-5.3-flash (w1) ONLY, for the hold window: the
-#     flat-plan half that drains non-rolling weekly credits. The coding
-#     endpoint's training/retention terms differ from OpenCode Go's
-#     no-training pool.
-#   2026-12-10 go-budget hold, SECOND CUT (conservation through the cycle
-#     reset 2026-12-17 13:15 UTC): every Go rung is TEMP-REMOVED from this
-#     pool - glm-5.3-flash (order-1 twin, 1.33x: 170M tok/24h ~= $9.8/day
-#     of pool burn, because its plan twin's exhausted weekly window 429s
-#     and the Go twin absorbed that share), glm-5.3 (0.60x, but
-#     $0.84/$2.64 per 1M effective - a dry-window fallback onto it costs
-#     more than the rung it replaces), mimo-v2.6-flash and
-#     deepseek-v4.1-flash (order-2 overflow), minimax-m3.1-flash (3.0x;
-#     the first hold PR's note claimed it removed but the rung was still
-#     live - corrected here). WHY: `order` is a within-pool priority
-#     filter, so with the plan rung dry any surviving Go rung silently
-#     becomes the lane's whole model; with none left the lane falls to the
-#     global chain (reasoning-pool -> cheap-pool: beam-contributor $0,
-#     deepseek-direct cash, muse, plan) and no Go allowance is spent.
-#     RESTORE 2026-12-17: re-add all five rung docs verbatim from git
-#     history (the commit before this PR) and regenerate the rung graph.
-#     Prior hold (same PR series): gpt-6-luna TEMP-REMOVED (4.0x fast lane).
-#   Order 3 - zai/glm-5.3 via the NORMAL z.ai API (w1, maxpar 1): flagship
-#     NON-flash on the user's prepaid usage-bundle wallet (1P item zai,
-#     field paygo_api_key -> env zai_paygo_api_key; NOT the coding-plan
-#     endpoint, NOT the plan quota, NOT the Go pool). Blended ~$1.0/M vs
-#     Go effective ~$0.23/M - NEVER a primary; the finite wallet
-#     self-limits (exhaustion 402s -> cooldown -> the pool's global
-#     fallback chain carries it: cheap-pool -> zai-pool -> deepseek-pool).
-#   Removed rungs: kimi-k2.7-code (2026-12-07, order 4 last resort - ZERO
-#     draws in the 30d window, and its Go Plus cap has been gone since the
-#     2026-12-03 catalog check so a draw would have failed anyway; demoted
-#     earlier after burning ~55% of the lane's Go spend on ~18% of
-#     requests; the ladder now ends at order 3, no renumbering needed),
-#     hy3 (2026-12-07, retired upstream - every request 410s; had been the
-#     order-1 primary since 2026-11-20, bench 0.895),
-#     gemini-4-argon (2026-12-06, upstream deprecation 2026-12-15),
-#     gpt-6-luna (2026-12-10, TEMP go-budget hold - the 4.0x fast lane),
-#     minimax-m3.1-flash (2026-12-10 hold, actually removed in the second
-#     cut), glm-5.3-flash + glm-5.3 + mimo-v2.6-flash +
-#     deepseek-v4.1-flash (2026-12-10 second cut - ALL Go rungs, so the
-#     lane lands on the global chain instead of the Go pool while the
-#     z.ai window is dry; restore is a revert of the hold PR).
+# REASONING lane - the hardest, lowest-volume tier (COMPLEX/coding rides
+# complex-pool). `order` is a priority FILTER; weight splits within a level; a 429
+# cools a rung 300s and the next level carries. Everything after the order-1
+# primaries must be cheap enough that a mid-conversation failover does not
+# silently become the session's model.
+# HOLD (through 2026-12-17 13:15Z): every Go rung is TEMP-REMOVED - with the plan
+# window dry, any surviving Go rung would silently become the lane's whole model.
+# Order 1 is the Z.AI plan rung; order 3 is the paygo wallet.
+# RESTORE: re-add the five rung docs verbatim from git history + regen the rung
+# graph.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 co-primary, the Z.AI half: flat Coding Plan subscription, 0.4x
-# off-peak credit consumption and the largest window; co-primary so its
-# non-rolling weekly credits drain before they expire (a dried window 429s,
-# cools 300s, and the Go rungs carry on). NOTE: the coding endpoint's
-# training/retention terms differ from OpenCode Go's strict no-training
-# pool.
+# Order 1: flat Coding Plan subscription, 0.4x off-peak credit consumption and
+# the largest window. The coding endpoint's terms differ from Go's no-training pool.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -100,14 +46,10 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3, w1, maxpar 1: glm-5.3 NON-flash via the NORMAL z.ai API - the
-# user's prepaid usage-bundle wallet (1P zai/paygo_api_key -> env
-# zai_paygo_api_key), not the coding-plan endpoint, not the plan quota, not
-# the Go pool. Same model id as the production-proven opencode_go/glm-5.3
-# rung (bench reg 0.929, seed 4224), so no bench was required; the billing
-# path was probed via its eval lane in the 12-05 cycle (bundle billing
-# verified 200, $0.36 draw). The finite wallet self-limits: on exhaustion
-# the rung 402s -> cooldown -> the global fallback chain carries it.
+# Order 3, w1, mp1: glm-5.3 NON-flash via the NORMAL z.ai API - the prepaid
+# usage-bundle wallet, never a primary (~$1.0/M blended vs ~$0.23/M Go
+# effective). The finite wallet self-limits: exhaustion 402s -> cooldown -> the
+# global chain carries it.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

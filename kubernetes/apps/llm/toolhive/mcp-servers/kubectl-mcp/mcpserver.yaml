@@ -21,16 +21,11 @@ spec:
   podTemplateSpec:
     spec:
       volumes:
-        # The operator hardens the container with readOnlyRootFilesystem and
-        # runAsUser 1000. The 2.0.0 image's WORKDIR is /home/mcp, mode 0700 and
-        # owned by uid 10001, so the pod's uid 1000 cannot even stat() inside
-        # it: pydantic-settings resolves its default dotenv file as the
-        # relative path ".env" at import time and the resulting EACCES
-        # crashes the server before it binds (PermissionError: [Errno 13]
-        # Permission denied: '.env'). A writable emptyDir at /tmp, combined
-        # with workingDir and HOME below, moves every startup lookup off the
-        # unsearchable directory -- the same pattern mtg-mcp and
-        # litellm-admin-mcp use.
+        # The operator sets readOnlyRootFilesystem + runAsUser 1000, but the image's
+        # WORKDIR /home/mcp is 0700 uid 10001, so pydantic-settings' relative ".env"
+        # lookup EACCES-crashes the server. emptyDir /tmp + workingDir + HOME move every
+        # startup lookup off that directory (same pattern as mtg-mcp).
+        # docs: outline Homelab/home-ops-agent-docs/toolhive
         - name: tmp
           emptyDir: {}
       containers:

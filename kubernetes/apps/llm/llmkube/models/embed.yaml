@@ -30,13 +30,6 @@ spec:
   podLabels:
     cpu-inference: "true"
     embed-pool: "true"
-  # affinity:
-  #   podAntiAffinity:
-  #     requiredDuringSchedulingIgnoredDuringExecution:
-  #       - topologyKey: kubernetes.io/hostname
-  #         labelSelector:
-  #           matchLabels:
-  #             embed-pool: "true"
   affinity:
     podAntiAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:
@@ -116,13 +109,6 @@ spec:
   podLabels:
     cpu-inference: "true"
     embed-pool: "true"
-  # affinity:
-  #   podAntiAffinity:
-  #     requiredDuringSchedulingIgnoredDuringExecution:
-  #       - topologyKey: kubernetes.io/hostname
-  #         labelSelector:
-  #           matchLabels:
-  #             embed-pool: "true"
   affinity:
     podAntiAffinity:
       preferredDuringSchedulingIgnoredDuringExecution:

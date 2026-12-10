@@ -35,18 +35,13 @@ spec:
           labels:
             severity: warning
         - alert: LiteLLMAuthFailures
-          # 401/403 only: a rejected credential or permission is a real break
-          # every time. 429 is deliberately NOT alerted on. Every ledger this
-          # stack routes through is a prepaid or free window (Z.AI Coding
-          # Plan, MiniMax M Plan, the Go allowance, the z.ai token bundle), so
-          # a drained window answers 429 by design and the router cools that
-          # rung for 300s and serves from the next one - cheap-pool falls to
-          # deepseek-pool, the paid lanes fall through cheap-pool. Alerting on
-          # the drain means an alert every time a window empties, with no
-          # action to take until it resets.
-          # Impact is what to page on: a 429 no rung can absorb lands on
-          # LiteLLMFallbackChainExhausted (critical), and a rung stuck out of
-          # rotation on LiteLLMDeploymentOutage (warning).
+          # 401/403 only: a rejected credential or permission is a real break every time.
+          # 429 is deliberately NOT alerted on - every ledger here is a prepaid or free
+          # window, so a drained window 429s by design and the router cools that rung and
+          # serves from the next one; alerting it means an alert per empty window with no
+          # action to take. Alert on impact instead: a 429 no rung absorbs ->
+          # LiteLLMFallbackChainExhausted (critical); a rung stuck out of rotation ->
+          # LiteLLMDeploymentOutage (warning).
           expr: |-
             sum by (litellm_model_name, exception_status) (
               increase(litellm_deployment_failure_responses_total{exception_status=~"401|403"}[15m])

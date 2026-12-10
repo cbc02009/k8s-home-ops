@@ -4,18 +4,11 @@ kind: ServiceAccount
 metadata:
   name: kubectl-mcp-readonly
 ---
-# Broad read-only access for kubectl MCP, split across two ClusterRoles. Kubernetes
-# Secrets (core v1) are excluded from both.
-#
-# The split is mandatory, not stylistic: a ClusterRole carrying an aggregationRule has
-# its rules field owned by the aggregation controller, which overwrites any rules written
-# alongside it. Both roles are bound to the same ServiceAccount.
-#
-# - kubectl-mcp-readonly: aggregation only, same selector as built-in "view" — expands with
-#   operators that ship rbac.authorization.k8s.io/aggregate-to-view ClusterRoles.
-# - kubectl-mcp-readonly-explicit: the rules the aggregation does not cover.
-#   Non-core apiGroups: resources "*" is safe for Secret *objects* (they only exist in group "").
-#   Core group "": explicit resource list — secrets omitted; exec/proxy-style subresources omitted.
+# Broad read-only access, split across TWO ClusterRoles; Secrets (core v1) are
+# excluded from both. The split is mandatory: a ClusterRole with an
+# aggregationRule has its rules field owned by the aggregation controller, which
+# overwrites anything written beside it. Both bind the same ServiceAccount.
+# docs: outline Homelab/home-ops-agent-docs/toolhive
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

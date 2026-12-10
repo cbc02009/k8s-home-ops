@@ -27,15 +27,12 @@ spec:
         type: deployment
         annotations:
           reloader.stakater.com/auto: "true"
-        # Provisioning (postgres backend): home-operations/postgres-init
-        # (the same pattern as open-webui's 01-init-db) runs as the cluster
-        # superuser using the INIT_POSTGRES_* keys in the `memini` secret:
-        # it creates the `memini` role and database, then executes
-        # /initdb/memini.sql (postgres-init.yaml), which creates the vchord
-        # extension - not a trusted extension (vchord.control:
-        # superuser=true), so only a superuser can create it. The app's own
-        # first-boot `CREATE EXTENSION IF NOT EXISTS vchord CASCADE` then
-        # no-ops. Idempotent: pod (re)starts re-run it as no-ops.
+        # Provisioning (postgres backend): home-operations/postgres-init runs as the
+        # cluster superuser with the INIT_POSTGRES_* keys, creates the memini role and
+        # database, then executes /initdb/memini.sql (postgres-init.yaml) - vchord is
+        # not a trusted extension, so only a superuser can create it and the app's own
+        # CREATE EXTENSION IF NOT EXISTS then no-ops. Idempotent.
+        # docs: outline Homelab/home-ops-agent-docs/memini
         initContainers:
           01-init-db:
             image:
@@ -71,23 +68,15 @@ spec:
               MEMINI_SHORT_TERM_CAP: 300
               MEMINI_ASSESS_BATCH: "5"
               MEMINI_LLM_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
-              # memini-pool: deepseek/deepseek-flash on the direct DeepSeek
-              # API (prepaid cash; PR #6369 merged 2026-12-07), thinking
-              # disabled at the deployment level. Gate-probed direct
-              # 2026-12-07 (JSON verdict 0.52s, zero reasoning tokens,
-              # prompt cache live) and 200 @ 595ms post-merge through the
-              # lane. The former local 27b floor rung left the pools
-              # 2026-12-03; the lane is cloud-only now.
-              # MEMINI_LLM_MAX_TOKENS must stay <= 16384. The zai-pool GLM
-              # flash lane remains available for manual rollback.
+              # memini-pool: deepseek-flash on the direct API, prepaid cash, thinking disabled
+              # at the deployment level (gate-probed: JSON verdict 0.52s, cache live). Cloud-
+              # only since the 27b floor left the pools - consolidation never depends on the
+              # mayne GPU. MEMINI_LLM_MAX_TOKENS must stay <= 16384.
               MEMINI_LLM_MODEL: memini-pool
-              # Upstream default (4096 via maxTokensOr). 24576 once let the 27B decode
-              # far past the 60s async consolidation job cap (hardcoded in v0.7.39,
-              # internal/service/consolidate.go:27), so the slow merges died on
-              # "context deadline exceeded" (14-15/hour in the
-              # last week, ~a quarter of all consolidation decisions; the rest
-              # were fine) -> those memories got stored raw instead of merged,
-              # and the MeminiConsolidateErrors alert ran hot.
+              # Upstream default (4096 via maxTokensOr). 24576 let the 27B decode past the 60s
+              # async consolidation job cap (hardcoded v0.7.39,
+              # internal/service/consolidate.go:27) so slow merges died on "context deadline
+              # exceeded" and memories were stored raw instead of merged.
               MEMINI_LLM_MAX_TOKENS: "4096"
               MEMINI_DISTILL_TIMEOUT: 600s
               # Keep distillation on so the classifier runs; otherwise all writes land in

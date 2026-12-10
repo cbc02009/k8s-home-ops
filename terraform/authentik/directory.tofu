@@ -29,14 +29,12 @@ module "clusterops_user" {
   attributes = jsonencode({ agent = true })
 }
 
-# Service identities for agent workflows. Their scope flows from the existing
-# oauth2_application policy bindings (including `oauth2-outline`) via
-# membership in `users` only.
-#
-# LiteLLM role source: group attribute litellm_role=proxy_admin => admin in the
-# LiteLLM UI (see expressions/openid-scope-litellm-role.py). The value must
-# match LiteLLM's LitellmUserRoles enum — the legacy "admin"/"user" roles were
-# removed upstream, so "admin" was silently ignored and users stayed non-admin.
+# Service identities for agent workflows: scope flows only from membership in
+# `users`, via that group's existing oauth2_application policy bindings.
+# LiteLLM role comes from the group attribute litellm_role=proxy_admin (see
+# expressions/openid-scope-litellm-role.py) and must match LitellmUserRoles -
+# the legacy "admin"/"user" values are removed upstream and are silently ignored.
+# docs: outline Homelab/home-ops-agent-docs/authentik
 resource "authentik_group" "litellm-admin" {
   name         = "litellm-admin"
   is_superuser = false

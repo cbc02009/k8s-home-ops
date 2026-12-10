@@ -17,16 +17,12 @@ spec:
               to unranked order
           labels:
             severity: warning
-        # v0.7.39: memini_embed_errors_total counts every failed Embed call, including
-        # benign caller-side cancels (hermes aborting a remember mid-flight logs
-        # "embed: context canceled", the row is stored vectorless with
-        # pending_embed=true, and the backfill loop re-embeds it within one tick —
-        # nothing is lost). Those arrive ~1/h, so a raw error-count alert latches
-        # ~40min per event and reads as permanently firing. The real signal is the
-        # repair queue: vectorless rows piling up faster than backfill drains them
-        # means the embed backend itself is down (caller cancels drain in a single
-        # tick, so they stay silent). Recall-side impact keeps its own alert above
-        # (MeminiRecallDegraded).
+        # memini_embed_errors_total counts benign caller-side cancels too (hermes
+        # aborting a remember mid-flight: row stored vectorless with pending_embed=true,
+        # re-embedded within one tick). Those arrive ~1/h, so an error-count alert
+        # latches per event. The real signal is the repair queue: vectorless rows piling
+        # up faster than backfill drains means the embed backend is down. Recall impact
+        # has its own alert (MeminiRecallDegraded).
         - alert: MeminiEmbedBackfillLag
           expr: |-
             max(memini_embed_backfill_pending) > 20
@@ -47,12 +43,9 @@ spec:
               not keeping up with recall volume
           labels:
             severity: warning
-        # Recalibrated 2026-11-21: the 30/day threshold assumed a single human
-        # session volume (6-13/day upstream baseline). This cluster runs multiple
-        # hermes profiles continuously, so a healthy distiller mints 20-40 semantic
-        # facts/hour (~500-1000/day) and the old rule fired permanently. 100+/h for
-        # 2h is the real runaway signal (a distill loop or an unbounded session
-        # feed), not ordinary load.
+        # Recalibrated 2026-11-21: 30/day assumed a single human session. Multiple
+        # hermes profiles run continuously, so a healthy distiller mints 20-40
+        # facts/hour. The runaway signal is 100+/h sustained for 2h.
         - alert: MeminiFactMintingHigh
           expr: |-
             sum(increase(memini_store_upserts_total{op="insert",tier="semantic"}[1h])) > 100

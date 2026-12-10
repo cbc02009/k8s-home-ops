@@ -18,64 +18,8 @@ data "authentik_service_connection_kubernetes" "local" {
 }
 
 ## External outposts use shm-only sessions -> embedded store; revisit if that changes.
-#
-# log_level: warning
-# authentik_host: https://auth.ctec.run
-# kubernetes_replicas: 1
-# kubernetes_namespace: security
-# object_naming_template: ak-outpost-%(name)s
-# kubernetes_service_type: ClusterIP
-# kubernetes_disabled_components:
-#   - ingress
-# kubernetes_httproute_annotations:
-#   gatus.home-operations.com/enabled: "false"
-# kubernetes_httproute_parent_refs:
-#   - kind: Gateway
-#     name: envoy-external
-#     group: gateway.networking.k8s.io
-#     namespace: network
-#     sectionName: https
-
-# resource "authentik_outpost" "proxyoutpost" {
-#   name               = "proxy-outpost"
-#   type               = "proxy"
-#   service_connection = data.authentik_service_connection_kubernetes.local.id
-#   protocol_providers = [
-#   #   module.proxy-qbittorrent.id,
-#   #   module.proxy-prowlarr.id,
-#   #   module.proxy-radarr.id,
-#   #   module.proxy-sonarr.id,
-#   #   module.proxy-lidarr.id,
-#   #   module.proxy-bazarr.id,
-#   #   module.proxy-navidrome.id,
-#   #   module.proxy-homepage.id
-#   # ]
-#   config = jsonencode({
-#     authentik_host         = "https://auth.${var.public_domain}",
-#     log_level              = "warning",
-#     object_naming_template = "ak-outpost-%(name)s",
-#     kubernetes_replicas    = 1,
-#     kubernetes_namespace   = "security",
-#     kubernetes_httproute_parent_refs = [{
-#       group       = "gateway.networking.k8s.io"
-#       kind        = "Gateway"
-#       name        = "envoy-external"
-#       namespace   = "network"
-#       sectionName = "https"
-#     }]
-#     kubernetes_httproute_annotations = {
-#       "gatus.home-operations.com/enabled" = "false"
-#     }
-#     kubernetes_service_type        = "ClusterIP",
-#     kubernetes_disabled_components = ["ingress"],
-#   })
-# }
 
 # `authentik_system_settings` intentionally unmanaged: provider v2026.5.0 can't
 # read /api/v3/admin/settings/ here (API omits flags.core_default_app_access).
-# Uncomment once that mismatch is fixed.
-# resource "authentik_system_settings" "settings" {
-#   avatars                   = "attributes.avatar, initials"
-#   default_user_change_email = true
-#   event_retention           = "days=14"
-# }
+# Uncomment the resource once that mismatch is fixed.
+# docs: outline Homelab/home-ops-agent-docs/authentik

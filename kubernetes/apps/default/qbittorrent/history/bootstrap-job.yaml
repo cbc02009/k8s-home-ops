@@ -1,16 +1,10 @@
 ---
 # One-shot import of the qBittorrent library into qbt-history.
-#
-# The name tracks the image tag on purpose: a Job pod template is immutable,
-# so re-importing with a newer image needs a new Job name. Renaming prunes the
-# previous Job and runs this one once — that is the whole re-import workflow.
-#
-# Why a re-import is needed here: the first import landed 7015 of 7036 rows.
-# The 21 missing ones share a name with a row already stored but carry a
-# different infohash, and the old UNIQUE (gid, torrent_name) key rejected them
-# on every run — re-importing could never recover them, which is why the
-# identity moved to the infohash in d2a6910. /import is ON CONFLICT DO NOTHING
-# against the new key, so the 7015 stored rows are untouched.
+# The Job name tracks the image tag on purpose: a Job pod template is immutable,
+# so re-importing with a newer image needs a new name, and renaming prunes the
+# old Job - that is the whole re-import workflow. Identity moved to infohash
+# (d2a6910) because 21 rows share a name with different infohashes and the old
+# UNIQUE (gid, torrent_name) key rejected them; /import is ON CONFLICT DO NOTHING.
 apiVersion: batch/v1
 kind: Job
 metadata:

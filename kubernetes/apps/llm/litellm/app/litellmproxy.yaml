@@ -6,14 +6,10 @@ metadata:
   name: litellm
 spec:
   applyMode: file
-  # Overlay image (cbc02009/container-images apps/litellm): upstream +
-  # (a) get_model_response_iterator_for_request on OpenCodeGoMessagesChatConfig
-  # - OpenAI-wire streaming to /v1/messages Go models dies mid-stream
-  # ('NoneType' iterator -> APIConnectionError 500s); (b) transform_request on
-  # OpenCodeGoChatConfig strips replayed per-message reasoning fields - the Go
-  # 400s on unmapped rungs replaying Anthropic wire turns. Drop the overlay
-  # once BerriAI/litellm#51666 ships; Renovate tracks the base version and
-  # proposes the :rolling digest bump here.
+  # Overlay image (cbc02009/container-images apps/litellm): two stream/param
+  # patches for Go models - see the proxy doc. Drop it once BerriAI/litellm#51666
+  # ships; Renovate tracks the base version and proposes the :rolling digest bump.
+  # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
   image: ghcr.io/cbc02009/litellm:rolling@sha256:8c1c39f40d5ee7534b4d25ef9001c53b7a1a035cd8df648807ab681bb879a533
   replicas: 2
   # Roll the gateway on any litellm Secret change (envFrom below) - the
@@ -37,12 +33,9 @@ spec:
           set:
             - name: x-litellm-session-id
               value: '%REQ(x-session-id)%'
-  # OIDC SSO via authentik: the UI login redirects to the `litellm`
-  # application (auth.ctec.run); credentials come from the litellm 1Password
-  # item via the ExternalSecret, and the litellm_role claim (group-mapped)
-  # sets the UI role: proxy_admin for litellm-admin, internal_user otherwise
-  # (values must match LiteLLM's LitellmUserRoles enum).
-  # AUTO_REDIRECT_UI_LOGIN_TO_SSO skips the login form.
+  # OIDC SSO via authentik: UI login redirects to the `litellm` application;
+  # litellm_role claim (group-mapped) sets the UI role - proxy_admin for
+  # litellm-admin, internal_user otherwise (exact LitellmUserRoles values).
   env:
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: 'true'
@@ -125,35 +118,19 @@ spec:
     redis_port: os.environ/REDIS_PORT
     routing_strategy: simple-shuffle
     cooldown_time: 300
-    # allowed_fails: 1 - at this homelab's 1-3 req/min the default 5xx
-    # rule (50% of 5+ in a minute) never accumulates, so a dead rung stayed
-    # in rotation for a full 38-minute park (2026-11-22 27B preemption).
-    # 2 failures within one window cool the deployment for 300s; a
-    # recovering model re-enters just as fast. 429/401/404 count toward the
-    # same limit.
+    # allowed_fails: 1 - at 1-3 req/min the default 5xx rule (50% of 5+ in a
+    # minute) never accumulates, so a dead rung stayed in rotation for 38min.
+    # Two failures cool the deployment for 300s; 429/401/404 count too.
     allowed_fails: 1
     enable_pre_call_checks: true
     fallbacks:
-      # Every paid lane falls to the free pool first (Go's zero-allowance
-      # rungs) and keeps zai-pool last-resort, so the non-rolling Z.AI
-      # credits only burn when the free floor is itself saturated (the
-      # 2026-11-18 burn audit found them absorbing 12-15 $/day of overflow
-      # while every lane fell to zai-pool first). workhorse-pool is the
-      # cloud + vision lane: when the Go window dries, text lands on the
-      # free pool; image-bearing requests draw a vision-capable cheap-pool
-      # order-2 rung or 4xx on the non-vision beam-contributor and continue
-      # to zai-pool - either way vision survives a Go outage.
-      # deepseek-pool is appended LAST to every chain: the only
-      # NON-WINDOWED floor in the stack (prepaid direct-API balance), so it
-      # answers when both the Go allowance and the Z.AI windows are dry
-      # (otherwise a 503). Last position is deliberate - the windowed
-      # credits drain first; pricing + data policy in
-      # models/deepseek-pool.yaml.
-      # deepseek-pool gets NO floor of its own: it is reached only after
-      # cheap-pool and zai-pool failed, so pointing it back would loop.
-      # imgtagger-pool is deliberately NOT keyed here - the one lane that
-      # must FAIL, never fall back (prompt2tags' uncensored local rung);
-      # its deployment also sets disable_fallbacks + num_retries: 0.
+      # Global fallback chain. Every paid lane falls to cheap-pool FIRST and keeps
+      # zai-pool last-resort, so non-rolling Z.AI credits only burn when the cheap
+      # floor is saturated. deepseek-pool is appended LAST to every chain - the only
+      # non-windowed floor - and gets no floor of its own (that would loop).
+      # imgtagger-pool is deliberately NOT keyed here: the one lane that must fail,
+      # never fall back (prompt2tags' uncensored local rung).
+      # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
       - workhorse-pool:
           - cheap-pool
           - zai-pool
@@ -167,16 +144,10 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # complex-pool is the auto router's COMPLEX tier. Normally a four-ledger
-      # spread (M Plan w1, Go flash w2, Z.AI flash w2, deepseek-direct w1)
-      # sized so the M Plan's ~96M-token weekly bucket drains across the week
-      # instead of in a day (models/complex-pool.yaml); during the 2026-12-10
-      # go-budget hold its Go flash rung and reasoning-pool's whole Go set are
-      # TEMP-REMOVED, so this chain is also where a dry REASONING tier lands
-      # (reasoning-pool now holds only Z.AI rungs). First fallback is
-      # implementation-pool - the pre-2026-12-07 COMPLEX routing (proven
-      # flash pair) - so a dry M Plan degrades to the previously-proven
-      # lane, never below it; then the standard chain.
+      # complex-pool is the auto router's COMPLEX tier. First fallback is
+      # implementation-pool - the pre-2026-12-07 routing (proven flash pair) - so a
+      # dry M Plan degrades to a proven lane, never below it. During the hold this is
+      # also where a dry REASONING tier lands.
       - complex-pool:
           - implementation-pool
           - cheap-pool

@@ -8,34 +8,6 @@ spec:
   staticConfigs:
     - targets:
         - "u1.ctec.internal:9101"
-# ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/scrapeconfig_v1alpha1.json
-# apiVersion: monitoring.coreos.com/v1alpha1
-# kind: ScrapeConfig
-# metadata:
-#   name: garage
-# spec:
-#   staticConfigs:
-#     - targets:
-#         - expanse.internal:9002
-#   relabelings:
-#     - targetLabel: job
-#       replacement: garage
-# ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/scrapeconfig_v1alpha1.json
-# apiVersion: monitoring.coreos.com/v1alpha1
-# kind: ScrapeConfig
-# metadata:
-#   name: &name gatus
-# spec:
-#   staticConfigs:
-#     - targets:
-#         - "status.kokoro.wtf"
-#   metricsPath: /metrics
-#   relabelings:
-#     - action: replace
-#       targetLabel: job
-#       replacement: *name
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/scrapeconfig_v1alpha1.json
 apiVersion: monitoring.coreos.com/v1alpha1
@@ -77,17 +49,3 @@ spec:
     - targets:
         - spoolman.default.svc.cluster.local:8000
   metricsPath: /metrics
-# ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/scrapeconfig_v1alpha1.json
-# apiVersion: monitoring.coreos.com/v1alpha1
-# kind: ScrapeConfig
-# metadata:
-#   name: &name pikvm
-# spec:
-#   staticConfigs:
-#     - targets: ["pikvm.${INTERNAL_DOMAIN}"]
-#   metricsPath: /api/export/prometheus/metrics
-#   relabelings:
-#     - action: replace
-#       targetLabel: job
-#       replacement: *name

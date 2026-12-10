@@ -1,67 +1,24 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# The auto router's COMPLEX tier (2026-12-08). Purpose: keep the MiniMax M
-# Plan wired into the router - its weekly bucket is paid for and does not
-# roll over - WITHOUT letting it be the whole lane. The 2026-12-07 wiring
-# pointed COMPLEX at minimax-pool (M4 only) and burned 68pp of the weekly
-# bucket in 0.91 days, leaving the plan dry for 6 of every 7.
-#
-# So COMPLEX became a SPREAD lane: order 1 holds four rungs on four
-# different ledgers, split by weight, so no single subscription or pool is
-# the lane's only cloud cover and the M Plan drains at a rate its bucket can
-# actually sustain. order is a priority FILTER (only the lowest healthy
-# level is eligible); weight splits picks WITHIN a level; a 429 cools a rung
-# 300s and the remaining members of that level carry.
-#
-# Sizing (all measured 2026-12-08, re-fit when the mix changes):
-#   COMPLEX demand      ~72M tok/day  (~500M/wk) - the tier's real volume
-#   M Plan weekly bucket ~96M tokens  (1pp ~= 966k plan-rail tokens; fitted
-#                        from 68pp <-> 65.7M tokens <-> $7.03 list-spend in
-#                        one window; the old 1pp~=155k bench anchor came from
-#                        a 2pp delta where quantization is +-50% - discard it)
-#   M4 at w1/6          ~12M tok/day ~= 84M/wk ~= 87% of the bucket
-# Weights are per-REQUEST picks (simple-shuffle), so the token split tracks
-# the weight split only while rungs see similar context sizes - re-check
-# the M4 share weekly against the remains gauge and re-weight if it drifts.
-#
-# Ladder (2026-12-10 go-budget hold applied - note below):
-#   Order 1 (w 1+2+1) - MiniMax-M4 direct (M Plan, w1) + zai/glm-5.3-flash
-#     (Coding Plan, w2) + deepseek/deepseek-flash DIRECT (prepaid cash, w1).
-#   Order 2 (w 1+1) - muse-spark-1.3-contributor + mimo-v2.6-flash, the
-#     cooldown window.
-# 2026-12-10 go-budget hold: opencode_go/glm-5.3-flash (order 1, w2,
-#   1.33x) TEMP-REMOVED through the Go Plus reset (2026-12-17 13:15 UTC).
-#   It drew 135M tok/24h (~= $7.9/day of pool burn): its plan twin's
-#   exhausted weekly window 429s, and because `order` is a within-pool
-#   priority filter the Go twin absorbed that share. With it gone the lane
-#   lands on the deepseek cash rung (non-windowed, 6e-09 cache reads) and
-#   the order-2 Go pair stays unreachable while deepseek is healthy.
-#   RESTORE: re-add the rung doc verbatim from git history + regen the
-#   rung graph. Same-series prior holds: frontier qwen3.8-max, workhorse
-#   minimax-m3.1-flash, reasoning gpt-6-luna, classifier -> deepseek.
-#
-# DATA POLICY: this lane carries training-terms rungs - MiniMax (NO
-# no-training statement and NO stated retention period: terms grant use of
-# input + generated content to "provide, maintain, develop and improve",
-# personal data stored in the US, inference location unstated), DeepSeek
-# direct (trains per its published policy), the muse contributor tier
-# (trains on prompts), and the Z.AI coding endpoint. Therefore: complex-pool
-# must NOT join any no-training-pool / memini-pool fallback chain, and no
-# no-training-keyed consumer (imgtags, koharu, coder) may gain a path here -
-# the coder key stays on implementation-pool/workhorse-pool/zai-pool. Its
-# only inbound paths are the `auto` router (hermes key, models: []) and its
-# own litellmproxy fallback entry.
+# COMPLEX tier: a four-ledger SPREAD so the MiniMax M Plan stays wired into the
+# router WITHOUT becoming the whole lane (M4-only burned 68pp of its weekly bucket
+# in 0.91 days and left the plan dry 6 days of 7).
+# Order 1 (w 1+2+1): MiniMax-M4 direct (M Plan) · zai/glm-5.3-flash plan ·
+# deepseek-flash DIRECT. Order 2 (w 1+1): muse-spark-1.3-contributor ·
+# mimo-v2.6-flash. HOLD: the Go glm-5.3-flash rung is removed through
+# 2026-12-17 13:15Z; restore from git history + regen the rung graph.
+# DATA POLICY: every rung here is a training-terms surface, so this pool must
+# never join a no-training-pool/memini-pool chain and no no-training-keyed
+# consumer may gain a path here. Inbound = the auto router and its own fallback
+# entry only.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 ---
-# Order 1 (w1 of 6 = ~17% of order-1 picks): the MiniMax M Plan rung -
-# MiniMax-M4 direct at api.minimax.io on the $22/mo plan key. Sized to
-# the MEASURED bucket, not the bench-era guess: 2026-12-08 fit over one
-# full window gave 1pp ~= 966k plan-rail tokens, i.e. a weekly bucket of
-# ~96M tokens, against COMPLEX demand of ~72M tok/day (~500M/wk). At
-# 1/6 of order-1 picks M4 draws ~12M tok/day ~= 84M/wk ~= 87% of the
-# bucket: the paid tokens drain across the whole week instead of in the
-# ~1.3 days the 2026-12-07 M4-only COMPLEX wiring took (68pp burned in
-# 0.91d, dry 6 days before reset). M4 is 5h-window-EXEMPT, so only the
-# weekly bucket binds; a dry bucket 429s, cools 300s, and the remaining
-# order-1 members carry. thinking is always-on (effort params inert).
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1 of 6 = ~17% of order-1 picks): MiniMax-M4 direct on the $22/mo plan
+# key, sized to the MEASURED bucket (1pp ~= 966k plan-rail tokens, ~96M/wk)
+# against ~72M tok/day of COMPLEX demand - so it draws ~87% of the bucket per
+# week. Weights split REQUESTS, so re-check the M4 share weekly against the
+# remains gauge. M4 is 5h-window-exempt, so only the weekly bucket binds;
+# thinking is always-on (effort params inert).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

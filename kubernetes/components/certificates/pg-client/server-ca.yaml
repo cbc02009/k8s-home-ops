@@ -1,13 +1,9 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# Server CA trust anchor for the consumer namespace: cert-manager re-issues
-# the pg-ca root into a local copy Secret the consumer can mount. Clients
-# pin this as sslrootcert (PGSSLROOTCERT) when connecting with
-# sslmode=verify-full. Its certificate content is the pg-ca root; rotation
-# follows the root automatically on the secret's next refresh.
-#
-# Consumed via persistence advancedMounts:
-#   secret ${PG_APP}-pg-server-ca -> /etc/postgres/ssl/root.crt (subPath)
+# Server CA trust anchor for the consumer namespace: cert-manager re-issues the
+# pg-ca root into a local Secret the consumer mounts, and clients pin it as
+# sslrootcert with sslmode=verify-full. Rotation follows the root on refresh.
+# Consumed via persistence advancedMounts -> /etc/postgres/ssl/root.crt (subPath).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
