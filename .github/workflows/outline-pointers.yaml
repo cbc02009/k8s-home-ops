@@ -1,0 +1,58 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Outline Pointers
+
+# Manifests and markdown point into Outline with `# docs: outline <path>`
+# comments. A pointer that outlives its page silently rots, so every PR and a
+# weekly sweep verify that each one still resolves.
+#
+# Outline is LAN-only: this job can only run on the in-cluster ARC runner,
+# which reaches outline.ctec.run through envoy-internal. GitHub-hosted runners
+# cannot resolve it.
+#
+# OUTLINE_API_KEY is the one prerequisite no commit can supply. Until it is
+# set, pull requests warn and skip instead of reddening unrelated PRs; the
+# weekly sweep keeps failing until the key lands.
+
+on:
+  pull_request:
+    branches:
+      - main
+  schedule:
+    - cron: 0 6 * * 1
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Outline Pointers
+    runs-on: home-ops-runner
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Checker self-test
+        run: python3 tools/tests/test_check_outline_pointers.py
+
+      - name: Check pointers resolve
+        env:
+          OUTLINE_URL: https://outline.ctec.run
+          OUTLINE_API_KEY: ${{ secrets.OUTLINE_API_KEY }}
+        run: |
+          if [ -z "${OUTLINE_API_KEY}" ]; then
+            if [ "${{ github.event_name }}" = "pull_request" ]; then
+              echo "::warning::Repository secret OUTLINE_API_KEY is not set — pointer check skipped. Set it to an Outline API key (1Password item 'outline', field clusterops_key)."
+              exit 0
+            fi
+            echo "::error::Repository secret OUTLINE_API_KEY is not set. Set it to an Outline API key from the 1Password item 'outline', field clusterops_key."
+            exit 1
+          fi
+          python3 tools/check-outline-pointers.py
