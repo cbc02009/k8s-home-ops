@@ -15,9 +15,10 @@ PushSecret/ExternalSecret hop. `app/rbac.yaml` grants the serviceAccount
 subresource, nothing else.
 
 - Host: `prompt2tags.ctec.run` (envoy-internal gateway)
-- Image: `git.ctec.run/idea-forge/prompt2tags:2.10.0` (v2.10.0 — negative
-  tags as a persisted input: excluded from reverse-mode prose, carried to
-  SwarmUI as `negativeprompt`)
+- Image: `git.ctec.run/idea-forge/prompt2tags:2.11.0` (v2.11.0 — `/civitai`
+  returns the resources an image was made with: checkpoint + LoRAs with
+  weights and download links, in a read-only review box; the seed stays in
+  the response but is off by default and never sent to SwarmUI)
 - Keys via ExternalSecret: `litellm/imgtags_api_key`,
   `swarmui/settings_upload_token`, `prompt2tags/civitai_api_key`
 - History on a 1Gi kopiur PVC at `/data` (`P2T_HISTORY`)
