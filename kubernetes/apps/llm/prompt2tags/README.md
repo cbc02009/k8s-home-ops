@@ -15,10 +15,11 @@ PushSecret/ExternalSecret hop. `app/rbac.yaml` grants the serviceAccount
 subresource, nothing else.
 
 - Host: `prompt2tags.ctec.run` (envoy-internal gateway)
-- Image: `git.ctec.run/idea-forge/prompt2tags:2.11.0` (v2.11.0 — `/civitai`
-  returns the resources an image was made with: checkpoint + LoRAs with
-  weights and download links, in a read-only review box; the seed stays in
-  the response but is off by default and never sent to SwarmUI)
+- Image: `git.ctec.run/idea-forge/prompt2tags:2.12.0` (v2.12.0 — the Civitai
+  import is its own tab and every resource row can download itself through
+  SwarmUI's WebSocket-only downloader; `/civitai` still returns checkpoint +
+  LoRAs with weights and download links, and the seed stays off by default
+  and never reaches SwarmUI)
 - Keys via ExternalSecret: `litellm/imgtags_api_key`,
   `swarmui/settings_upload_token`, `prompt2tags/civitai_api_key`
 - History on a 1Gi kopiur PVC at `/data` (`P2T_HISTORY`)
@@ -27,4 +28,5 @@ subresource, nothing else.
   The residency dot reads the SwarmUI worker (probe) and the tagger
   (1-token completion).
 
+# docs: outline Homelab/home-ops-agent-docs/prompt2tags-releases
 # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
