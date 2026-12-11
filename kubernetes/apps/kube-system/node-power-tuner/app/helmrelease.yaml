@@ -40,7 +40,7 @@ spec:
                 # PM and its busy PCIe link is left at the default ASPM.
                 NVIDIA_VENDOR=0x10de
                 # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
-                # xHCI (0x0c03) skipped: its boot enum failure tracks the platform hangs.
+                # xHCI (0x0c03) skipped: runtime-PM on a flaky controller is a risk; a few watts isn't worth it.
                 apply_once(){
                   # (1) CPU: governor -> schedutil, EPP -> balance_power (AMD amd_pstate)
                   for c in "$SYS"/devices/system/cpu/cpu[0-9]*; do
