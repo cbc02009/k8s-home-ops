@@ -36,6 +36,17 @@ blocks must be deleted rather than moved) is on `.../home-ops-agent-docs/repo-co
   and resource names stable when refactoring.
 - Secrets only in `*.sops.yaml` / `*.sops.env` / ExternalSecret `op://` references. Never
   commit `kubeconfig`, `talosconfig`, terraform state, `talos/output/`, or age keys.
+- **ExternalSecret env vars belong in `target.template.data`.** Template the var there
+  under the name the workload actually reads, and let `data:`/`dataFrom:` carry only the
+  raw fetches the template renders (`secretKey` + `remoteRef`) or whole-item extracts —
+  never a bare env var that could have been templated. Once a Secret grows past a handful
+  of vars, group them with one-line header comments so the file stays scannable
+  (`# --- Usage-reader keys ---`, `# --- Discord bot ---`, `# Database`), and keep every
+  comment to one line: the invariant, the failure mode, or why this var exists. Group
+  rationale longer than a line goes on the page under `.../home-ops-agent-docs`, pointed
+  at with one `# docs: outline Homelab/home-ops-agent-docs/<page>` line — never a
+  multi-line paragraph above a key, group, or block. Reference:
+  `kubernetes/apps/llm/hermes/app/externalsecret.yaml`.
 - Validate `kubernetes/**` before pushing (the same commands CI runs):
   ```bash
   flate test all --path kubernetes/flux/cluster --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml
