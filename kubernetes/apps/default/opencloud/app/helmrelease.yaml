@@ -13,7 +13,7 @@ spec:
     controllers:
       opencloud:
         annotations:
-          secret.reloader.stakater.com/reload: &secret opencloud-secret
+          reloader.stakater.com/auto: "true"
         pod:
           securityContext:
             runAsUser: &uid 1000
@@ -40,7 +40,7 @@ spec:
               ["/bin/sh", "-c", "opencloud init --force-overwrite || true; opencloud server"]
             envFrom:
               - secretRef:
-                  name: *secret
+                  name: &secret opencloud-secret
             env:
               OC_INSECURE: true
               OC_URL: https://${HOSTNAME}

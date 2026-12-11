@@ -12,10 +12,10 @@ spec:
   values:
     global:
       deploymentAnnotations:
-        secret.reloader.stakater.com/reload: &secret authentik-secret
+        reloader.stakater.com/auto: "true"
       envFrom:
         - secretRef:
-            name: *secret
+            name: &secret authentik-secret
     server:
       replicas: 1
       initContainers:

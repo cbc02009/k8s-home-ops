@@ -62,7 +62,7 @@ spec:
     serviceMonitor:
       enabled: true
     podAnnotations:
-      secret.reloader.stakater.com/reload: *secret
+      reloader.stakater.com/auto: "true"
     logLevel: info
     resources:
       requests:

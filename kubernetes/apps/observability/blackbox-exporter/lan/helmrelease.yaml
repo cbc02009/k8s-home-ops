@@ -11,6 +11,8 @@ spec:
   interval: 15m
   dependsOn: []
   values:
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
     config:
       modules:
         dns_external:
