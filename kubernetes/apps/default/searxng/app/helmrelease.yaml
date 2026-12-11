@@ -30,7 +30,8 @@ spec:
             env:
               SEARXNG_BASE_URL: https://${HOSTNAME}
               SEARXNG_PORT: &httpPort 8080
-              SEARXNG_VALKEY_URL: "redis://searxng-dragonfly:6379"
+              # Host is ${APP}-dragonfly-db (not ${APP}-dragonfly); see docs: outline Homelab/home-ops-agent-docs/hermes-app
+              SEARXNG_VALKEY_URL: "redis://searxng-dragonfly-db:6379"
             envFrom:
               - secretRef:
                   name: searxng-secret
