@@ -53,16 +53,10 @@ metadata:
   labels:
     app.kubernetes.io/part-of: hermes
 data:
-  # Managed-scope config overlay: deep-merged over every profile's config.yaml,
-  # managed values winning at the leaf. Search goes to in-cluster SearXNG; extract
-  # stays keyless on the keenable free tier (without an explicit backend,
-  # web_extract hard-errors "search-only backend"). agent.disabled_toolsets
-  # hard-strips the built-in browser toolset from every profile as an
-  # end-of-pipeline subtraction (delegate children inherit it) - agents browse
-  # through camofox only.
+  # Managed-scope config overlay; docs: outline Homelab/home-ops-agent-docs/hermes-app
   config.yaml: |
     web:
-      search_backend: searxng
+      search_backend: keenable
       extract_backend: keenable
     agent:
       disabled_toolsets:
