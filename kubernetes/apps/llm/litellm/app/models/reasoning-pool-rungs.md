@@ -10,13 +10,15 @@
 > Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.
 > **This file must be regenerated whenever the pool YAML changes.** Do not hand-edit; re-run the command above and re-validate (pre-commit + flate).
 
-## Pool: `reasoning-pool`  (2 rungs)
+## Pool: `reasoning-pool`  (4 rungs)
 
 ```
-1 zai-glm-5.3-flash(w1) → 3 zai-paygo-glm-5.3(w1)
+1 zai-glm-5.3-flash(w1) → 2 openrouter-glm-5.3-flash(w1) → 3 zai-paygo-glm-5.3(w1) → 4 openrouter-glm-5.3(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `zai-glm-5.3-flash` | `zai/glm-5.3-flash` | 1.05M | 131K | 1 | 2 | 0.150 | 0.500 | 0.0300 |
+| 2 | `openrouter-glm-5.3-flash` | `openrouter/z-ai/glm-5.3-flash` | 1.05M | 131K | 1 | 2 | 0.105 | 0.340 | 0.0200 |
 | 3 | `zai-paygo-glm-5.3` | `zai/glm-5.3` | 1.05M | 131K | 1 | 1 | 1.40 | 4.40 | 0.260 |
+| 4 | `openrouter-glm-5.3` | `openrouter/z-ai/glm-5.3` | 1.05M | 944K | 1 | 1 | 0.0697 | 1.40 | 0.0689 |

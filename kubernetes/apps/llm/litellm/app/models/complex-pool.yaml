@@ -2,10 +2,13 @@
 # COMPLEX tier: a four-ledger SPREAD so the MiniMax M Plan stays wired into the
 # router WITHOUT becoming the whole lane (M4-only burned 68pp of its weekly bucket
 # in 0.91 days and left the plan dry 6 days of 7).
-# Order 1 (w 1+2+1): MiniMax-M4 direct (M Plan) · zai/glm-5.3-flash plan ·
-# deepseek-flash DIRECT. Order 2 (w 1+1): muse-spark-1.3-contributor ·
+# Order 1 (w 1+2+1+1): MiniMax-M4 direct (M Plan) · zai/glm-5.3-flash plan ·
+# deepseek-flash DIRECT · OpenRouter glm-5.3-flash. Order 2 (w 1+1): muse-spark-1.3-contributor ·
 # mimo-v2.6-flash. HOLD: the Go glm-5.3-flash rung is removed through
 # 2026-12-17 13:15Z; restore from git history + regen the rung graph.
+# OPENROUTER (2026-12-11): order 1 gains glm-5.3-flash over OpenRouter (w1 of
+# 5) as the paid restore rail, which also takes share off the two windowed
+# rungs (MiniMax M4 and the z.ai plan bucket) that burned out mid-week.
 # DATA POLICY: every rung here is a training-terms surface, so this pool must
 # never join a no-training-pool/memini-pool chain and no no-training-keyed
 # consumer may gain a path here. Inbound = the auto router and its own fallback
@@ -179,3 +182,39 @@ spec:
       input_cost_per_token: 1.4e-07
       output_cost_per_token: 2.8e-07
       cache_read_input_token_cost: 2.8e-09
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1 of 5 = ~20%): the restore rail for the removed Go glm-5.3-flash
+# rung. Paid per-token, so it cannot dry; it also takes share off the MiniMax
+# M4 rung (1/5, was 1/4) and off the z.ai plan bucket, both of which are
+# windowed and were measured burning out mid-week.
+# Default OpenRouter routing, no extra params - see reasoning-pool for why.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-openrouter-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: openrouter/z-ai/glm-5.3-flash
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.05e-07
+      output_cost_per_token: 3.4e-07
+      cache_read_input_token_cost: 2e-08
