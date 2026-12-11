@@ -15,8 +15,8 @@ writes when the value differs, so it stays quiet):
 |---|-------|---------|------------|
 | 1 | CPU frequency governor | `schedutil` | all CPUs |
 | 1 | AMD CPPC EPP (`energy_performance_preference`) | `balance_power` | all CPUs (only if the file exists, i.e. `amd_pstate` in EPP mode) |
-| 2 | PCIe link ASPM (`link/aspm`) | `powersave` | every non-GPU PCI device (NVMe, Mellanox NIC, USB) |
-| 3 | PCI runtime power management (`power/control`) | `auto` | every non-GPU PCI device |
+| 2 | PCIe link ASPM (`link/aspm`) | `powersave` | every non-GPU, non-USB PCI device (NVMe, Mellanox NIC) |
+| 3 | PCI runtime power management (`power/control`) | `auto` | every non-GPU, non-USB PCI device |
 
 It mounts the host `/sys` read-write at `/host/sys` (the `hostPath` pattern used
 by the other privileged node DaemonSets in this repo, though those mount it
@@ -28,6 +28,11 @@ always-resident `imgtagger` model, so a live CUDA context is present at all
 times — putting it into runtime-PM could evict the model, and its PCIe link is
 continuously active, so lowering its ASPM buys nothing. The GPU is left
 entirely to the existing `nvidia-power-limit` DaemonSet (350 W cap).
+
+**Also deliberately skipped:** USB/xHCI controllers (class `0x0c03`) — the boot
+enumeration failure tracks the platform hangs.
+
+docs: outline Homelab/home-ops-agent-docs/node-power-tuner
 
 No kernel arguments and no Talos re-image are required: everything is a
 runtime sysfs write, so the change takes effect the moment the pod starts
@@ -80,3 +85,4 @@ Important: stopping the loop does **not** restore stock settings — the `/sys` 
 it wrote (governor, EPP, PCIe ASPM, PCI runtime-PM) **persist** on the node until the
 next reboot, or until you explicitly re-write the stock values. Deleting the
 DaemonSet therefore only *stops future changes*; it is not itself a restore.
+The per-lever revert commands are on the Outline page linked above.

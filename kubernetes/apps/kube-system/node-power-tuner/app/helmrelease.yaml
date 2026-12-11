@@ -39,6 +39,8 @@ spec:
                 # model (a live CUDA context), so it must NOT be put into runtime
                 # PM and its busy PCIe link is left at the default ASPM.
                 NVIDIA_VENDOR=0x10de
+                # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
+                # xHCI (0x0c03) skipped: its boot enum failure tracks the platform hangs.
                 apply_once(){
                   # (1) CPU: governor -> schedutil, EPP -> balance_power (AMD amd_pstate)
                   for c in "$SYS"/devices/system/cpu/cpu[0-9]*; do
@@ -60,6 +62,10 @@ spec:
                     [ -d "$d" ] || continue
                     dev=$(basename "$d")
                     [ "$(cat "$d/vendor" 2>/dev/null || true)" = "$NVIDIA_VENDOR" ] && continue
+                    # Skip USB/xHCI controllers (class 0x0c, subclass 0x03) — see above.
+                    case "$(cat "$d/class" 2>/dev/null || true)" in
+                      0x0c03*) continue ;;
+                    esac
                     p="$d/power/control"
                     if [ -f "$p" ] && [ -w "$p" ]; then
                       cur=$(cat "$p" 2>/dev/null || true)
@@ -72,7 +78,7 @@ spec:
                     fi
                   done
                 }
-                log "starting; re-asserting every 30s; NVIDIA GPU skipped for runtime-PM/ASPM"
+                log "starting; re-asserting every 30s; skipping NVIDIA GPU and USB/xHCI controllers"
                 while :; do
                   apply_once
                   sleep 30
