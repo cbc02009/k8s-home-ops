@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: mikrotik
 spec:
-  image: ghcr.io/alikarami/mikromcp:1.18.0
+  image: ghcr.io/alikarami/mikromcp:1.21.0
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
