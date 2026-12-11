@@ -11,7 +11,7 @@ spec:
   # binary at startup. To bump: release tag + the matching SHA256 from the
   # release's checksums file.
   # docs: outline Homelab/home-ops-agent-docs/toolhive
-  image: docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
+  image: docker.io/curlimages/curl:8.24.0@sha256:7e4453d5b75226300a567e6b7b865d8c0da503d1550bbf5cd57849d69c8d9d4c
   # stdio transport: the server speaks MCP over stdin/stdout and is bridged to
   # streamable-http by the ToolHive proxy -- the same shape as arr-mcp.
   transport: stdio
