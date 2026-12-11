@@ -65,7 +65,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/qbt-history
-              tag: 1.0.0@sha256:4971f616cdb16a249afa623860086856b9e41e11d2c9b34ec6c08cde7b6b417c
+              tag: 1.0.0@sha256:1c49963840e0e3a38fe9d5f610df64e9bdb53ce124c7766d0c4fd3f5a0a1a8a2
             env:
               TZ: America/New_York
               PYTHONDONTWRITEBYTECODE: "1"
