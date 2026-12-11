@@ -16,6 +16,9 @@ spec:
     limits:
       memory: 128Mi
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       containers:
         - name: mcp

@@ -23,6 +23,9 @@ spec:
       cpu: 500m
       memory: 1.5Gi
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       volumes:
         # Writable emptyDir for the hardened container's HOME/dotfile lookups

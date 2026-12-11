@@ -9,6 +9,9 @@ spec:
   proxyPort: 8080
   mcpPort: 8080
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       volumes:
         - name: tmp

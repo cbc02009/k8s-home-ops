@@ -8,6 +8,10 @@ spec:
   image: ghcr.io/sirkirby/unifi-network-mcp:0.53.2@sha256:9602e92d88be801e7de18e5207c8031e62c79bb5b79045e52b5c89c992519d52
   transport: streamable-http
   mcpPort: 3000
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
   groupRef:
     name: mcp-tools-ops
   env:
