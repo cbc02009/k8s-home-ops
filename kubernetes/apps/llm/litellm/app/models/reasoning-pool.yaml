@@ -7,9 +7,11 @@
 # HOLD (through 2026-12-17 13:15Z): every Go rung is TEMP-REMOVED - with the plan
 # window dry, any surviving Go rung would silently become the lane's whole model.
 # Order 1 is the Z.AI plan rung; order 3 is the paygo wallet.
+# OR rails: order 2 = glm-5.3-flash, order 4 = glm-5.3 NON-flash - paid per-token, cannot 429 the lane dry; default routing, no provider pin, no extra params.
 # RESTORE: re-add the five rung docs verbatim from git history + regen the rung
 # graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -78,3 +80,67 @@ spec:
       input_cost_per_token: 1.4e-06
       output_cost_per_token: 4.4e-06
       cache_read_input_token_cost: 2.6e-07
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 2 (w1, mp2): restore rail for the removed Go glm-5.3-flash rung - default OpenRouter routing (prices in measured cache-hit), no extra_body (litellm's map_openai_params rebuilds it), cost fields are model-level fallback not the meter.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: reasoning-pool-openrouter-glm-5.3-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: reasoning-pool
+  proxyRef: litellm
+  params:
+    model: openrouter/z-ai/glm-5.3-flash
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      order: 2
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.05e-07
+      output_cost_per_token: 3.4e-07
+      cache_read_input_token_cost: 2e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 4 (w1, mp1): glm-5.3 NON-flash for the hardest tier, last before the global chain; fp4-quantized cheapest endpoint, cache-read ~= input - hard low-reuse turns, not bulk.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: reasoning-pool-openrouter-glm-5.3
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: reasoning-pool
+  proxyRef: litellm
+  params:
+    model: openrouter/z-ai/glm-5.3
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      order: 4
+      weight: 1
+      max_parallel_requests: 1
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 943718
+    supportsFunctionCalling: true
+    supportsVision: false
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 6.97e-08
+      output_cost_per_token: 1.4e-06
+      cache_read_input_token_cost: 6.89e-08
