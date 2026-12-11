@@ -29,14 +29,10 @@ times — putting it into runtime-PM could evict the model, and its PCIe link is
 continuously active, so lowering its ASPM buys nothing. The GPU is left
 entirely to the existing `nvidia-power-limit` DaemonSet (350 W cap).
 
-**Also deliberately skipped:** USB/xHCI controllers (PCI class `0x0c03` —
-`0000:02:00.0` and `0000:08:00.3` on mayne). A device on this box fails USB
-enumeration on every boot (`usb 3-4.3: device not accepting address, error
--62`), and runtime-PM on its parent controller is a plausible aggravator for the
-platform-level hangs that take the node offline. The savings on these two
-controllers are a few watts; the stability is worth more. Note that other
-`0x0c` devices (e.g. SMBus, `0x0c05`) are still tuned — the guard matches the
-`0x0c03` subclass only.
+**Also deliberately skipped:** USB/xHCI controllers (class `0x0c03`) — the boot
+enumeration failure tracks the platform hangs.
+
+docs: outline Homelab/home-ops-agent-docs/node-power-tuner
 
 No kernel arguments and no Talos re-image are required: everything is a
 runtime sysfs write, so the change takes effect the moment the pod starts
@@ -89,14 +85,4 @@ Important: stopping the loop does **not** restore stock settings — the `/sys` 
 it wrote (governor, EPP, PCIe ASPM, PCI runtime-PM) **persist** on the node until the
 next reboot, or until you explicitly re-write the stock values. Deleting the
 DaemonSet therefore only *stops future changes*; it is not itself a restore.
-
-The same applies to the USB/xHCI exclusion above: the guard stops the loop from
-re-asserting `auto` on those controllers, but any `auto` written by an earlier
-revision stays in effect until the node reboots. To revert them without a reboot:
-
-```bash
-# from a privileged pod with /sys mounted rw, on mayne:
-for d in /host/sys/bus/pci/devices/*; do
-  case "$(cat "$d/class" 2>/dev/null)" in 0x0c03*) echo on > "$d/power/control" ;; esac
-done
-```
+The per-lever revert commands are on the Outline page linked above.
