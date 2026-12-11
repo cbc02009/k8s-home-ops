@@ -7,13 +7,11 @@
 # HOLD (through 2026-12-17 13:15Z): every Go rung is TEMP-REMOVED - with the plan
 # window dry, any surviving Go rung would silently become the lane's whole model.
 # Order 1 is the Z.AI plan rung; order 3 is the paygo wallet.
-# OPENROUTER (2026-12-11): order 2 is glm-5.3-flash and order 4 is glm-5.3
-# NON-flash over OpenRouter - paid per-token restore rails that cannot 429 the
-# lane dry the way the removed Go rungs did. Default OpenRouter routing; no
-# provider pin and no extra params (see the rung docs for why).
+# OR rails: order 2 = glm-5.3-flash, order 4 = glm-5.3 NON-flash - paid per-token, cannot 429 the lane dry; default routing, no provider pin, no extra params.
 # RESTORE: re-add the five rung docs verbatim from git history + regen the rung
 # graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
@@ -85,17 +83,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w1, mp2): the RESTORE rail for the removed Go glm-5.3-flash rung -
-# same model, paid per-token instead of plan-windowed, so it cannot 429 the
-# lane dry. OpenRouter DEFAULT routing (no provider pin, no extra_body): it
-# scores providers on EFFECTIVE price, which already prices in each provider's
-# measured cache-hit rate - the axis ~89% of this lane rides.
-# NO extra params ship here: litellm's OpenRouter map_openai_params rebuilds
-# extra_body from scratch (transforms/models/route only), so a deployment-level
-# extra_body would be clobbered. Pin a provider only after a live probe.
-# Cost fields are the OpenRouter MODEL-level price (cheapest published
-# endpoint); OpenRouter reports real per-call cost in the response and litellm
-# prefers that, so these are a fallback, not the meter.
+# Order 2 (w1, mp2): restore rail for the removed Go glm-5.3-flash rung - default OpenRouter routing (prices in measured cache-hit), no extra_body (litellm's map_openai_params rebuilds it), cost fields are model-level fallback not the meter.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -127,12 +115,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 4 (w1, mp1): glm-5.3 NON-flash over OpenRouter - the strong model for
-# the hardest tier, last before the global chain. Cheapest published endpoint
-# is ~20x under the z.ai paygo list on input (0.0697 vs 1.40 /1M), but that
-# endpoint is fp4-quantized; default routing may land on a dearer, less
-# quantized provider. Cache-read is NOT cheap here (0.0689 ~ input), unlike
-# the flash rail - this rung is for hard, low-reuse turns, not bulk.
+# Order 4 (w1, mp1): glm-5.3 NON-flash for the hardest tier, last before the global chain; fp4-quantized cheapest endpoint, cache-read ~= input - hard low-reuse turns, not bulk.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
