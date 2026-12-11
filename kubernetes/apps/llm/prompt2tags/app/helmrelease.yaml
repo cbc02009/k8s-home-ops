@@ -36,12 +36,16 @@ spec:
               # Baked by idea-forge/container-images from the prompt2tags
               # commit below; bump = VERSION commit there. Entry point is
               # python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
+              # v2.11.0: /civitai returns the resources an image was made
+              # with (checkpoint + LoRAs, weights, download links) and the
+              # UI opens a read-only settings review box for them; the seed
+              # is off by default and never reaches a SwarmUI send.
               # v2.10.0: negative tags as a persisted input - excluded from
               # reverse-mode prose and sent to SwarmUI as `negativeprompt`.
               # v2.9.8: /gpu-status reads the tagger's residency from the isvc
               # instead of probing it (a probe was ModelPool demand and kept
               # the card forever).
-              tag: 2.10.0@sha256:26915b07927d1348b6680f0f38f520d61e60ec9a81493f12bbf7c195a676304e
+              tag: 2.11.0@sha256:67fd2a027b1c440189ff70b8a95cfed86ddd0ddbe75427ad3bcc3867ee0e1e70
             # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY;
             # reached through the envoy-internal route below. The pod's own
             # serviceAccount token (rbac.yaml) is what gpuscale uses to wake
