@@ -10,6 +10,8 @@ spec:
     name: kube-state-metrics
   interval: 30m
   values:
+    podAnnotations:
+      reloader.stakater.com/auto: "true"
     fullnameOverride: kube-state-metrics
     prometheus:
       monitor:

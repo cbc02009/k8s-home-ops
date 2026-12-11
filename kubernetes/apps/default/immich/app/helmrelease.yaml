@@ -19,7 +19,7 @@ spec:
       server:
         strategy: RollingUpdate
         annotations:
-          secret.reloader.stakater.com/reload: &secret immich-secret
+          reloader.stakater.com/auto: "true"
         initContainers:
           01-init-db:
             image:
@@ -28,7 +28,7 @@ spec:
               pullPolicy: IfNotPresent
             envFrom:
               - secretRef:
-                  name: *secret
+                  name: &secret immich-secret
         pod:
           securityContext:
             runAsUser: 2000
@@ -78,7 +78,7 @@ spec:
       microservices:
         strategy: RollingUpdate
         annotations:
-          secret.reloader.stakater.com/reload: *secret
+          reloader.stakater.com/auto: "true"
         pod:
           securityContext:
             runAsUser: 2000
@@ -114,6 +114,8 @@ spec:
                 memory: 1.75Gi
       machine-learning:
         strategy: RollingUpdate
+        annotations:
+          reloader.stakater.com/auto: "true"
         pod:
           enableServiceLinks: false
           securityContext:

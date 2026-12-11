@@ -13,8 +13,7 @@ spec:
     controllers:
       gatus:
         annotations:
-          secret.reloader.stakater.com/reload: &secret gatus-secret
-          configmap.reloader.stakater.com/reload: &configmap gatus-configmap
+          reloader.stakater.com/auto: "true"
         initContainers:
           init-db:
             image:
@@ -22,7 +21,7 @@ spec:
               tag: 19.0@sha256:b49e2f1f373d932ab41614633ac89fa506e5d21bb13cc18d9c96ca026e51f502
             envFrom: &envfrom
               - secretRef:
-                  name: *secret
+                  name: &secret gatus-secret
           gatus-sidecar:
             image:
               repository: ghcr.io/home-operations/gatus-sidecar
@@ -140,7 +139,7 @@ spec:
         type: emptyDir
       config-file:
         type: configMap
-        name: *configmap
+        name: &configmap gatus-configmap
         globalMounts:
           - path: /config/config.yaml
             subPath: config.yaml
