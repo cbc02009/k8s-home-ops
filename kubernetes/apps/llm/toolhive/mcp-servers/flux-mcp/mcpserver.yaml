@@ -19,6 +19,9 @@ spec:
       memory: 128Mi
   serviceAccount: flux-mcp
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       containers:
         - name: mcp

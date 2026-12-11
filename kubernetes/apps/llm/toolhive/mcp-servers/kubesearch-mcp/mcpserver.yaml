@@ -30,6 +30,9 @@ spec:
     - name: KUBESEARCH_POOL_SIZE
       value: "5"
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       # The server clones and greps public Git repositories on demand; it does
       # not talk to the Kubernetes API, so no service account token is mounted.

@@ -37,6 +37,9 @@ spec:
       cpu: 200m
       memory: 128Mi
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       volumes:
         - name: tmp

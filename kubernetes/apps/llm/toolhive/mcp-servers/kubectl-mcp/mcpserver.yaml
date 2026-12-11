@@ -19,6 +19,9 @@ spec:
       memory: 1.5Gi
   serviceAccount: kubectl-mcp-readonly
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       volumes:
         # The operator sets readOnlyRootFilesystem + runAsUser 1000, but the image's
