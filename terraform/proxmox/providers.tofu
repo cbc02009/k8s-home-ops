@@ -1,23 +1,13 @@
-# Provider + credentials.
-#
-# Two-token / credential model (mirrors the Proxmox MCP plan in the design doc):
-#   - the API token is created manually on the host first:
-#       pveum user add terraform@pve --comment "opentofu"
-#       pveum acl modify / -user terraform@pve -role PVEVMAdmin
-#       pveum acl modify /sdn -user terraform@pve -role PVEAuditor  # bridge reads
-#       pveum user token add terraform@pve tofu --privsep 1
-#   - PCI hardware mappings + hostpci-by-ID are root@pam-only: the provider mints
-#     short-lived root tickets over SSH instead of storing a root password.
-#     Requires a sudoers entry for the SSH user (bpg provider docs, "ssh user").
+# docs: outline Homelab/home-ops-agent-docs/proxmox-opentofu
 provider "proxmox" {
-  endpoint  = var.pve_endpoint # https://10.0.2.9:8006 - use the IP; node cert names the IP
-  api_token = var.pve_api_token
-  insecure  = true # self-signed node cert
+  endpoint  = var.pve_endpoint  # IP, not hostname: the node cert names the IP
+  api_token = var.pve_api_token # token id terraform@pve!tofu
+  insecure  = true              # self-signed node cert
 
   ssh {
-    agent       = true # mahoro-ai deploy key / user agent holds the host key
+    agent       = true
     username    = "root"
-    root_ticket = true
+    root_ticket = true # PCI mappings + hostpci-by-ID are root@pam-only
   }
 }
 
@@ -48,19 +38,17 @@ variable "pve_gateway" {
   default = "10.0.2.1"
 }
 
-# IP conservation (design doc): these are RESERVED and must never be assigned
-# to any new PVE VM or the host itself.
 locals {
   reserved_ips = {
-    truenas_mgmt   = "10.0.2.4"          # TrueNAS mgmt (VLAN 20) - NFS clients pin this
-    nas_ops_jade   = "192.168.5.17"      # jade - home-ops Cilium eBGP peer (bgp.conf)
+    truenas_mgmt   = "10.0.2.4"          # NFS clients pin this
+    nas_ops_jade   = "192.168.5.17"      # home-ops Cilium eBGP peer (bgp.conf)
     cilium_lb_pool = "10.0.2.151-160"    # home-ops Cilium LB pool
-    docker_ipvlan  = "192.168.5.128-254" # docker ipvlan range, traefik fixed .250
+    docker_ipvlan  = "192.168.5.128-254" # traefik fixed .250
     home_ops_nodes = "10.0.2.10-13"      # uiharu/miri/sakura/mayne
   }
 
-  # New assignments proposed in the design doc (outside all reserved ranges).
-  pve_mgmt_addr = "10.0.2.9/24" # PVE host mgmt (VLAN 20, untagged native)
+  # new assignments; must stay outside every reserved range above
+  pve_mgmt_addr = "10.0.2.9/24" # PVE host mgmt, untagged native VLAN 20
   truenas_v60   = "192.168.5.6"
   docker_v60    = "192.168.5.5"
   docker_v20    = "10.0.2.5"

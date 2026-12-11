@@ -1,14 +1,7 @@
-# Docker/doco-cd VM (Debian cloud image). Hosts the doco-cd-managed compose
-# stacks; Forgejo data stays on smoltank NFS mounts, NOT on this VM disk.
-#
-# Post-provision (manual, per design doc):
-#   - NFS mounts of smoltank at the same /mnt/smoltank/apps/... paths
-#   - place the 1Password token at /mnt/smoltank/apps/doco-cd/secrets/1pw_token
-#   - deploy 00-doco-cd by hand (`docker compose up -d`) - it cannot manage itself
-#   - compose ipvlan `parent:` change in docker/truenas/01-traefik lands as a
-#     repo PR pointing at this VM's VLAN 60 interface (eth0 below)
+# docs: outline Homelab/home-ops-agent-docs/proxmox-opentofu
+# doco-cd host; Forgejo data stays on smoltank NFS, never on this VM disk.
 resource "proxmox_download_file" "debian" {
-  content_type = "import" # qcow2 disk image; verify= false not needed (https)
+  content_type = "import" # qcow2 disk image
   datastore_id = "local"
   node_name    = var.pve_node
   url          = "https://cloud.debian.org/images/cloud/bookworm/latest/debian-12-generic-amd64.qcow2"

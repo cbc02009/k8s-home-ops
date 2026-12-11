@@ -1,7 +1,5 @@
-# VLAN-aware trunk bridge. The PVE installer creates vmbr0 (non-VLAN-aware,
-# untagged mgmt) by hand - import it BEFORE the first apply or OpenTofu will
-# fight the hand-built bridge:
-#   tofu import proxmox_network_linux_bridge.vmbr0 <node>:vmbr0
+# docs: outline Homelab/home-ops-agent-docs/proxmox-opentofu
+# vmbr0 is hand-created by the PVE installer - import it before the first apply.
 resource "proxmox_network_linux_bridge" "vmbr0" {
   node_name  = var.pve_node
   name       = "vmbr0"
