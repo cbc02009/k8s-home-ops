@@ -1,4 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 # COMPLEX lane for the auto router (bulk multi-step / coding work; REASONING
 # uses reasoning-pool, see auto.yaml). Cloud-only since 2026-11-25 (the
 # local 27B rung was removed - a SwarmUI-held GPU stalled its draws; the 27B
@@ -8,8 +9,7 @@
 #     burn, ~$0.67/1M effective out) + zai/glm-5.3-flash (w2, mp4; the
 #     Coding Plan's cheap drain rung, 0.4x off-peak credit consumption,
 #     paired so the Z.AI window is never the lane's only cloud cover) +
-#     deepseek-v4.1-flash (w1, mp2; the #6341 equal-weight bridge,
-#     RESTORED 2026-12-08: the #6358 removal went out unintentionally).
+#     deepseek-v4.1-flash (w1, mp2): the equal-weight bridge.
 #     Either subscription's window drying 429s its rung, cools it 300s,
 #     and the partners carry on.
 #   Order 2 - muse-spark-1.3-contributor (w2, mp2) + mimo-v2.6-flash (w2,
@@ -57,18 +57,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (2026-12-05, w1 = glm-flash's weight, PR #6341): the equal-weight
-# bridge. Evidence (2026-12-05 cycle, seed 4224, 32k out-budget, DEFAULT
-# thinking): registry 0.857 vs glm-flash 0.357 (12-03, same harness) at
-# code 1.00 both; BenchLM third-party agrees in direction (70.3/77.6 vs
-# 57.8/61.3 overall/coding, non-overlapping intervals). reasoning_effort
-# deliberately NOT pinned (cheap-pool's deepseek rung pins none): the
-# benched quality was measured with default thinking; effort:none would
-# invalidate the evidence. Cost: effective $0.36/$1.44/$0.072 per 1M at
-# 1.20x - at a quarter of order-1 draws, ~+$5/mo allowance vs ~+$19/mo for
-# a full takeover. mp 2 matches the model's other production rungs.
-# Restored 2026-12-08 (revert of #6358): the TEMP removal went out
-# unintentionally; this doc is #6341's, verbatim.
+# Order 1 (w1 = glm-flash's weight): equal-weight bridge chosen on measured registry quality; default thinking (effort NOT pinned - effort:none would invalidate the evidence); mp 2 like its other production rungs.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

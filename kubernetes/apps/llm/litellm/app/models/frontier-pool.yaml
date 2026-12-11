@@ -1,12 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Frontier lane: the Go flagship models, 1M context and $15/mo allowance
-# each. Use sparingly; max_parallel is kept at 1 to ration them.
-#
-# 2026-12-06 bench-cycle promotion: qwen4-max takes order 1 (0.893 reg /
-# 1.00 code, p50 33.2s - the fastest lane of the cycle - vs the incumbent
-# qwen3.8-max's 0.786 on record at p50 381s); qwen3.8-max is demoted to
-# order 2 as the paid fallback (order change only, rung otherwise intact).
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
+# Frontier lane: Go flagship models, 1M context, rationed at mpr 1; qwen4-max is order 1 (best score + fastest lane of the 2026-12-06 cycle), qwen3.8-max order 2 paid fallback.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -64,10 +59,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order-1 primary (2026-12-06 bench-cycle promotion): 0.893 reg / 1.00 code,
-# p50 33.2s (fastest lane of the cycle) vs incumbent qwen3.8-max's 0.786 on
-# record at p50 381s. Effective $6.00/$18.00, cache $0.30 (cheaper per cached
-# token than the incumbent's $1.00). Rationed like its peers (mpr 1).
+# Order-1 primary: fastest lane of the 2026-12-06 cycle (1.00 code); cache-read $0.30/1M, cheaper than the order-2 incumbent - rationed (mpr 1).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
