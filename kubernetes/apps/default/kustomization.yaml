@@ -21,7 +21,6 @@ resources:
   # - ./opencloud/ks.yaml
   # - ./paperless/ks.yaml
   - ./plex/ks.yaml
-  # - ./plex2/ks.yaml
   - ./prowlarr/ks.yaml
   - ./qbittorrent/ks.yaml
   - ./radarr/ks.yaml
