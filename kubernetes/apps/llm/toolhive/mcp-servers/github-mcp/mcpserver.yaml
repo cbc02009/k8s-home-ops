@@ -27,5 +27,9 @@ spec:
     limits:
       cpu: 200m
       memory: 256Mi
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
   groupRef:
     name: mcp-tools-dev

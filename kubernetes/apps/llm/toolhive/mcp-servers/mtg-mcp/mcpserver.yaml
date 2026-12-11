@@ -39,6 +39,9 @@ spec:
       cpu: 500m
       memory: 128Mi
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       # The server only talks to the public Scryfall and EDHREC APIs, so no
       # service account token is mounted.

@@ -49,6 +49,9 @@ spec:
       cpu: 500m
       memory: 256Mi
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       # The operator hardens the container with readOnlyRootFilesystem and
       # runAsUser 1000, so the image root filesystem is not writable and pip

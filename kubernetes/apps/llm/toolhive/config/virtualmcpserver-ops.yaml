@@ -28,6 +28,9 @@ spec:
   outgoingAuth:
     source: discovered
   podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
     spec:
       containers:
         - name: vmcp
