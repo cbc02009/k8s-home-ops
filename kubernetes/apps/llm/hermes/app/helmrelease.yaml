@@ -203,8 +203,11 @@ spec:
                   secretKeyRef:
                     name: hermes-dashboard
                     key: HERMES_DASHBOARD_OIDC_CLIENT_ID
-              HERMES_DASHBOARD_OIDC_ISSUER: https://auth.ctec.run/application/o/hermes/
-              DISCORD_FREE_RESPONSE_AUTO_THREAD: "true"
+              HERMES_DASHBOARD_OIDC_ISSUER:
+                valueFrom:
+                  secretKeyRef:
+                    name: hermes-dashboard
+                    key: HERMES_DASHBOARD_OIDC_ISSUER
             envFrom:
               - secretRef:
                   name: hermes
