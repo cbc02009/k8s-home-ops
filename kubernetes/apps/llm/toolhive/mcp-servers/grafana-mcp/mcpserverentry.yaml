@@ -4,7 +4,7 @@ metadata:
   name: grafana
   namespace: llm
 spec:
-  image: docker.io/grafana/mcp-grafana:2.5.0
+  image: docker.io/grafana/mcp-grafana:2.8.0
   transport: streamable-http
   mcpPort: 8000
   proxyPort: 8080
