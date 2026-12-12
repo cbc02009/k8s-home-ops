@@ -29,8 +29,8 @@ times — putting it into runtime-PM could evict the model, and its PCIe link is
 continuously active, so lowering its ASPM buys nothing. The GPU is left
 entirely to the existing `nvidia-power-limit` DaemonSet (350 W cap).
 
-**Also deliberately skipped:** USB/xHCI controllers (class `0x0c03`) — the boot
-enumeration failure tracks the platform hangs.
+**Also deliberately skipped:** USB/xHCI controllers (class `0x0c03`) — runtime-PM
+on a controller with a flaky downstream device is a risk; a few watts isn't worth it.
 
 docs: outline Homelab/home-ops-agent-docs/node-power-tuner
 
