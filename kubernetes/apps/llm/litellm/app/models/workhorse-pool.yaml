@@ -49,27 +49,8 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1, mp2): zai/glm-5.3-flash via the NORMAL z.ai API - the prepaid
-# usage-bundle wallet (zai_paygo_api_key), 20M tokens expiring ~2027-03-08,
-# debited blended (the cost block is list-price accounting only). flash on the
-# normal API is production-proven (cheap-pool's identical deployment has served
-# 200s); the NON-flash twin on this base is what the reasoning-pool wallet rung
-# uses, so the model choice follows the per-pool twin, not the base.
-#
-# Window gate (live-verified 2026-12-10, re-confirmed 2026-12-12 00:14 UTC via
-# quota/limit + proxy counters): the wallet shares the plan's ACCOUNT-WIDE
-# weekly window - with the plan window at 100% (10001/10000, reset
-# 2026-12-13 23:47 UTC) this rung 429s with zero successes alongside it. Until
-# that reset it draws nothing; it is NOT an interim quality rail. It exists to
-# drain the prepaid pack (use-it-before-expiry, ~Mar 2027) and as in-family
-# redundancy for the plan twin; cheap-pool's wallet rung draws the SAME pack,
-# so the two rungs share one 20M budget - workhorse at w1 of 5 is ~20% of this
-# lane's order-1 picks, and the pack drains in days at bulk-lane volume.
-# Self-limiting: pack exhaustion 402s -> 300s cooldown -> the plan twin and the
-# global chain carry the lane. REMOVE by 2027-03-01 or within days of the pack
-# draining, restoring the plan twin's implicit weight 1 in the same PR.
-# Re-read the realized share from Prometheus after a few days - nominal weight
-# share ran ~10x above realized on cheap-pool order 1 (w1 realized 0.1%).
+# Order 1 (w1, mp2): zai/glm-5.3-flash on the NORMAL z.ai API - the prepaid usage-bundle wallet; it shares the plan's account-wide weekly window, so it drains the pack before its ~2027-03-08 expiry rather than bridging a dry window.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
