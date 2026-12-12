@@ -20,10 +20,15 @@ cycle logs, alert design, boot-wiring rationale, incident narratives — live in
 
 `docs: outline Homelab/home-ops-agent-docs`
 
-Keep manifest comments to what an editor needs at the edit site: an invariant, a failure
-mode, or the one-line reason a non-obvious value is what it is. Anything longer goes on a
-page there, linked back with that pointer. The full split (including which commented-out
-blocks must be deleted rather than moved) is on `.../home-ops-agent-docs/repo-comment-policy`.
+Comments answer *why*, never *what* or *how*. Keep them sparse, one line each, and only
+for code that is actually present: the reason a non-obvious value is what it is, or the
+failure mode a future editor would otherwise rediscover. Never restate what the line below
+already says — a trailing `# <what this var is>` is noise — and never document an absence
+(the key that deliberately isn't there needs no comment). Organizing headers that group a
+long list are the one exception, because they make the file more readable rather than
+describing code. Anything longer goes on a page there, linked back with that pointer. The
+full split (including which commented-out blocks must be deleted rather than moved) is on
+`.../home-ops-agent-docs/repo-comment-policy`.
 
 ## Rules that always apply
 
@@ -36,6 +41,18 @@ blocks must be deleted rather than moved) is on `.../home-ops-agent-docs/repo-co
   and resource names stable when refactoring.
 - Secrets only in `*.sops.yaml` / `*.sops.env` / ExternalSecret `op://` references. Never
   commit `kubeconfig`, `talosconfig`, terraform state, `talos/output/`, or age keys.
+- **ExternalSecret env vars belong in `target.template.data`.** Template the var there
+  under the name the workload actually reads, and let `data:`/`dataFrom:` carry only the
+  raw fetches the template renders (`secretKey` + `remoteRef`) or whole-item extracts —
+  never a bare env var that could have been templated. Once a Secret grows past a handful
+  of vars, group them with one-line header comments so the file stays scannable
+  (`# --- Usage-reader keys ---`, `# --- Discord bot ---`, `# Database`). Those headers are
+  the sanctioned comment form here; an individual key earns a comment only for a
+  non-obvious *why*, never to restate its value. Group
+  rationale longer than a line goes on the page under `.../home-ops-agent-docs`, pointed
+  at with one `# docs: outline Homelab/home-ops-agent-docs/<page>` line — never a
+  multi-line paragraph above a key, group, or block. Reference:
+  `kubernetes/apps/llm/hermes/app/externalsecret.yaml`.
 - Validate `kubernetes/**` before pushing (the same commands CI runs):
   ```bash
   flate test all --path kubernetes/flux/cluster --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml
