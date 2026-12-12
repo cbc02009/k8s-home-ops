@@ -101,6 +101,10 @@ spec:
       order: 2
       weight: 1
       max_parallel_requests: 2
+      extra_body:
+        provider:
+          order: ["pareto-inference/nvfp4", "darkbloom/fp4", "relace/fp4"]
+          allow_fallbacks: true
   info:
     mode: chat
     maxInputTokens: 1048576
@@ -133,6 +137,10 @@ spec:
       order: 4
       weight: 1
       max_parallel_requests: 1
+      extra_body:
+        provider:
+          order: ["wafer/us", "relace/fp4"]
+          allow_fallbacks: true
   info:
     mode: chat
     maxInputTokens: 1048576
