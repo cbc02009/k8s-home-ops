@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
-# Rehearsal for the PG18 -> 19 upgrade: bootstrapped from the live `postgres`
-# archive, then bumped to 19.0 to trigger the in-place `pg_upgrade`.
+# docs: outline Homelab/home-ops-agent-docs/pg18-to-19
+# Phase-1 rehearsal: restore the live archive at 18.7, then bump to 19 in place.
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:
@@ -17,8 +17,7 @@ spec:
       isWALArchiver: true
       name: barman-cloud.cloudnative-pg.io
       parameters:
-        # Own serverName: the upgrade resets the timeline, and the live
-        # `postgres` archive must not receive this cluster's WAL.
+        # Own serverName: the upgrade resets the timeline; the live archive must never get this WAL.
         barmanObjectName: garage
         serverName: postgres-pg19-test
   postgresql:
