@@ -4,10 +4,11 @@
 # OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and
 # track allowance burn; they are not extra charge. `order` rations the $15-20
 # models last.
-# HOLD (through 2026-12-17 13:15Z): the only rung is the Z.AI Coding Plan twin;
-# minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED, and the user approved
-# training-terms use on this pool FOR THE HOLD WINDOW ONLY - so the standing
-# "everything here is no-training" rule does not hold until the revert.
+# HOLD (through 2026-12-17 13:15Z): order 1 is the Z.AI Coding Plan twin plus
+# the prepaid wallet rung; minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED,
+# and the user approved training-terms use on this pool FOR THE HOLD WINDOW
+# ONLY - so the standing "everything here is no-training" rule does not hold
+# until the revert.
 # sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that
 # send a stable x-session-id get the better prompt-cache behaviour.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
@@ -17,8 +18,8 @@
 # HOLD rung: the Z.AI Coding Plan twin of glm-5.3-flash - same model id on the
 # flat plan rail, no Go allowance spent. While the plan window is dry this 429s
 # and the lane falls to the global chain (cheap-pool: beam $0, deepseek cash).
-# RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name) and re-add
-# gpt-6-luna.
+# RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name, the
+# explicit weight added by the wallet rung) and re-add gpt-6-luna.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -32,7 +33,39 @@ spec:
     apiKey: "os.environ/ZAI_API_KEY"
     additional:
       order: 1
+      weight: 4
       max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 3e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1, mp2): zai/glm-5.3-flash on the NORMAL z.ai API - the prepaid usage-bundle wallet; it shares the plan's account-wide weekly window, so it drains the pack before its ~2027-03-08 expiry rather than bridging a dry window.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: workhorse-pool-zai-paygo-glm-5.3-flash
+spec:
+  modelName: workhorse-pool
+  proxyRef: litellm
+  params:
+    model: zai/glm-5.3-flash
+    apiBase: https://api.z.ai/api/paas/v4
+    apiKey: "os.environ/zai_paygo_api_key"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
   info:
     mode: chat
     maxInputTokens: 1000000
