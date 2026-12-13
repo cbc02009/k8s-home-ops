@@ -1,12 +1,6 @@
 ---
-# One-shot import of the qBittorrent library into qbt-history.
-# The Job name tracks the image tag AND short digest on purpose: a Job pod
-# template is immutable, so a new image needs a new name, and renaming prunes
-# the old Job - that is the whole re-import workflow. Tag alone is not enough:
-# a corrected digest under the same tag collides (that broke #6455). Identity
-# moved to infohash (d2a6910) because 21 rows share a name with different
-# infohashes and the old UNIQUE (gid, torrent_name) key rejected them;
-# /import is ON CONFLICT DO NOTHING.
+# Job pod templates are immutable: the name tracks <tag>-<short-digest>, since tag alone collides (#6455).
+# docs: outline Homelab/k8s-home-ops/Agents/qbt-history
 apiVersion: batch/v1
 kind: Job
 metadata:
