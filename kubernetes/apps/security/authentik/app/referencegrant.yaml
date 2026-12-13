@@ -16,8 +16,7 @@ spec:
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy
       namespace: selfhosted
-    # manavault (default) routes /outpost.goauthentik.io to the outpost via an
-    # HTTPRoute backendRef, not only via the ext_authz SecurityPolicy
+    # manavault (default) reaches the outpost via HTTPRoute backendRef, not just ext_authz SecurityPolicy
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       namespace: default
