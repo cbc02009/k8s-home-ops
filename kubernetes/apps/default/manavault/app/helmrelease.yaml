@@ -49,8 +49,6 @@ spec:
                   timeoutSeconds: 5
                   failureThreshold: 5
               startup:
-                # first boot also schedules the Scryfall bulk-catalog sync; the
-                # server listens before it finishes, so this only covers boot
                 enabled: true
                 custom: true
                 spec:
