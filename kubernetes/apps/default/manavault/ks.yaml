@@ -3,19 +3,30 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app collectorvision
+  name: &app manavault
   namespace: &namespace default
 spec:
-  targetNamespace: *namespace
   commonMetadata:
     labels:
       app.kubernetes.io/name: *app
+  components:
+    - ../../../../components/pvc
+    - ../../../../components/authentik-proxy
+  dependsOn:
+    - name: external-secrets
+      namespace: security
   interval: 30m
-  timeout: 5m
-  path: "./kubernetes/apps/default/collectorvision/app"
+  path: ./kubernetes/apps/default/manavault/app
+  postBuild:
+    substitute:
+      HOSTNAME: manavault.ctec.run
+      APP: *app
+      PVC_CAPACITY: "10Gi"
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
+  targetNamespace: *namespace
+  timeout: 5m
   wait: false

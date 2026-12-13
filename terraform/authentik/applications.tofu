@@ -30,7 +30,7 @@ module "oauth2-Grimmory" {
   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
   client_id          = module.secret_grimmory.fields["oidc_id"]
   # client_secret      = module.secret_grimmory.fields["oidc_secret"]
-  client_type        = "public"
+  client_type = "public"
   redirect_uris = [
     { matching_mode = "strict", url = "https://grimmory.${var.public_domain}/oauth2-callback" },
     { matching_mode = "regex", url = "https://grimmory.${var.public_domain}/*" }
@@ -238,7 +238,7 @@ module "oauth2-opencode" {
   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
   client_id          = module.secret_opencode.fields["oidc_id"]
   client_secret      = module.secret_opencode.fields["oidc_secret"]
-  redirect_uris      = [
+  redirect_uris = [
     "https://opencode.${var.public_domain}/oauth2/callback",
     "https://opencode-code.${var.public_domain}/oauth2/callback",
   ]
@@ -313,4 +313,19 @@ module "oauth2-Shelfmark" {
   client_id          = module.secret_shelfmark.fields["oidc_id"]
   client_secret      = module.secret_shelfmark.fields["oidc_secret"]
   redirect_uris      = ["https://shelfmark.${var.public_domain}/api/auth/oidc/callback"]
+}
+
+module "proxy-manavault" {
+  source = "./modules/proxy_application"
+
+  name               = "ManaVault"
+  slug               = "manavault"
+  domain             = var.public_domain
+  description        = "MTG collection"
+  group              = "Selfhosted"
+  auth_groups        = [authentik_group.users.id]
+  authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
+  invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
+  # static assets and public share links stay unauthenticated at the outpost
+  ignore_paths = "^(/assets/.*|/share/.*|/site\\.webmanifest|/sw\\.js|/favicon\\.ico|/\\.well-known/assetlinks\\.json)$"
 }
