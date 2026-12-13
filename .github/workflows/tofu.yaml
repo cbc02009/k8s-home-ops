@@ -54,8 +54,7 @@ jobs:
         env:
           CHANGED: ${{ needs.filter-changes.outputs.changed-files }}
         run: |
-          # A change to this workflow validates every stack: its own PR touches
-          # no terraform file, so it would otherwise never validate anything.
+          # A change to this workflow validates every stack: its own PR touches no terraform file.
           if jq -e 'any(.[]; . == ".github/workflows/tofu.yaml")' <<< "$CHANGED" > /dev/null; then
             mapfile -t stacks < <(find terraform -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
           else
@@ -95,17 +94,14 @@ jobs:
           unzip -o -q "${RUNNER_TEMP}/tofu_${version}_linux_amd64.zip" tofu -d "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
 
-      # GITHUB_PATH applies from the next step on, so the binary is only
-      # provable on PATH here, not inside the install step.
+      # GITHUB_PATH applies from the next step: tofu is only on PATH here.
       - name: Verify tofu
         run: tofu version
 
       - name: Check formatting
         run: tofu fmt -check -recursive terraform/${{ matrix.stack }}
 
-      # -backend=false: state lives in a pg backend that CI has no credentials
-      # for; -lockfile=readonly: the committed locks are authoritative, so a
-      # provider release must not silently rewrite them during a PR run.
+      # -backend=false: no CI state access. -lockfile=readonly: committed locks are authoritative.
       - name: Init
         working-directory: terraform/${{ matrix.stack }}
         run: tofu init -backend=false -input=false -lockfile=readonly -no-color
