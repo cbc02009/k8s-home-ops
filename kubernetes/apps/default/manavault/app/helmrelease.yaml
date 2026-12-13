@@ -24,6 +24,9 @@ spec:
               MANAVAULT_PUBLIC_HOST: ${HOSTNAME}
               MANAVAULT_SECURE_COOKIES: "true"
               MANAVAULT_TRUST_PROXY_HEADERS: "true"
+              # Authentik forward-auth at the gateway owns login (module proxy-manavault);
+              # built-in password auth is off
+              MANAVAULT_AUTH_DISABLED: "true"
             envFrom:
               - secretRef:
                   name: *app
@@ -88,6 +91,22 @@ spec:
         parentRefs:
           - name: envoy-internal
             namespace: network
+        rules:
+          # Authentik embedded outpost: login redirects and the callback land
+          # here; the outpost allowlists its own paths so the gateway's
+          # ext-auth SecurityPolicy does not loop on them
+          - name: outpost
+            matches:
+              - path:
+                  type: PathPrefix
+                  value: /outpost.goauthentik.io
+            backendRefs:
+              - name: ak-outpost-authentik-embedded-outpost
+                namespace: security
+                port: 9000
+          - name: app
+            backendRefs:
+              - identifier: app
     persistence:
       data:
         existingClaim: *app
