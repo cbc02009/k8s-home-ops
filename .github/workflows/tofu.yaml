@@ -1,0 +1,116 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
+name: Tofu
+
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - terraform/**/*
+      - .github/workflows/tofu.yaml
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+# renovate: datasource=github-releases depName=opentofu/opentofu
+env:
+  TOFU_VERSION: v1.9.1
+
+jobs:
+  filter-changes:
+    name: Filter changes
+    runs-on: ubuntu-latest
+    outputs:
+      changed-files: ${{ steps.changed-files.outputs.changed_files }}
+    steps:
+      - name: Get changed files
+        id: changed-files
+        uses: bjw-s-labs/action-changed-files@147be9638332cf68fd60714a610509d7a9360d60 # v0.7.0
+        with:
+          patterns: |-
+            terraform/**/*
+            .github/workflows/tofu.yaml
+
+  stacks:
+    name: Select stacks
+    runs-on: ubuntu-latest
+    needs:
+      - filter-changes
+    outputs:
+      matrix: ${{ steps.matrix.outputs.matrix }}
+    steps:
+      - name: Build matrix
+        id: matrix
+        env:
+          CHANGED: ${{ needs.filter-changes.outputs.changed-files }}
+        run: |
+          # A change to this workflow validates every stack: its own PR touches
+          # no terraform file, so it would otherwise never validate anything.
+          if jq -e 'any(.[]; . == ".github/workflows/tofu.yaml")' <<< "$CHANGED" > /dev/null; then
+            mapfile -t stacks < <(find terraform -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+          else
+            mapfile -t stacks < <(jq -r '.[] | select(startswith("terraform/")) | split("/")[1]' <<< "$CHANGED" | sort -u)
+          fi
+          printf 'stacks: %s\n' "${stacks[*]:-none}"
+          matrix=$(printf '%s\n' "${stacks[@]}" | jq -R -s 'split("\n") | map(select(length > 0)) | {stack: .}')
+          { echo "matrix=$matrix"; } >> "$GITHUB_OUTPUT"
+
+  validate:
+    name: Validate (${{ matrix.stack }})
+    runs-on: ubuntu-latest
+    needs:
+      - stacks
+    if: ${{ needs.stacks.outputs.matrix != '{"stack":[]}' }}
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix: ${{ fromJSON(needs.stacks.outputs.matrix) }}
+    env:
+      TF_IN_AUTOMATION: "1"
+      TF_INPUT: "0"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install tofu
+        run: |
+          version="${TOFU_VERSION#v}"
+          base="https://github.com/opentofu/opentofu/releases/download/${TOFU_VERSION}"
+          curl -fsSL -o "${RUNNER_TEMP}/tofu_${version}_linux_amd64.zip" "${base}/tofu_${version}_linux_amd64.zip"
+          curl -fsSL -o "${RUNNER_TEMP}/SHA256SUMS" "${base}/tofu_${version}_SHA256SUMS"
+          (cd "${RUNNER_TEMP}" && grep " tofu_${version}_linux_amd64.zip$" SHA256SUMS | sha256sum -c -)
+          unzip -o -q "${RUNNER_TEMP}/tofu_${version}_linux_amd64.zip" tofu -d "${RUNNER_TEMP}/bin"
+          echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
+          tofu version
+
+      - name: Check formatting
+        run: tofu fmt -check -recursive terraform/${{ matrix.stack }}
+
+      # -backend=false: state lives in a pg backend that CI has no credentials
+      # for; -lockfile=readonly: the committed locks are authoritative, so a
+      # provider release must not silently rewrite them during a PR run.
+      - name: Init
+        working-directory: terraform/${{ matrix.stack }}
+        run: tofu init -backend=false -input=false -lockfile=readonly -no-color
+
+      - name: Validate
+        working-directory: terraform/${{ matrix.stack }}
+        run: tofu validate -no-color
+
+  tofu-success:
+    needs:
+      - validate
+    if: ${{ !cancelled() }}
+    name: Tofu successful
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check job status
+        if: ${{ contains(needs.*.result, 'failure') }}
+        run: exit 1
