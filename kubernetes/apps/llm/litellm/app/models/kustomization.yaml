@@ -19,3 +19,4 @@ resources:
   - ./rerank.yaml
   - ./workhorse-pool.yaml
   - ./zai-pool.yaml
+  - ./zdr-batch-pool.yaml

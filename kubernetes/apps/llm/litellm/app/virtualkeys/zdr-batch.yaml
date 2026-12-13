@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmvirtualkey_v1alpha1.json
+# SwarmUI batch prompt generation: pinned to the ZDR lane so no request can be rerouted to a training-terms pool.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: zdr-batch
+spec:
+  proxyRef: litellm
+  keyAlias: zdr-batch
+  secretName: litellm-key-zdr-batch
+  secretKey: api-key
+  models:
+    - zdr-batch-pool
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: zdr-batch
+spec:
+  secretStoreRefs:
+    - name: onepassword-connect
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-zdr-batch
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: zdr_batch_api_key
