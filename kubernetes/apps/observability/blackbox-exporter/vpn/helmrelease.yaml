@@ -60,7 +60,7 @@ spec:
               The host {{ $labels.target }} is currently unreachable
         - alert: VPNICMPProbeDown
           expr: |-
-            probe_success{job="vpn-icmp-external"} == 0
+            probe_success{job="vpn_icmp_probe"} == 0
           for: 15m
           labels:
             severity: critical
@@ -68,7 +68,7 @@ spec:
             summary: |-
               ICMP probe to {{ $labels.target }} via the VPN has been failing for more than 15 minutes
         - alert: VPNHTTPProbeDown
-          expr: probe_success{job="vpn-http-external"} == 0
+          expr: probe_success{job="vpn_http_probe"} == 0
           for: 15m
           labels:
             severity: critical

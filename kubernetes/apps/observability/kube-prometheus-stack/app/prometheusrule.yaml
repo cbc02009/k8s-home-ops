@@ -72,3 +72,14 @@ spec:
           for: 5m
           labels:
             severity: warning
+    - name: zeroscaler
+      rules:
+        # AND-gate for zeroscaler HPAs that must also drop when the VPN path is
+        # down (qbittorrent): nfs_probe AND vpn_http_probe, fail-closed on a
+        # missing vpn series via `or vector(0)`.
+        - record: nfs_vpn_probe_success
+          expr: |-
+            label_replace(
+              min(probe_success{job="nfs_probe"})
+                * (min(probe_success{job="vpn_http_probe"}) or vector(0)),
+              "job", "nfs_vpn_probe", "job", ".*")

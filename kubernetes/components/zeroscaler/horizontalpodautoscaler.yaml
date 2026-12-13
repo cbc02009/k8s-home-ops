@@ -28,7 +28,7 @@ spec:
           value: 1
           periodSeconds: 15
       selectPolicy: Max
-      stabilizationWindowSeconds: 0
+      stabilizationWindowSeconds: ${ZEROSCALER_SCALEDOWN_WINDOW:=0}
     scaleUp:
       policies:
         - type: Pods

@@ -29,6 +29,12 @@ spec:
           name:
             as: probe_success
           metricsQuery: max_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])
+        - seriesQuery: '{__name__="nfs_vpn_probe_success"}'
+          resources:
+            namespaced: false
+          name:
+            as: nfs_vpn_probe_success
+          metricsQuery: max_over_time(<<.Series>>{<<.LabelMatchers>>}[1m])
     resources:
       requests:
         memory: 128Mi
