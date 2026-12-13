@@ -31,9 +31,7 @@ subjects:
     name: flux-mcp
     namespace: llm
 ---
-# Write access limited to Flux API groups: enables the MCP
-# reconcile/suspend/resume tools (annotation/spec patches) and
-# apply/delete of Flux objects, but nothing outside Flux CRDs.
+# Write access: Flux API groups + inference.llmkube.dev isvc scale/drain for the GPU swap.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -43,6 +41,7 @@ rules:
       - fluxcd.controlplane.io
       - helm.toolkit.fluxcd.io
       - image.toolkit.fluxcd.io
+      - inference.llmkube.dev
       - kustomize.toolkit.fluxcd.io
       - notification.toolkit.fluxcd.io
       - source.toolkit.fluxcd.io
