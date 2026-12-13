@@ -90,8 +90,6 @@ for DIR in $GIT_CHANGED; do
                 yq -i '.metadata.name=strenv(HELM_NAME)' "$SECTION/helmrelease.yaml"
 
             fi
-            # Check if deps to be added
-            # loop through deps file and add
             echo "checking for file $FULLDIR/deps"
             if [ -f "$FULLDIR/deps" ]; then
                 echo "Adding deps to $APP_NAME - $SECTION_NAME, doc id $section_num"
@@ -128,20 +126,6 @@ for DIR in $GIT_CHANGED; do
             section_num=$((section_num + 1))
         done
 
-        # if [ ! -d "$dir/app" ]; then
-        #   echo "creating app folder for $dir"
-        #   mkdir "$dir/app"
-        #   mv $dir/!(app) "$dir/app"
-        #   appname=$(basename "$dir")
-        #   ns=$(basename $(dirname "$dir"))
-        #
-        #   export FULLDIR="$dir"
-        #   export APP_NAME=$appname
-        #   export NAMESPACE=$ns
-        #   envsubst < "$ROOT/templates/ks/ks.yaml" > "$dir/ks.yaml"
-        #
-        #
-        # fi
     done
 
 done

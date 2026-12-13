@@ -12,5 +12,4 @@ spec:
   ref:
     tag: 9.0.0
   url: oci://ghcr.io/recyclarr/charts/recyclarr
-  # No verify block: the recyclarr project does not cosign-sign its chart OCI
-  # artifacts (no signature/attestation/referrers objects exist in GHCR).
+  # No verify block: the recyclarr project does not cosign-sign its chart OCI artifacts (no signature/attestation/referrers objects in GHCR).

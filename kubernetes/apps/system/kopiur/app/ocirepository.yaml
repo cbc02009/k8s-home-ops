@@ -10,8 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    # 0.11+ needs the v1 group snapshot API (upstream BREAKING CHANGE,
-    # external-snapshotter >= 8.6 — verified in-cluster 2026-11-30); install
-    # ordering is enforced by the kopiur Kustomization's dependsOn.
+    # 0.11+ needs the v1 group snapshot API (upstream breaking change, external-snapshotter >= 8.6); install ordering is enforced by the kopiur Kustomization's dependsOn.
     tag: 0.11.5
   url: oci://ghcr.io/home-operations/charts/kopiur

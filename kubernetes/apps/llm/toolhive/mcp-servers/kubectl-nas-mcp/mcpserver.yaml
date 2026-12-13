@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1alpha1.json
-# Same kubectl-mcp-server image as the local `kubectl` server, but pointed at
-# the nas cluster (k8s-nas.internal) via a kubeconfig Secret instead of the
-# in-cluster provider. The credentials are a dedicated read-only ServiceAccount
-# on nas (nas-ops flux-system/mcp-readonly) -- same restrictions as the local
-# server's RBAC: read verbs only, Secrets excluded, no exec/proxy.
+# Same kubectl-mcp-server image as the local `kubectl` server, but pointed at the nas cluster (k8s-nas.internal) via a kubeconfig Secret instead of the in-cluster provider; the credentials are a dedicated read-only ServiceAccount on nas (nas-ops flux-system/mcp-readonly) - read verbs only, Secrets excluded, no exec/proxy.
 apiVersion: toolhive.stacklok.dev/v1alpha1
 kind: MCPServer
 metadata:
@@ -32,9 +28,7 @@ spec:
         # (see the kubectl MCPServer for the full story).
         - name: tmp
           emptyDir: {}
-        # Kubeconfig assembled by the toolhive-kubectl-nas ExternalSecret from
-        # 1Password (hermes item: nas_kube_ca, nas_kube_token). Mounted
-        # read-only; MCP_K8S_KUBECONFIG points the server at it.
+        # Kubeconfig assembled by the toolhive-kubectl-nas ExternalSecret from 1Password (hermes item: nas_kube_ca, nas_kube_token); mounted read-only; MCP_K8S_KUBECONFIG points the server at it.
         - name: kubeconfig
           secret:
             secretName: toolhive-kubectl-nas
@@ -51,19 +45,12 @@ spec:
             - --read-only
             - --allow-unauthenticated
           env:
-            # kubeconfig provider (default when MCP_K8S_PROVIDER is unset) --
-            # set explicitly so a future image default change can't silently
-            # flip this pod to in-cluster.
+            # kubeconfig provider (default when MCP_K8S_PROVIDER is unset) - set explicitly so a future image default change can't silently flip this pod to in-cluster.
             - name: MCP_K8S_PROVIDER
               value: kubeconfig
             - name: MCP_K8S_KUBECONFIG
               value: /config/kubeconfig
-            # The kubectl subprocess (kubectl_get/logs/generic/etc.) reads
-            # KUBECONFIG, not MCP_K8S_KUBECONFIG -- tools/k8s_config.py's
-            # _get_kubectl_context_args only ever emits --context. Without
-            # this, kubectl finds no kubeconfig and falls back to in-cluster
-            # auth, silently targeting the home-ops apiserver as the pod's
-            # own ServiceAccount instead of nas.
+            # The kubectl subprocess (kubectl_get/logs/generic/etc.) reads KUBECONFIG, not MCP_K8S_KUBECONFIG (tools/k8s_config.py only emits --context); without this kubectl falls back to in-cluster auth, silently targeting the home-ops apiserver as the pod's own ServiceAccount instead of nas.
             - name: KUBECONFIG
               value: /config/kubeconfig
             - name: PYTHONUNBUFFERED

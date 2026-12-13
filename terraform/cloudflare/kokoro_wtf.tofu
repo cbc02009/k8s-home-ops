@@ -1,6 +1,4 @@
-# kokoro.wtf — hand-managed DNS records (module: cf-zone).
-# Generated from live Cloudflare inventory; external-dns, cert-manager and
-# stale dated DKIM selectors are intentionally NOT managed here.
+# kokoro.wtf — hand-managed DNS records (module: cf-zone), generated from live Cloudflare inventory; external-dns, cert-manager and stale dated DKIM selectors are intentionally NOT managed here.
 
 module "kokoro_wtf" {
   source = "./modules/cf-zone"

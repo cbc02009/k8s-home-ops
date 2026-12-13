@@ -5,11 +5,7 @@ kind: MCPServer
 metadata:
   name: mtg-mcp
 spec:
-  # nathanmartins/mtg-mcp: Commander-focused MTG tools (search, details, rulings,
-  # prices, legality, ban lists, EDHREC combos) over Scryfall + EDHREC. No
-  # published image, so the pod downloads the pinned, checksum-verified static
-  # binary at startup. To bump: release tag + the matching SHA256 from the
-  # release's checksums file.
+  # nathanmartins/mtg-mcp: Commander-focused MTG tools (search, details, rulings, prices, legality, ban lists, EDHREC combos) over Scryfall + EDHREC; no published image, so the pod downloads the pinned, checksum-verified static binary at startup - bump = release tag + the matching SHA256 from the release's checksums file.
   # docs: outline Homelab/home-ops-agent-docs/toolhive
   image: docker.io/curlimages/curl:8.23.0@sha256:3fb7e13e5d179a845c97d78204f3f1064d1907037f26a3ebf91710571151fd93
   # stdio transport: the server speaks MCP over stdin/stdout and is bridged to
@@ -18,10 +14,7 @@ spec:
   proxyMode: streamable-http
   proxyPort: 8080
   env:
-    # The operator hardens the container with readOnlyRootFilesystem and
-    # runAsUser 1000, so the image root filesystem is not writable. The server
-    # writes its log file to $HOME/.cache/mtg-mcp/, so HOME must point at the
-    # writable emptyDir mounted at /tmp.
+    # The operator hardens the container with readOnlyRootFilesystem and runAsUser 1000, so the image root filesystem is not writable; the server writes its log file to $HOME/.cache/mtg-mcp/, so HOME must point at the writable emptyDir mounted at /tmp.
     - name: HOME
       value: /tmp
     - name: MTG_MCP_LOG_FILE

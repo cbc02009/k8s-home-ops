@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/serviceaccount_v1.json
-# ServiceAccount used by Coder workspace pods. The only cluster resources it
-# may read are the API key secrets and the personal dev credentials bundle
-# (kubeconfig/age/ssh), which the template mounts at /run/secrets.
+# ServiceAccount for Coder workspace pods; the only cluster resources it may read are the API-key secrets and the dev-credentials bundle, mounted by the template at /run/secrets.
 apiVersion: v1
 kind: ServiceAccount
 metadata:

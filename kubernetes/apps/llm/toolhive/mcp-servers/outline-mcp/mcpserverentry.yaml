@@ -1,18 +1,13 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1alpha1.json
-# Outline's own streamable-HTTP MCP endpoint. One shared agent identity
-# (`clusterops_key`): per-agent Outline users were removed because they
-# multiplied gateway health-check traffic 9x against Outline's per-IP /mcp
-# rate limit without adding any enforceable attribution.
+# Outline's own streamable-HTTP MCP endpoint; one shared agent identity (`clusterops_key`) because per-agent Outline users multiplied gateway health-check traffic 9x against Outline's per-IP /mcp rate limit without adding any enforceable attribution.
 apiVersion: toolhive.stacklok.dev/v1alpha1
 kind: MCPServerEntry
 metadata:
   name: outline
 spec:
   allowPrivateEndpoint: true
-  # Outline validates the Host header against its configured URL and answers
-  # bare 405s to any other Host — the service DNS name never works. Route via
-  # the envoy-internal ingress hostname instead (see wiki-apps-mcp reference).
+  # Outline validates the Host header against its configured URL and answers bare 405s to any other Host - the service DNS name never works; route via the envoy-internal ingress hostname instead (see wiki-apps-mcp reference).
   remoteUrl: https://outline.ctec.run/mcp
   transport: streamable-http
   groupRef:

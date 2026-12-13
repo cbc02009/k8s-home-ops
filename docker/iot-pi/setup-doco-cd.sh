@@ -1,9 +1,6 @@
 #!/bin/sh
-# setup-doco-cd.sh -- second bring-up step for the iot-pi doco-cd host.
-# Run ON the Pi as root after first boot (flash + OS customization first --
-# see docker/AGENTS.md). Installs Docker CE + compose plugin (Debian arm64),
-# then deploys doco-cd from docker/iot-pi/00-doco-cd/docker-compose.app.yaml.
-# Idempotent: safe to re-run; `docker compose up -d` reconciles in place.
+# setup-doco-cd.sh -- second bring-up step for the iot-pi doco-cd host: installs Docker CE + compose plugin (Debian arm64), then deploys doco-cd (idempotent, safe to re-run).
+# Usage: run ON the Pi as root after first boot -- sh docker/iot-pi/setup-doco-cd.sh (flash + OS customization first, see docker/AGENTS.md)
 
 set -eu
 
@@ -67,9 +64,7 @@ if [ -n "${SUDO_USER:-}" ] && [ "$SUDO_USER" != root ]; then
 fi
 
 # --- 1Password service-account token ----------------------------------------
-# doco-cd resolves the instance's external_secrets (.doco-cd.yaml) via a
-# 1Password service-account token file mounted from the path below (same
-# service account as the truenas instance).
+# doco-cd resolves the instance's external_secrets (.doco-cd.yaml) via a 1Password service-account token file mounted from the path below (same service account as the truenas instance).
 TOKEN_FILE=/root/.config/doco-cd/1pw_token
 if [ ! -s "$TOKEN_FILE" ]; then
     echo "missing or empty $TOKEN_FILE -- copy the 1Password service-account" >&2

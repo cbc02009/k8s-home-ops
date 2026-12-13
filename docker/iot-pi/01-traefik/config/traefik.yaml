@@ -1,7 +1,5 @@
 ---
-# Static configuration (mounted by ../docker-compose.yaml). Workload routers
-# live as labels on the zigbee/zwave stacks; no dashboard router on purpose
-# (traefik.cnas.dev belongs to the truenas box).
+# Static configuration (mounted by ../docker-compose.yaml); workload routers live as labels on the zigbee/zwave stacks — no dashboard router on purpose (traefik.cnas.dev belongs to the truenas box).
 api:
   dashboard: true
 accesslog: {}
@@ -31,8 +29,7 @@ certificatesResolvers:
       storage: /certs/acme.json
       caServer: https://acme-v02.api.letsencrypt.org/directory
       dnsChallenge:
-        # CF_DNS_API_TOKEN from the instance external_secrets; DNS-01 works
-        # even before 443 is reachable on the Pi.
+        # CF_DNS_API_TOKEN from the instance external_secrets; DNS-01 works even before 443 is reachable on the Pi.
         provider: cloudflare
         delayBeforeCheck: 2s
         resolvers:
@@ -40,8 +37,7 @@ certificatesResolvers:
 tls:
   stores:
     default:
-      # *.cnas.dev wildcard, served for any matching SNI (zigbee/zwave routers
-      # just enable plain `tls`).
+      # *.cnas.dev wildcard served for any matching SNI (zigbee/zwave routers just enable plain `tls`).
       defaultGeneratedCert:
         resolver: cloudflare
         domain:

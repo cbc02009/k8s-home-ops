@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.pages.dev/v1/ConfigMap.json
-# Superuser bootstrap SQL for the memini postgres backend. The 01-init-db init
-# container runs it against the memini database as the cluster superuser: vchord
-# is not a trusted extension (vchord.control: superuser=true, requires='vector'),
-# so the app's own CREATE EXTENSION ... CASCADE would fail as the plain memini
-# role. CASCADE also pulls pgvector. Idempotent.
+# Superuser bootstrap SQL for the memini postgres backend: vchord is not a trusted extension (vchord.control: superuser=true), so the app's own CREATE EXTENSION would fail as the plain memini role; CASCADE also pulls pgvector. Idempotent.
 # docs: outline Homelab/home-ops-agent-docs/memini
 apiVersion: v1
 kind: ConfigMap

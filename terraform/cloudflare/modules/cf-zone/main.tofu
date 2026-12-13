@@ -1,9 +1,4 @@
-# Generic per-zone DNS management module for Cloudflare.
-#
-# Resolves the zone by name via the API (no hardcoded zone IDs) and manages
-# exactly the records passed in `records`. Records owned by other systems
-# (external-dns, cert-manager) must NOT be added here — those managers own
-# their own records and tofu taking them over would fight them.
+# Generic per-zone Cloudflare DNS module: resolves the zone by name via the API (no hardcoded zone IDs) and manages exactly the records passed in `records` - records owned by external-dns/cert-manager must NOT be added here (tofu would fight those managers).
 
 locals {
   zone_id = data.cloudflare_zone.zone.zone_id

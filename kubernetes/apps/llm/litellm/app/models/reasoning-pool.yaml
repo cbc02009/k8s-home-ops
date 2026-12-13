@@ -1,22 +1,11 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REASONING lane - the hardest, lowest-volume tier (COMPLEX/coding rides
-# complex-pool). `order` is a priority FILTER; weight splits within a level; a 429
-# cools a rung 300s and the next level carries. Everything after the order-1
-# primaries must be cheap enough that a mid-conversation failover does not
-# silently become the session's model.
-# HOLD (through 2026-12-17 13:15Z): every Go rung is TEMP-REMOVED - with the plan
-# window dry, any surviving Go rung would silently become the lane's whole model.
-# Order 1 is the Z.AI plan rung; order 3 is the paygo wallet.
-# OR rails: order 2 = glm-5.3-flash, order 4 = glm-5.3 NON-flash - paid per-token, cannot 429 the lane dry; default routing, no provider pin, no extra params.
-# RESTORE: re-add the five rung docs verbatim from git history + regen the rung
-# graph.
+# REASONING lane - the hardest, lowest-volume tier; `order` is a priority FILTER, weight splits within a level (a 429 cools a rung 300s and the next level carries), and everything after the order-1 primaries must be cheap enough that a mid-conversation failover does not silently become the session's model. HOLD (through 2026-12-17 13:15Z): every Go rung is TEMP-REMOVED - with the plan window dry, any surviving Go rung would silently become the lane's whole model; order 1 is the Z.AI plan rung, order 3 the paygo wallet, OR rails order 2 (glm-5.3-flash) + order 4 (glm-5.3 NON-flash) paid per-token and cannot 429 the lane dry. RESTORE: re-add the five rung docs verbatim from git history + regen the rung graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1: flat Coding Plan subscription, 0.4x off-peak credit consumption and
-# the largest window. The coding endpoint's terms differ from Go's no-training pool.
+# Order 1: flat Coding Plan subscription, 0.4x off-peak credits and the largest window; the coding endpoint's terms differ from Go's no-training pool.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -48,10 +37,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3, w1, mp1: glm-5.3 NON-flash via the NORMAL z.ai API - the prepaid
-# usage-bundle wallet, never a primary (~$1.0/M blended vs ~$0.23/M Go
-# effective). The finite wallet self-limits: exhaustion 402s -> cooldown -> the
-# global chain carries it.
+# Order 3, w1, mp1: glm-5.3 NON-flash via the NORMAL z.ai API - the prepaid usage-bundle wallet, never a primary; the finite wallet self-limits (exhaustion 402s -> cooldown -> the global chain carries it).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

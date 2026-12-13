@@ -43,10 +43,7 @@ spec:
       - key: node-role.kubernetes.io/control-plane
         operator: Exists
         effect: NoSchedule
-      # - key: llm-workload
-      #   operator: Exists
-      #   effect: NoSchedule
-      # Chart has no pod-level resourceClaims field; inject the DRA claim.
+      # Chart has no pod-level resourceClaims field; inject the DRA claim via the postRenderers patch below.
   postRenderers:
     - kustomize:
         patches:

@@ -9,9 +9,7 @@ spec:
   transport: streamable-http
   proxyPort: 8080
   mcpPort: 8081
-  # The MCP server serves Streamable HTTP at /mcp on its listen address; the
-  # ToolHive transparent proxy forwards the /mcp path through to mcpPort.
-  # The http transport is stateless, so no session affinity is needed.
+  # The MCP server serves Streamable HTTP at /mcp on its listen address; the ToolHive transparent proxy forwards the /mcp path through to mcpPort, and the http transport is stateless so no session affinity is needed.
   sessionAffinity: None
   env:
     # Streamable HTTP mode -> /mcp endpoint (default is stdio).

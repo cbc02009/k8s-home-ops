@@ -1,20 +1,16 @@
 ---
-# yaml-langauge-server $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmproxy_v1alpha1.json
+# yaml-language-server $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmproxy_v1alpha1.json
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMProxy
 metadata:
   name: litellm
 spec:
   applyMode: file
-  # Overlay image (cbc02009/container-images apps/litellm): two stream/param
-  # patches for Go models - see the proxy doc. Drop it once BerriAI/litellm#51666
-  # ships; Renovate tracks the base version and proposes the :rolling digest bump.
+  # Overlay image: two stream/param patches for Go models; drop once BerriAI/litellm#51666 ships (Renovate tracks the base :rolling digest).
   # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
   image: ghcr.io/cbc02009/litellm:rolling@sha256:8c1c39f40d5ee7534b4d25ef9001c53b7a1a035cd8df648807ab681bb879a533
   replicas: 2
-  # Roll the gateway on any litellm Secret change (envFrom below) - the
-  # operator's config-hash covers only the CR spec, so ExternalSecret
-  # rotations would otherwise sit unused until the next spec edit.
+  # Reloader: the operator's config-hash covers only the CR spec, so ExternalSecret rotations need a pod rollout to take effect.
   podAnnotations:
     reloader.stakater.com/auto: "true"
   service:
@@ -33,15 +29,11 @@ spec:
           set:
             - name: x-litellm-session-id
               value: '%REQ(x-session-id)%'
-  # OIDC SSO via authentik: UI login redirects to the `litellm` application;
-  # litellm_role claim (group-mapped) sets the UI role - proxy_admin for
-  # litellm-admin, internal_user otherwise (exact LitellmUserRoles values).
+  # OIDC SSO via authentik: the litellm_role claim sets the UI role (proxy_admin for litellm-admin, internal_user otherwise).
   env:
     - name: AUTO_REDIRECT_UI_LOGIN_TO_SSO
       value: 'true'
-    # Lens connection (see kubernetes/apps/llm/lens/): in-cluster service +
-    # public ingestion URL shown to agents; tokens arrive via the litellm
-    # ExternalSecret.
+    # Lens connection (kubernetes/apps/llm/lens/): in-cluster service + public ingestion URL; tokens arrive via the litellm ExternalSecret.
     - name: LITELLM_LENS_URL
       value: http://lens.llm.svc.cluster.local:4318
     - name: LITELLM_LENS_PUBLIC_URL
@@ -65,10 +57,7 @@ spec:
       value: INFO
     - name: LITELLM_MODE
       value: PRODUCTION
-    # /v1/messages on OpenAI-family deployments defaults to the Responses
-    # API, which the local nvidia-router-proxy (vLLM) does not serve - every
-    # auto-router SIMPLE/MEDIUM turn 404'd. Route through chat/completions
-    # instead: verified streaming with thinking blocks on the 27B lanes.
+    # The local nvidia-router-proxy (vLLM) does not serve the Responses API (auto-router turns 404'd) - force chat/completions instead.
     - name: LITELLM_USE_CHAT_COMPLETIONS_URL_FOR_ANTHROPIC_MESSAGES
       value: 'true'
     - name: PROXY_BASE_URL
@@ -118,18 +107,11 @@ spec:
     redis_port: os.environ/REDIS_PORT
     routing_strategy: simple-shuffle
     cooldown_time: 300
-    # allowed_fails: 1 - at 1-3 req/min the default 5xx rule (50% of 5+ in a
-    # minute) never accumulates, so a dead rung stayed in rotation for 38min.
-    # Two failures cool the deployment for 300s; 429/401/404 count too.
+    # allowed_fails: 1 - at 1-3 req/min the default 5xx rule never accumulates, so a dead rung can linger; two failures cool the deployment 300s (429/401/404 count too).
     allowed_fails: 1
     enable_pre_call_checks: true
     fallbacks:
-      # Global fallback chain. Every paid lane falls to cheap-pool FIRST and keeps
-      # zai-pool last-resort, so non-rolling Z.AI credits only burn when the cheap
-      # floor is saturated. deepseek-pool is appended LAST to every chain - the only
-      # non-windowed floor - and gets no floor of its own (that would loop).
-      # imgtagger-pool is deliberately NOT keyed here: the one lane that must fail,
-      # never fall back (prompt2tags' uncensored local rung).
+      # Paid lanes fall to cheap-pool FIRST, zai-pool last-resort; deepseek-pool is appended LAST (the only non-windowed floor) and gets no floor of its own (that would loop); imgtagger-pool is deliberately absent - the one lane that must fail, never fall back (prompt2tags' uncensored local rung).
       # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
       - workhorse-pool:
           - cheap-pool
@@ -144,19 +126,13 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # complex-pool is the auto router's COMPLEX tier. First fallback is
-      # implementation-pool - the pre-2026-12-07 routing (proven flash pair) - so a
-      # dry M Plan degrades to a proven lane, never below it. During the hold this is
-      # also where a dry REASONING tier lands.
+      # complex-pool is the auto router's COMPLEX tier; implementation-pool first (the proven flash pair) so a dry M Plan degrades to a proven lane - during the hold, a dry REASONING tier also lands here.
       - complex-pool:
           - implementation-pool
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # minimax-pool is the explicit M-Plan-only lane since 2026-12-08 - no
-      # auto tier points at it any more (complex-pool carries the M4 rung
-      # for COMPLEX). Kept for deliberate full-bucket draws and bench work.
-      # First fallback is implementation-pool, then the standard chain.
+      # minimax-pool is the explicit M-Plan-only lane: no auto tier points at it (complex-pool carries the M4 rung for COMPLEX); kept for deliberate full-bucket draws and bench work; first fallback implementation-pool, then the standard chain.
       - minimax-pool:
           - implementation-pool
           - cheap-pool
@@ -166,18 +142,14 @@ spec:
           - cheap-pool
           - zai-pool
           - deepseek-pool
-      # The complexity router's own floor: the pooled lane first, then the
-      # plain local pool.
+      # The complexity router's own floor: the pooled lane first, then the plain local pool.
       - auto:
           - implementation-pool
           - cheap-pool
-      # cheap-pool is a leaf whose order-1 rung IS the Z.AI Coding Plan - a
-      # cheap-pool failure means those windows are already dry, so it goes
-      # straight to the non-windowed prepaid floor.
+      # cheap-pool is a leaf whose order-1 rung IS the Z.AI Coding Plan - a cheap-pool failure means those windows are already dry, so it falls straight to the non-windowed prepaid floor.
       - cheap-pool:
           - deepseek-pool
-      # The Z.AI lane is itself a fallback target, so it needs its own
-      # floor: the free rungs catch a dry Coding Plan window.
+      # The Z.AI lane is itself a fallback target, so it needs its own floor: the free rungs catch a dry Coding Plan window.
       - zai-pool:
           - cheap-pool
   litellmSettings:
@@ -200,18 +172,12 @@ spec:
     num_retries: 2
     retry_after: 5
     set_verbose: false
-    # Hermes sends agent-level params (e.g. reasoning_effort) to every
-    # lane; the opencode_go rungs 400 on them and turns silently degraded
-    # after two failed Go rungs. Drop unsupported params - only affects
-    # requests that would otherwise 400; allowed params (local lanes)
-    # still pass.
+    # Hermes sends agent-level params (e.g. reasoning_effort) that opencode_go rungs 400 on, silently degrading lanes - drop unsupported params; allowed params still pass.
     drop_params: true
   generalSettings:
     health_check_endpoint: /v1/health
     store_model_in_db: false
-    # Lens agent-tracing store: the LensExporter spend callback + the
-    # /lens/* proxy routes to the standalone Lens service; no-op until
-    # that service is reachable.
+    # Lens agent-tracing store: the LensExporter spend callback + /lens/* proxy routes to the standalone Lens service; no-op until that service is reachable.
     tracing:
       store:
         type: lens

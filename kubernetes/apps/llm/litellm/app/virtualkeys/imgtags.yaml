@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmvirtualkey_v1alpha1.json
-# Dedicated consumer key for prompt2tags on personal machines, scoped to
-# no-training-pool plus the local imgtagger rung - a leaked laptop key exposes
-# exactly those two lanes, never agent/coding or premium surface. Delivered to
-# the user through the PushSecret property below.
+# Dedicated consumer key for prompt2tags on personal machines, scoped to no-training-pool plus the local imgtagger rung - a leaked laptop key exposes exactly those two lanes, never agent/coding or premium surface; delivered via the PushSecret property below.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMVirtualKey
 metadata:
@@ -15,9 +12,7 @@ spec:
   secretKey: api-key
   models:
   - no-training-pool
-  # Local abliterated Qwen3-VL-8B tagger on the dGPU (ex-27B slot); the
-  # router group is imgtagger-pool (renamed 2026-12-03, PR: pool/fallback
-  # isolation), the llama-server alias stays imgtagger.
+  # Local abliterated Qwen3-VL-8B tagger on the dGPU; the router group is imgtagger-pool, the llama-server alias stays imgtagger.
   - imgtagger-pool
 ---
 apiVersion: external-secrets.io/v1alpha1

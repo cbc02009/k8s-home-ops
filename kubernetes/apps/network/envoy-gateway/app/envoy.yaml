@@ -27,8 +27,7 @@ spec:
   shutdown:
     drainTimeout: 180s
   telemetry:
-    # Slim text access log: the default JSON ships ~30 fields per request
-    # (~3.5KB/line, ~550k/day) — a top-3 log-volume source.
+    # Slim text access log: the default JSON ships ~30 fields (~3.5KB/line, ~550k/day) — a top-3 log-volume source.
     accessLog:
       settings:
         - sinks:
@@ -153,8 +152,6 @@ spec:
   clientIPDetection:
     xForwardedFor:
       numTrustedHops: 1
-      # trustedCIDRs:
-      #   - 10.11.0.0/16
   path:
     disableMergeSlashes: true
     escapedSlashesAction: KeepUnchanged

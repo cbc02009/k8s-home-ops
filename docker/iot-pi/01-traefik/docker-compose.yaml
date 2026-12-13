@@ -1,11 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
-# Shared reverse proxy for this instance, deployed first so the `app` network
-# exists for the other stacks (each directory is its own compose project, so
-# the 01-/02- stacks keep their names and volumes); workloads are reached by
-# container name on it. TLS: Let's Encrypt Cloudflare DNS-01 (CF_DNS_API_TOKEN
-# from the instance external_secrets); *.cnas.dev wildcard. zigbee/zwave need
-# Cloudflare A records pointing at the Pi.
+# Shared reverse proxy for this instance, deployed first so the `app` network exists for the other stacks (each directory is its own compose project); workloads are reached by container name. TLS: Let's Encrypt Cloudflare DNS-01, *.cnas.dev wildcard (zigbee/zwave need Cloudflare A records pointing at the Pi).
 configs:
   traefik-config:
     file: ./config/traefik.yaml

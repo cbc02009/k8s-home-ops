@@ -1,13 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# MiniMax M Plan lane ($22/mo) - the explicit M-Plan-only lane: NO auto tier
-# points here; it is for deliberate full-bucket draws and bench/eval work.
-# Order 1: M4 direct (always-on thinking, no effort ladder). Order 2: M3.1 Flash.
-# Both compete for the SAME weekly bucket; flash draws both windows.
-# Key: single-field `data` fetch from the 1Password item - deliberately NOT
-# whole-item, so future key roles (paygo sk-api-*) cannot auto-surface into the
-# proxy.
-# DATA POLICY: no no-training statement and no stated retention period - treat as
-# a training surface; never in a no-training-pool/memini-pool chain.
+# MiniMax M Plan lane ($22/mo) - the explicit M-Plan-only lane: NO auto tier points here; it is for deliberate full-bucket draws and bench/eval work; M4 direct (always-on thinking, no effort ladder) and M3.1 Flash compete for the SAME weekly bucket. Key: single-field `data` fetch from the 1Password item - deliberately NOT whole-item, so future key roles (paygo sk-api-*) cannot auto-surface into the proxy. DATA POLICY: no no-training statement and no stated retention period - treat as a training surface; never in a no-training-pool/memini-pool chain.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json

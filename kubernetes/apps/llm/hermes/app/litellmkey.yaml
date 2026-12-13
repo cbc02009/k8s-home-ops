@@ -9,12 +9,7 @@ spec:
   keyAlias: Hermes
   secretName: litellm-key-hermes
   secretKey: api-key
-  # Empty list permits every model on the proxy. Enumerating lanes here can't
-  # keep up with pool members: an allow-listed pool gives no control over
-  # which backend serves a request, which defeats diagnosis. With no
-  # allow-list the agent can address any individual model directly for
-  # testing/verification. Chat/agentic routing is unaffected — it still
-  # flows through config.yaml's complexity router and its pools.
+  # Empty list permits every model: pool allow-lists can't control which backend serves a request (defeats diagnosis) and don't track pool members, and no allow-list keeps direct per-model addressing for testing. Chat/agentic routing still flows through config.yaml's complexity router.
   models: []
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json

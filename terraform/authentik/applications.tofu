@@ -50,8 +50,7 @@ module "oauth2-forgejo" {
   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
   client_id          = module.secret_forgejo.fields["oidc_id"]
   client_secret      = module.secret_forgejo.fields["oidc_secret"]
-  # Forgejo (git.ctec.run — the git.cnas.dev docker instance was removed
-  # in #6255); the callback URI below is the live instance's.
+  # Forgejo (git.ctec.run); the callback URI below is the live instance's.
   redirect_uris = [
     "https://git.ctec.run/user/oauth2/Authentik/callback",
   ]
@@ -263,8 +262,7 @@ module "oauth2-openwebui" {
   ]
 }
 
-# Outline: the redirect is /auth/oidc.callback (built from the OIDC plugin id),
-# and Authentik's integration guide asks for username-based subjects.
+# Outline: redirect is /auth/oidc.callback (built from the OIDC plugin id); Authentik's integration guide asks for username-based subjects.
 module "oauth2-outline" {
   source             = "./modules/oauth2_application"
   name               = "Outline"

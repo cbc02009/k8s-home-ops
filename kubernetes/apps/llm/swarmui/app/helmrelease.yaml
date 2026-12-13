@@ -14,19 +14,11 @@ spec:
   values:
     controllers:
       swarmui:
-        # Always up. This pod is the UI + queue half of the split topology and
-        # requests NO GPU — it can never block imgtagger or anything else from
-        # scheduling. The GPU half lives in ../backend (the worker this pod
-        # dispatches to over its Swarm-API-Backend registration).
+        # Always up: this pod is the UI + queue half of the split topology and requests NO GPU, so it can never block imgtagger or anything else from scheduling; the GPU half lives in ../backend.
         replicas: 1
         annotations:
           reloader.stakater.com/auto: "true"
-        # The image's entrypoint (upstream launch-standard-docker.sh) exits
-        # without launching if /SwarmUI/dlbackend is root-owned. The PVC's
-        # subPath directories are created by the kubelet as root and the pod
-        # fsGroup is not applied to subPath subdirectories, so this init
-        # container (root, the image's own `fixch` repair) chowns the four
-        # persistent subPaths to the app's uid/gid before the app starts.
+        # The image's entrypoint exits without launching if /SwarmUI/dlbackend is root-owned; PVC subPath dirs are kubelet-created as root (fsGroup is not applied to subPath subdirectories), so this init container (root, the image's own `fixch` repair) chowns them pre-start.
         initContainers:
           fix-perms:
             image:

@@ -1,25 +1,10 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the
-# vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung.
-# OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and
-# track allowance burn; they are not extra charge. `order` rations the $15-20
-# models last.
-# HOLD (through 2026-12-17 13:15Z): order 1 is the Z.AI Coding Plan twin plus
-# the prepaid wallet rung; minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED,
-# and the user approved training-terms use on this pool FOR THE HOLD WINDOW
-# ONLY - so the standing "everything here is no-training" rule does not hold
-# until the revert.
-# sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that
-# send a stable x-session-id get the better prompt-cache behaviour.
+# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung; OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and track allowance burn, not extra charge; `order` rations the $15-20 models last. HOLD (through 2026-12-17 13:15Z): order 1 is the Z.AI Coding Plan twin plus the prepaid wallet rung, minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED, and the user approved training-terms use on this pool FOR THE HOLD WINDOW ONLY - the standing "everything here is no-training" rule does not hold until the revert. sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that send a stable x-session-id get the better prompt-cache behaviour.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# HOLD rung: the Z.AI Coding Plan twin of glm-5.3-flash - same model id on the
-# flat plan rail, no Go allowance spent. While the plan window is dry this 429s
-# and the lane falls to the global chain (cheap-pool: beam $0, deepseek cash).
-# RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name, the
-# explicit weight added by the wallet rung) and re-add gpt-6-luna.
+# HOLD rung: the Z.AI Coding Plan twin of glm-5.3-flash - same model id on the flat plan rail, no Go allowance spent; while the plan window is dry this 429s and the lane falls to the global chain (cheap-pool: beam $0, deepseek cash). RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name, the explicit weight) and re-add gpt-6-luna.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

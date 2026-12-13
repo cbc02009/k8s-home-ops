@@ -103,9 +103,7 @@ data "coder_parameter" "home_disk_size" {
 }
 
 provider "kubernetes" {
-  # In-cluster: the Coder server runs in this cluster, so the provisioner
-  # authenticates with the chart's service account (workspacePerms, default
-  # on) rather than a kubeconfig.
+  # In-cluster: the Coder server runs in this cluster, so the provisioner authenticates with the chart's service account (workspacePerms, default on) rather than a kubeconfig.
   config_path = var.use_kubeconfig == true ? "~/.kube/config" : null
 }
 
@@ -122,13 +120,7 @@ resource "coder_agent" "main" {
     mkdir -p "$BIN" "$HOME/.config/coder"
 
     # --- Secrets (pod-mounted, see kubernetes_deployment_v1 below) ---
-    #   /run/secrets/litellm     Secret litellm-key-coder     (LiteLLM virtual key "Coder")
-    #   /run/secrets/memini      Secret memini-key-opencode   ("opencode" memini key)
-    #   /run/secrets/kubeconfig  Secret coder-workspace       (kubeconfig item)
-    #   /run/secrets/age         Secret coder-workspace       (age_key item)
-    #   /run/secrets/ssh         Secret coder-workspace       (ssh_private/ssh_public items)
-    # Sourced by every interactive shell via ~/.bashrc. Keys stay in the pod;
-    # they are NOT baked into Coder's DB.
+    # /run/secrets/{litellm,memini,kubeconfig,age,ssh} hold the litellm-key-coder, memini-key-opencode and coder-workspace Secrets, sourced by every interactive shell via ~/.bashrc; keys stay in the pod, never baked into Coder's DB.
     cat > "$HOME/.config/coder/env" <<'ENVEOF'
     export LITELLM_API_KEY="$(cat /run/secrets/litellm/api-key)"
     export MEMINI_API_KEY="$(cat /run/secrets/memini/api-key)"
@@ -210,8 +202,7 @@ resource "coder_agent" "main" {
     fi
 
     # --- chezmoi dotfiles (fish/starship/atuin/gitconfig/ssh/k9s/...) ---
-    # Uses the mounted SSH key to clone cbc02009/dotfiles. run_once_before
-    # scripts install fish + apt packages; run_once_after installs fisher plugins.
+    # Uses the mounted SSH key to clone cbc02009/dotfiles; run_once_before installs fish + apt packages, run_once_after installs fisher plugins.
     if [ -d "$HOME/.local/share/chezmoi/.git" ]; then
       chezmoi update -q
     else
@@ -241,8 +232,7 @@ resource "coder_agent" "main" {
     set -gx MEMINI_API_KEY (cat /run/secrets/memini/api-key)
     FISHEOF
 
-    # --- make fish the default shell (chezmoi's setup script may skip if
-    # /usr/sbin/fish is missing, so ensure it here) ---
+    # --- make fish the default shell (chezmoi's setup script may skip /usr/sbin/fish, so ensure it here) ---
     FISH_BIN="$(command -v fish)"
     if [ -n "$FISH_BIN" ] && [ "$(getent passwd "$USER" | cut -d: -f7)" != "$FISH_BIN" ]; then
       grep -qx "$FISH_BIN" /etc/shells 2>/dev/null || echo "$FISH_BIN" | sudo tee -a /etc/shells >/dev/null
@@ -271,13 +261,7 @@ PY
     export PATH="$HOME/.opencode/bin:$PATH"
     curl -fsSL https://opencode.ai/v2/install | bash
 
-    # opencode config - mirrors the cluster opencode agent with in-cluster
-    # endpoints and the mounted keys. Task -> model routing: the session
-    # default is implementation-pool (the local Qwen 27B retired 2026-12-03);
-    # the explore/general subagents and the read-only reviewer run on the Go
-    # workhorse pool; /coder moves the session onto that pool, and /deep runs
-    # a generous-budget one-shot in a background child session (the coder key
-    # whitelists implementation-pool, workhorse-pool and zai-pool).
+    # opencode config - mirrors the cluster opencode agent with in-cluster endpoints and the mounted keys; session default is implementation-pool, the explore/general subagents and the read-only reviewer run on the Go workhorse pool (/coder moves the session onto that pool, /deep runs a generous-budget one-shot in a background child session; the coder key whitelists implementation-pool, workhorse-pool and zai-pool).
     mkdir -p "$HOME/.config/opencode"
     cat > "$HOME/.config/opencode/opencode.json" <<'JSON'
     {
@@ -401,9 +385,7 @@ PY
     "$HOME/.local/code-server/bin/code-server" --auth none --port 13337 >/tmp/code-server.log 2>&1 &
   EOT
 
-  # The following metadata blocks are optional. They are used to display
-  # information about your workspace in the dashboard. You can remove them
-  # if you don't want to display any information.
+  # Optional metadata blocks: dashboard workspace stats; remove them to hide that information.
   metadata {
     display_name = "CPU Usage"
     key          = "0_cpu_usage"
@@ -560,9 +542,7 @@ resource "kubernetes_deployment_v1" "main" {
         }
       }
       spec {
-        # Only allowed to read the API key Secrets and the coder-workspace
-        # dev-credentials Secret (see rbac.yaml in the coder app); the template
-        # mounts them at /run/secrets.
+        # Only allowed to read the API key Secrets and the coder-workspace dev-credentials Secret (see rbac.yaml in the coder app); the template mounts them at /run/secrets.
         service_account_name = "coder-workspace"
 
         security_context {
@@ -644,9 +624,7 @@ resource "kubernetes_deployment_v1" "main" {
             secret_name = "memini-key-opencode"
           }
         }
-        # Personal dev credentials (Secret coder-workspace, mapped explicitly
-        # from the 1Password items "coder" + "coder-github-key"). items{} picks
-        # the keys we need and names the files the startup script expects.
+        # Personal dev credentials (Secret coder-workspace, mapped explicitly from the 1Password items "coder" + "coder-github-key"); items{} names the files the startup script expects.
         volume {
           name = "kubeconfig"
           secret {

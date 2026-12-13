@@ -28,9 +28,7 @@ spec:
             fsGroup: 2000
             fsGroupChangePolicy: OnRootMismatch
 
-        # 01-init-db: idempotently creates the `forgejo` role + database as
-        # the forgejo-postgres superuser before app start; the app connects
-        # as that regular user (no /initdb/*.sql needed).
+        # 01-init-db: idempotently creates the `forgejo` role + database as the forgejo-postgres superuser; the app connects as that regular user.
         initContainers:
           01-init-db:
             image:
@@ -58,40 +56,30 @@ spec:
               FORGEJO__server__SSH_PORT: "22"
               FORGEJO__server__SSH_LISTEN_PORT: "2222"
               FORGEJO__server__SSH_SERVER_HOST_KEYS: ssh/ssh_host_ed25519_key
-              # webhook — ALLOWED_HOST_LIST defaults to "external", which denies
-              # delivery to private IPs. The nas-ops cluster's flux webhook
-              # receiver (flux-receiver.cnas.dev, envoy-internal gateway
-              # 10.7.0.2) is exactly such a target; allow it by hostname (the
-              # hostmatcher checks the hostname glob first, then the resolved
-              # IP) rather than widening to "private".
+              # ALLOWED_HOST_LIST defaults to "external" (denies private IPs) — the nas-ops flux webhook receiver is such a target; allow by hostname, not "private".
               FORGEJO__webhook__ALLOWED_HOST_LIST: external,flux-receiver.cnas.dev
               # lfs
               FORGEJO__lfs__PATH: /lfs
-              # cache/session/queue — the per-app dragonfly instance
-              # (components/dragonfly); key names per this image tag's
-              # app.example.ini; stock redis-client pool params.
+              # cache/session/queue — per-app dragonfly instance (components/dragonfly); key names per this image tag's app.example.ini.
               FORGEJO__cache__ADAPTER: redis
               FORGEJO__cache__HOST: redis://forgejo-dragonfly-db:6379/0?pool_size=100&idle_timeout=180s
               FORGEJO__session__PROVIDER: redis
               FORGEJO__session__PROVIDER_CONFIG: redis://forgejo-dragonfly-db:6379/0?pool_size=100&idle_timeout=180s
               FORGEJO__queue__TYPE: redis
               FORGEJO__queue__CONN_STR: redis://forgejo-dragonfly-db:6379/0
-              # Parity with the old compose stack — must match for the DB
-              # restore cutover (repo units, issue indexer, org creation).
+              # Parity with the old compose stack — must match for the DB restore cutover.
               FORGEJO__admin__DISABLE_REGULAR_ORG_CREATION: "true"
               FORGEJO__indexer__ISSUE_INDEXER_TYPE: bleve
               FORGEJO__repository__DEFAULT_REPO_UNITS: repo.code,repo.releases,repo.issues,repo.pulls,repo.actions
               FORGEJO__repository__DISABLED_REPO_UNITS: repo.ext_wiki,repo.ext_issues
-              # Mailer: env beats the restored app.ini's old relay settings;
-              # cluster smtp-relay, plain SMTP :25, unauthenticated.
+              # env beats the restored app.ini's old relay settings; cluster smtp-relay (plain SMTP :25).
               FORGEJO__mailer__SMTP_ADDR: smtp-relay.network.svc.cluster.local
               FORGEJO__mailer__SMTP_PORT: "25"
               FORGEJO__mailer__PROTOCOL: smtp
               FORGEJO__mailer__USER: ""
               FORGEJO__mailer__PASSWD: ""
               FORGEJO__mailer__FROM: Forgejo <noreply@ctec.run>
-              # SECRET_KEY/INTERNAL_TOKEN come from the `forgejo` secret —
-              # the restored DB rows are encrypted with these exact values.
+              # SECRET_KEY/INTERNAL_TOKEN come from the `forgejo` secret — the restored DB rows are encrypted with these exact values.
             envFrom:
               - secretRef:
                   name: *app

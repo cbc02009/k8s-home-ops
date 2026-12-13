@@ -1,27 +1,10 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# TRANSIENT eval fixture: lanes go live only while this file is listed in
-# models/kustomization.yaml during a bench cycle (Flux GCs the eval-* CRs when the
-# line is removed). Pruned at every cycle close - only REGISTERED-UNBENCHED lanes
-# stay, so a re-activation re-adds exactly what the file holds and never the
-# historical set.
-# PROBE-FIRST: a model can look registered upstream and still 400 "isn't included
-# in OpenCode Go". Gate every bench on a proxy-level 200 through the eval lane.
-# Promote only after a deterministic bench beats the current rung at equal-or-
-# lower effective cost (effective = list x 240 / goplus_cap). Score all lanes of
-# a cycle on ONE suite (fixed seed); cross-cycle anchors are not comparable.
-# Lanes are individual deployments because a pool's shuffle router ignores a
-# pinned model_id - attribution needs separate eval-* names.
+# TRANSIENT eval fixture: lanes go live only while this file is listed in models/kustomization.yaml during a bench cycle (Flux GCs the eval-* CRs when the line is removed); pruned at every cycle close to REGISTERED-UNBENCHED lanes only. PROBE-FIRST: a model can look registered upstream and still 400 "isn't included in OpenCode Go" - gate every bench on a proxy-level 200; promote only after a deterministic bench beats the current rung at equal-or-lower effective cost (list x 240 / goplus_cap), scoring all lanes of a cycle on ONE suite (fixed seed). Lanes are individual deployments because a pool's shuffle router ignores a pinned model_id - attribution needs separate eval-* names.
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REGISTERED-UNBENCHED: DeepSeek V4 Pro, the open-MoE flagship - 1M ctx /
-# 384K out, tools + structured output, no vision, thinking toggle. DIRECT rail on
-# the prepaid balance, a fixture exception to the opencode_go rule: the Go
-# catalog list price is 2.6x the direct peak rate before any burn multiplier.
-# Concurrency limit 500 -> maxpar 2. Cost fields are PEAK rates. Trains per
-# DeepSeek's policy, so never a no-training candidate. Bench question when a
-# cycle re-opens: worth a pool slot at ~1x list, and where.
+# REGISTERED-UNBENCHED: DeepSeek V4 Pro, the open-MoE flagship (1M ctx / 384K out, tools + structured output, no vision, thinking toggle); DIRECT rail on the prepaid balance, a fixture exception to the opencode_go rule (the Go catalog list is 2.6x the direct peak rate). Concurrency limit 500 -> maxpar 2; cost fields are PEAK rates. Trains per DeepSeek's policy, so never a no-training candidate.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

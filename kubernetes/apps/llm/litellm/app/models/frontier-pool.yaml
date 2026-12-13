@@ -1,9 +1,5 @@
 ---
-# Frontier lane: the Go flagship models, 1M context, $15/mo allowance each.
-# max_parallel stays 1 to ration them, and the lane draws nothing unless
-# dispatched. HOLD (through 2026-12-17 13:15Z): qwen3.8-max (4.0x burn) is
-# TEMP-REMOVED; kimi-k3.1-pro carries the lane. RESTORE: re-add the rung doc from
-# the promotion PR (order 1, max_parallel_requests 1) + regen the rung graph.
+# Frontier lane: the Go flagship models, 1M context, $15/mo allowance each; max_parallel stays 1 to ration them and the lane draws nothing unless dispatched. HOLD (through 2026-12-17 13:15Z): qwen3.8-max (4.0x burn) TEMP-REMOVED, kimi-k3.1-pro carries the lane; RESTORE: re-add the rung doc from the promotion PR (order 1, mp 1) + regen the rung graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel

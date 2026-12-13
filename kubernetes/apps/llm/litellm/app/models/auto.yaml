@@ -1,15 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Complexity router: one model name that picks the lane per user turn.
-# classification_mode user_turn re-classifies on each new human ask but replays
-# the held decision on an agent loop's tool continuations, so a long loop never
-# switches tier mid-flight.
-#   SIMPLE/MEDIUM -> cheap-pool    COMPLEX -> complex-pool
-#   REASONING -> reasoning-pool    classifier -> classifier-pool
-#   failed verdict -> classifier_fallback default = cheap-pool
-# No tier lane touches the GPU (all pools cloud-only), so a SwarmUI-held 4090
-# cannot stall router traffic. The `agentic` rubric anchors routine installs,
-# builds, multi-file edits and standard debugging at MEDIUM, keeping ordinary
-# engineering traffic off the allowance-metered Go pools.
+# Complexity router: re-classifies on each human ask but replays the held decision on agent-loop tool continuations, so a long loop never switches tier mid-flight; all tier pools are cloud-only (a GPU-held node cannot stall router traffic) and the `agentic` rubric anchors routine engineering at MEDIUM, off the allowance-metered Go pools.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel

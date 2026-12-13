@@ -1,12 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Z.AI Coding Plan lane - a flat subscription whose weekly credit windows reset
-# and never roll over, so the goal is to DRAIN them. Roles: (1) named fallback
-# target for every lane in litellmproxy when a Go window runs dry; (2) co-primary
-# at the same order as the Go rungs in implementation-pool (Go w1 : ZAI w2);
-# (3) vision fallback for workhorse-pool.
-# Flash first (w2, 0.4x off-peak credits, largest window); GLM-5.3 (w1) is stronger
-# but credit-hungry (1x off-peak / 3x peak, peak Mon-Fri 14:00-18:00 SGT).
-# NOTE: the coding endpoint's training/retention terms differ from Go's pool.
+# Z.AI Coding Plan lane - a flat subscription whose weekly credit windows reset and never roll over, so the goal is to DRAIN them; roles: named fallback target for every lane when a Go window runs dry, co-primary in implementation-pool (Go w1 : ZAI w2), vision fallback for workhorse-pool. Flash first (w2, 0.4x off-peak credits, largest window); GLM-5.3 (w1) is stronger but credit-hungry (1x off-peak / 3x peak, peak Mon-Fri 14:00-18:00 SGT). NOTE: the coding endpoint's training/retention terms differ from Go's pool.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---

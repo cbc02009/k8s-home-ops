@@ -38,10 +38,7 @@ spec:
             configBlock: |-
               pods verified
               fallthrough in-addr.arpa ip6.arpa
-          # No autopath: serving <service>.<namespace> as top-level zones
-          # shadows public domains that match (the old `ai` namespace was a
-          # delegated public TLD — renamed to `llm` 2026-11-13; the residual
-          # opencode.ai collision is handled by forceRename: opencode-svc).
+          # No autopath: serving <service>.<namespace> as top-level zones shadows matching public domains; the residual opencode.ai collision is handled by forceRename: opencode-svc.
           - name: forward
             parameters: . /etc/resolv.conf
           - name: cache

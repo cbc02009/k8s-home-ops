@@ -1,7 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp on
-# the dGPU. REPO source (multi-file staging) is required because spec.mmproj
-# is set. docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
+# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp on the dGPU; REPO source (multi-file staging) is required because spec.mmproj is set.
+# docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
@@ -39,17 +38,12 @@ spec:
     idleTimeoutSeconds: 1800
   replicas: 1
   priority: normal
-  # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst,
-  # 500). The pool owns spec.replicas: scale-ups are slot requests, bare
-  # scale-downs are reverted; parks go through the modelpool-drained
-  # annotation + replicas 0 (just swarm tag-down).
+  # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst, 500); the pool owns spec.replicas - scale-ups are slot requests, bare scale-downs are reverted, parks go through the modelpool-drained annotation + replicas 0.
   priorityClassName: gpu-interactive
   runtimeClassName: nvidia
   nodeSelector:
     topology.kubernetes.io: dgpu
-  # 16384 ctx across 2 parallel slots = 8192/slot: each slot must hold image
-  # tokens + the story prompt + up to 2048 output tokens (2090-token vision
-  # requests were rejected at 2048/slot).
+  # 16384 ctx across 2 parallel slots = 8192/slot: each slot must hold image tokens + the story prompt + up to 2048 output tokens (2090-token vision requests were rejected at 2048/slot).
   contextSize: 16384
   parallelSlots: 2
   batchSize: 2048

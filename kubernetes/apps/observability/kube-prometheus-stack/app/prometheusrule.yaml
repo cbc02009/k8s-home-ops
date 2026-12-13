@@ -1,5 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+# In-house rules for this cluster's failure modes (HPA/zeroscaler, DNS SERVFAIL amplification, probe gating) beyond the chart defaults.
+# docs: outline Homelab/home-ops-agent-docs/observability
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:
@@ -35,9 +37,7 @@ spec:
             severity: critical
     - name: hpa
       rules:
-        # Like the chart's KubeHpaMaxedOut (disabled via defaultRules.disabled)
-        # but excludes maxReplicas <= 1 HPAs: zeroscaler gates run at max by
-        # design while the NAS is healthy.
+        # Like the chart's KubeHpaMaxedOut (disabled via defaultRules.disabled) but excludes maxReplicas <= 1 HPAs: zeroscaler gates run at max by design while the NAS is healthy.
         - alert: KubeHpaMaxedOut
           annotations:
             description: HPA {{ $labels.namespace }}/{{ $labels.horizontalpodautoscaler }} has been running at max replicas for longer than 15 minutes on cluster {{ $labels.cluster }}.
@@ -47,9 +47,7 @@ spec:
           for: 15m
           labels:
             severity: warning
-        # Catches the failure mode seen on 2026-11: every zeroscaler HPA sat with
-        # ScalingActive=False (FailedGetExternalMetric) because prometheus-adapter
-        # was never registered in the observability kustomization.
+        # Catches zeroscaler HPAs sitting with ScalingActive=False (FailedGetExternalMetric) when prometheus-adapter is missing from the observability kustomization.
         - alert: HpaScalingInactive
           annotations:
             description: HPA {{ $labels.namespace }}/{{ $labels.horizontalpodautoscaler }} cannot compute a replica count (ScalingActive=False), usually because its metrics source is unavailable or not deployed. Autoscaling is inert until this clears.
@@ -60,10 +58,7 @@ spec:
             severity: warning
     - name: dns
       rules:
-        # A SERVFAIL rate here is how the 2026-12-09 incident looked from the
-        # metrics side: cached SERVFAILs for ndots-expanded names kept musl
-        # resolvers (postgres-init) from ever asking the bare cluster.local
-        # name, hanging their pg readiness for the cache duration.
+        # Cached SERVFAILs for ndots-expanded names keep musl resolvers (postgres-init) from ever asking the bare cluster.local name, hanging pg readiness for the cache duration.
         - alert: CoreDnsServfailRate
           annotations:
             description: CoreDNS pod {{ $labels.pod }} is serving SERVFAIL responses at {{ $value | humanize }} per second — upstream forward failures are being amplified to clients.

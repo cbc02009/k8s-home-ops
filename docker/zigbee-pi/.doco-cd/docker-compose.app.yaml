@@ -1,9 +1,5 @@
 ---
-# This file is not managed by doco-cd because it can't manage itself
-# Instead it is deployed manually on the Pi (docker compose up -d)
-# NOTE: no SECRET_PROVIDER here - this instance has no external_secrets.
-# If op:// refs are added to .doco-cd.yaml, mirror the secret-provider setup
-# from docker/truenas/.doco-cd/docker-compose.app.yaml.
+# Not managed by doco-cd (it can't manage itself): deployed manually on the Pi. No SECRET_PROVIDER here - this instance has no external_secrets; if op:// refs are added to .doco-cd.yaml, mirror docker/truenas/.doco-cd/docker-compose.app.yaml.
 configs:
   poll-config.yml:
     content: |

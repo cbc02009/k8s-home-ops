@@ -1,8 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/grafana.integreatly.org/grafanadashboard_v1beta1.json
-# The chart's bundled GrafanaDashboard was removed in spegel 0.8.0
-# (spegel-org/spegel#1512); this restores it as an app-owned CR with the
-# last known JSON adapted to the 0.8.x metrics.
+# The chart dropped its bundled GrafanaDashboard in 0.8.0 (spegel-org/spegel#1512) — restored here as an app-owned CR, JSON adapted to 0.8.x metrics.
 apiVersion: grafana.integreatly.org/v1beta1
 kind: GrafanaDashboard
 metadata:

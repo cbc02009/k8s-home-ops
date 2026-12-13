@@ -1,10 +1,6 @@
 #!/usr/bin/env sh
-# One-shot bootstrap: creates the doco-cd stack from this repository and exits. Afterwards Doco-CD
-# manages (and updates) its own stack like any other. Run as root on the NAS, once, from a checkout:
-#
-#   SECRET_PROVIDER_CONNECT_HOST=<connect url> sh docker/system/doco-cd/bootstrap.sh
-#
-# The image is read from compose.yaml next to this script, so there is nothing to keep in step.
+# One-shot bootstrap: creates the doco-cd stack from this repository and exits; Doco-CD then manages (and updates) its own stack. The image is read from compose.yaml next to this script.
+# Usage: as root on the NAS, once, from a checkout -- SECRET_PROVIDER_CONNECT_HOST=<connect url> sh docker/truenas/bootstrap.sh
 set -eu
 
 DIR="$(cd "$(dirname "$0")" && pwd)"
@@ -17,8 +13,7 @@ for f in 1pw_token; do
 done
 [ -z "$(docker ps -q --filter publish=8880)" ] || { echo "port 8880 is in use: stop the TrueNAS doco-cd app first" >&2; exit 1; }
 
-# The bootstrap deploys every stack in .doco-cd.yaml (adopting the running projects by name), so it
-# needs the same secret provider and token files as the long-running instance.
+# The bootstrap deploys every stack in .doco-cd.yaml (adopting the running projects by name), so it needs the same secret provider and token files as the long-running instance.
 docker run --rm \
   -v /var/run/docker.sock:/var/run/docker.sock \
   -v /mnt/smoltank/apps/doco-cd:/data \

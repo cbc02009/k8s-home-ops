@@ -1,11 +1,7 @@
 ---
 # yaml-language-server: $schema=https://json.schemastore.org/helmfile
 
-# Bootstraps cluster-wide Custom Resource Definitions (CRDs) by extracting them
-# from upstream Helm charts and applying them directly with kubectl. The releases
-# CRDs only (rendered via --include-crds, never reconciled as releases):
-# installed out-of-band so they exist before Flux reconciles CRD-backed
-# workloads, avoiding dependsOn chains on every consumer.
+# Cluster-wide CRDs applied out-of-band (rendered via --include-crds, never reconciled as releases) so they exist before Flux reconciles CRD-backed workloads.
 
 helmDefaults:
   args:
@@ -20,9 +16,6 @@ defaultInherit: default
 releases:
   - name: envoy-gateway
     namespace: network
-
-  # - name: externaldns-cloudflare
-  #   namespace: network
 
   - name: grafana-operator
     namespace: observability

@@ -32,18 +32,12 @@ spec:
           terminationGracePeriodSeconds: 120
 
         initContainers:
-          # The completion hook is a script the qBittorrent container shells
-          # out to, so it must exist on disk at start-up. Package it as an
-          # image (idea-forge/companion-hook, built from the tooling repo) and
-          # copy it onto a shared emptyDir here -- upstream qBittorrent stays
-          # the image that runs, and no shell lives in this manifest.
+          # qBittorrent shells out to the completion hook, so the script must exist on disk at start-up — copy it to the shared emptyDir.
           01-companion-hook:
             image:
               repository: git.ctec.run/idea-forge/companion-hook
               tag: 1.0.0@sha256:a3333e228c7681e0c56ac0c93345580274cd45baf060b98928a16332429cf897
-            # The image's default command copies to /out; this deployment
-            # mounts the shared volume at /scripts instead (the path
-            # qBittorrent's saved autorun command calls).
+            # The image's default command copies to /out; this deployment mounts the shared volume at /scripts (the path qBittorrent's saved autorun command calls).
             command:
               - sh
               - -c

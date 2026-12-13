@@ -9,9 +9,7 @@ spec:
   transport: streamable-http
   proxyPort: 8080
   mcpPort: 8000
-  # The MCP transport is served at /mcp on the web listen address; the ToolHive
-  # transparent proxy forwards the /mcp path through to this port unchanged.
-  # The HTTP transport is stateless, so no session affinity is needed.
+  # The MCP transport is served at /mcp on the web listen address; the ToolHive transparent proxy forwards the /mcp path through unchanged, and the HTTP transport is stateless so no session affinity is needed.
   sessionAffinity: None
   args:
     - --mcp.transport=http

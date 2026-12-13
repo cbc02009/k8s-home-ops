@@ -1,6 +1,4 @@
-# ctec.run — hand-managed DNS records (module: cf-zone).
-# Generated from live Cloudflare inventory; external-dns, cert-manager and
-# stale dated DKIM selectors are intentionally NOT managed here.
+# ctec.run — hand-managed DNS records (module: cf-zone), generated from live Cloudflare inventory; external-dns, cert-manager and stale dated DKIM selectors are intentionally NOT managed here.
 
 module "ctec_run" {
   source = "./modules/cf-zone"

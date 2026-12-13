@@ -1,5 +1,4 @@
-# One-time imports from live Cloudflare record IDs (pulled 2026-11-26).
-# After the first successful apply, delete this entire file.
+# One-time imports from live Cloudflare record IDs; delete this entire file after the first successful apply.
 
 import {
   to = module.ctec_run.cloudflare_dns_record.records["dkim-1"]

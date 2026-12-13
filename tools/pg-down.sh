@@ -1,13 +1,6 @@
 #!/usr/bin/env bash
-# pg-quiesce.sh — scale all main-postgres consumers down/up for a maintenance window.
-# Targets: apps pointing at the CNPG `postgres` cluster (live-verified); other
-# clusters (postgres-immich, postgres-ai) and non-postgres apps are excluded.
-# Usage: ./pg-quiesce.sh down|up|status
-#   down: suspend the app's Flux Kustomization + HelmRelease, delete zeroscaler
-#         HPAs (kubectl scale doesn't stick against a live HPA), record replicas,
-#         scale deployments to 0, suspend the backup cronjob.
-#   up:   scale back, unsuspend cronjob, resume Flux (HPAs re-created min=0/max=1).
-# Requires: kubectl, flux, a kubeconfig with cluster-admin.
+# pg-down.sh — scale all main-postgres consumers down/up for a maintenance window (CNPG `postgres` cluster targets only; postgres-immich/ai and non-postgres apps are excluded).
+# Usage: ./pg-down.sh down|up|status - down: suspend Flux K+HR, delete zeroscaler HPAs (kubectl scale doesn't stick against a live HPA), scale to 0, suspend backup cronjob; up: reverse; requires kubectl, flux, cluster-admin kubeconfig.
 set -euo pipefail
 STATE_FILE="${PG_STATE_FILE:-${TMPDIR:-/tmp}/pg-quiesce-state.tsv}"
 # Toggle optional targets with INCLUDE_GATUS=0 / INCLUDE_PGADMIN=0

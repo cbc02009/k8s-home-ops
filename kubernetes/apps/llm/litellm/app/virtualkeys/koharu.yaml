@@ -9,10 +9,7 @@ spec:
   keyAlias: Koharu
   secretName: litellm-key-koharu
   secretKey: api-key
-  # Koharu runs its own OCR and inpainting as local models; only the LLM
-  # translation goes through the proxy, now to the no-training cloud lane
-  # (the local qwen3.8-27b was decommissioned 2026-12-03; no-training policy
-  # keeps unpublished manga translations out of training corpora).
+  # Koharu runs its own OCR and inpainting locally; only LLM translation goes through the proxy, to the no-training cloud lane - unpublished manga translations must stay out of training corpora.
   models:
   - no-training-pool
 ---

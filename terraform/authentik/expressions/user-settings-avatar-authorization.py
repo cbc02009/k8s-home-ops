@@ -1,5 +1,4 @@
-# Authentik User Avatar Policy with JWT-signed URLs
-# For Enrollment/User Settings Stage
+# Authentik user avatar policy with JWT-signed URLs (enrollment / user-settings stage)
 
 import hashlib
 import time

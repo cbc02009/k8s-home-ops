@@ -4,10 +4,7 @@ kind: ServiceAccount
 metadata:
   name: kubectl-mcp-readonly
 ---
-# Broad read-only access, split across TWO ClusterRoles; Secrets (core v1) are
-# excluded from both. The split is mandatory: a ClusterRole with an
-# aggregationRule has its rules field owned by the aggregation controller, which
-# overwrites anything written beside it. Both bind the same ServiceAccount.
+# Broad read-only access, split across TWO ClusterRoles; Secrets (core v1) excluded from both. The split is mandatory: a ClusterRole with an aggregationRule has its rules field owned by the aggregation controller, which overwrites anything written beside it; both bind the same ServiceAccount.
 # docs: outline Homelab/home-ops-agent-docs/toolhive
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
@@ -72,9 +69,7 @@ rules:
       - get
       - list
       - watch
-  # All non-core API groups: full resource read (Secret objects are not in these groups).
-  # Includes built-in API groups plus every CRD group reported from the cluster (minus "").
-  # CRDs whose operators ship aggregate-to-view ClusterRoles are also covered by aggregationRule above.
+  # All non-core API groups: full resource read (Secret objects are not in these groups); includes built-in API groups plus every CRD group reported from the cluster (minus "") - CRDs whose operators ship aggregate-to-view ClusterRoles are also covered by the aggregationRule above.
   - apiGroups:
       - acme.cert-manager.io
       - actions.github.com

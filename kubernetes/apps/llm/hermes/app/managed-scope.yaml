@@ -13,13 +13,7 @@ spec:
     creationPolicy: Owner
     template:
       data:
-        # The managed-scope .env (HERMES_MANAGED_DIR -> the projected /etc/hermes-managed
-        # volume) is applied LAST with override to EVERY profile's secret scope, which
-        # per-profile .env files cannot guarantee (a new profile would start without the
-        # camofox entries). URLs live beside the keys because a projected volume cannot
-        # merge a ConfigMap and a Secret. SWARMUI_URL points at the parked swarmui
-        # Deployment - clients treat connection-refused as "bring swarmui up". ONE .env
-        # key: the volume mounts exactly this key as the file.
+        # The managed-scope .env (HERMES_MANAGED_DIR) is applied LAST with override to EVERY profile's secret scope, which per-profile .env files cannot guarantee (a new profile would start without the camofox entries); URLs live beside the keys because a projected volume cannot merge a ConfigMap and a Secret; SWARMUI_URL points at the parked Deployment - clients treat connection-refused as "bring swarmui up".
         # docs: outline Homelab/home-ops-agent-docs/hermes-app
         .env: |
           CAMOFOX_API_KEY={{ .camofox_api_key }}
@@ -34,9 +28,7 @@ spec:
         - regexp:
             source: "(.*)"
             target: "camofox_$1"
-    # The swarmui agent account's API token (1Password item "swarmui",
-    # field "agent_api_key" - an exception to the usual api_key name),
-    # scoped on the SwarmUI side to a generate-only role.
+    # SwarmUI agent account's API token (field "agent_api_key" - an exception to the usual api_key name), scoped on the SwarmUI side to a generate-only role.
     - extract:
         key: swarmui
       rewrite:

@@ -8,11 +8,7 @@ spec:
   groups:
     - name: swarmui.rules
       rules:
-        # Session sentinel, not a page (null receiver). Watches the swarmui-backend
-        # WORKER: while it holds the dGPU, imgtagger is parked by the ModelPool and its
-        # down-alerts are expected. Alertmanager inhibits the tagger down-family while
-        # this fires; a tag burst preempting the worker resolves the sentinel and normal
-        # tagger alerting resumes.
+        # Session sentinel, not a page (null receiver): while the worker holds the dGPU, imgtagger is parked by the ModelPool and its down-alerts are expected - Alertmanager inhibits the tagger down-family while this fires; a tag burst preempting the worker resolves it.
         # docs: outline Homelab/home-ops-agent-docs/observability
         - alert: SwarmUIActive
           expr: |-

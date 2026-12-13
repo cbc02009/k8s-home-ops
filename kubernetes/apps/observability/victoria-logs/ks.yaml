@@ -16,7 +16,5 @@ spec:
     name: flux-system
     namespace: flux-system
   targetNamespace: observability
+  # The vector DaemonSet's dGPU tolerations live in chart values (app/helmrelease.yaml) — a kustomize patch here is silently reverted when the HelmRelease re-renders.
   wait: false
-  # The vector DaemonSet's dGPU tolerations live in chart values
-  # (app/helmrelease.yaml) — a kustomize patch here is silently reverted
-  # when the HelmRelease re-renders the DaemonSet.

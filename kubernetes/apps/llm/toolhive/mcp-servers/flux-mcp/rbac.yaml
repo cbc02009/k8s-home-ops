@@ -31,9 +31,7 @@ subjects:
     name: flux-mcp
     namespace: llm
 ---
-# Write access limited to Flux API groups: enables the MCP
-# reconcile/suspend/resume tools (annotation/spec patches) and
-# apply/delete of Flux objects, but nothing outside Flux CRDs.
+# Write access limited to Flux API groups: enables the MCP reconcile/suspend/resume tools (annotation/spec patches) and apply/delete of Flux objects, but nothing outside Flux CRDs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

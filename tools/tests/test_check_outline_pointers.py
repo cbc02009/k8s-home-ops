@@ -21,8 +21,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 SCRIPT = pathlib.Path(__file__).resolve().parents[1] / "check-outline-pointers.py"
 
-# Collection name -> (id, root documents). Two roots in one collection exercises
-# the array payload the gateway returns when a collection has sibling top-level docs.
+# Collection name -> (id, root documents); two roots in one collection exercise the array payload the gateway returns for sibling top-level docs.
 COLLECTIONS = {
     "Homelab": (
         "col-homelab",
@@ -125,14 +124,12 @@ class Handler(BaseHTTPRequestHandler):
                     400,
                 )
             if Handler.PROTOCOL_ERROR:
-                # 200 + a JSON-RPC error envelope: the shape the gateway returns
-                # for an unknown tool or unreadable request.
+                # 200 + a JSON-RPC error envelope: the shape the gateway returns for an unknown tool or unreadable request.
                 return self._json(
                     {"jsonrpc": "2.0", "id": body.get("id"), "error": {"code": -32602, "message": "bad request"}},
                     200,
                 )
-            # Mirror the real gateway: only the bare `outline_list_*` names exist.
-            # Calling anything else is a JSON-RPC error, never "the doc is gone".
+            # Mirror the real gateway: only the bare `outline_list_*` names exist; anything else is a JSON-RPC error, never "the doc is gone".
             name = (body.get("params") or {}).get("name")
             arguments = (body.get("params") or {}).get("arguments") or {}
             if name == "outline_list_collections":
@@ -373,8 +370,7 @@ def main() -> int:
             check("gateway 500 does not claim the pointer is dead", "DEAD POINTER" not in out, out.strip())
             check("gateway 500 reports unreachable", "unverified" in out or "could not reach" in out, out.strip())
 
-        # 13. A JSON-RPC error envelope (what a wrong tool name produces) must not
-        #     be read as "the document is missing" — that mislabelled every pointer dead.
+        # 13. A JSON-RPC error envelope (what a wrong tool name produces) must not be read as "the document is missing" — that mislabelled every pointer dead.
         with tempfile.TemporaryDirectory() as tmp:
             root = pathlib.Path(tmp)
             write(root, "AGENTS.md", "# docs: outline Homelab/k8s-home-ops/Agents\n")

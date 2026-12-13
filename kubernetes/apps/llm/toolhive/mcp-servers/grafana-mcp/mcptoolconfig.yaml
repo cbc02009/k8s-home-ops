@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcptoolconfig_v1beta1.json
-# Prune the 80 live grafana-mcp tools down to the 54 read/observability surface
-# (get_/list_/query_/search_/analyze_/check_/diff_). Dropped: every create_/update_/delete_ write, the
-# grafana_api_request escape hatch, plugin install, alerting routing/silence writes, and the LoKI
-# alloy label suggestor - agent work in this cluster is read-only against grafana.
+# Prune the 80 live grafana-mcp tools down to the 54 read/observability surface (get_/list_/query_/search_/analyze_/check_/diff_); dropped every create_/update_/delete_ write, the grafana_api_request escape hatch, plugin install, alerting routing/silence writes and the Loki alloy label suggestor - agent work in this cluster is read-only against grafana.
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPToolConfig
 metadata:
