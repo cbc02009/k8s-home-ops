@@ -9,7 +9,6 @@ spec:
     kind: OCIRepository
     name: *app
   interval: 30m
-  # headroom for cold-node pulls: the Deployment's 600s progress deadline stalled the first installs
   timeout: 15m
   values:
     controllers:
