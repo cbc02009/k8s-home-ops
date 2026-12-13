@@ -29,6 +29,9 @@ spec:
       APP: *app
       IP: 10.6.0.9
       PVC_CAPACITY: "10Gi"
+      ZEROSCALER_METRIC_NAME: nfs_vpn_probe_success
+      ZEROSCALER_JOB_NAME: nfs_vpn_probe
+      ZEROSCALER_SCALEDOWN_WINDOW: "600"
   prune: true
   sourceRef:
     kind: GitRepository

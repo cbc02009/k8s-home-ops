@@ -44,6 +44,7 @@ metadata:
   name: vpn-icmp-external
 spec:
   module: icmp
+  jobName: vpn_icmp_probe
   prober:
     url: blackbox-exporter-vpn.observability.svc.cluster.local:9115
   targets:
@@ -58,6 +59,7 @@ metadata:
   name: vpn-http-external
 spec:
   module: http_2xx
+  jobName: vpn_http_probe
   prober:
     url: blackbox-exporter-vpn.observability.svc.cluster.local:9115
   targets:
