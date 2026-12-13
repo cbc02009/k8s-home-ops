@@ -94,7 +94,11 @@ jobs:
           (cd "${RUNNER_TEMP}" && grep " tofu_${version}_linux_amd64.zip$" SHA256SUMS | sha256sum -c -)
           unzip -o -q "${RUNNER_TEMP}/tofu_${version}_linux_amd64.zip" tofu -d "${RUNNER_TEMP}/bin"
           echo "${RUNNER_TEMP}/bin" >> "$GITHUB_PATH"
-          tofu version
+
+      # GITHUB_PATH applies from the next step on, so the binary is only
+      # provable on PATH here, not inside the install step.
+      - name: Verify tofu
+        run: tofu version
 
       - name: Check formatting
         run: tofu fmt -check -recursive terraform/${{ matrix.stack }}
