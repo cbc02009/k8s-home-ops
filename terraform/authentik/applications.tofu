@@ -329,5 +329,5 @@ module "proxy-manavault" {
   authorization_flow = resource.authentik_flow.provider-authorization-implicit-consent.uuid
   invalidation_flow  = resource.authentik_flow.provider-invalidation.uuid
   # static assets and public share links stay unauthenticated at the outpost
-  skip_path_regex = "^(/assets/.*|/share/.*|/site\\.webmanifest|/sw\\.js|/favicon\\.ico|/\\.well-known/assetlinks\\.json)$"
+  ignore_paths = "^(/assets/.*|/share/.*|/site\\.webmanifest|/sw\\.js|/favicon\\.ico|/\\.well-known/assetlinks\\.json)$"
 }

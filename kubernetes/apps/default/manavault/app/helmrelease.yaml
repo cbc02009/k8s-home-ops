@@ -24,8 +24,7 @@ spec:
               MANAVAULT_PUBLIC_HOST: ${HOSTNAME}
               MANAVAULT_SECURE_COOKIES: "true"
               MANAVAULT_TRUST_PROXY_HEADERS: "true"
-              # Authentik forward-auth at the gateway owns login (module proxy-manavault);
-              # built-in password auth is off
+              # login is Authentik forward-auth at the gateway (module proxy-manavault)
               MANAVAULT_AUTH_DISABLED: "true"
             envFrom:
               - secretRef:
@@ -92,9 +91,7 @@ spec:
           - name: envoy-internal
             namespace: network
         rules:
-          # Authentik embedded outpost: login redirects and the callback land
-          # here; the outpost allowlists its own paths so the gateway's
-          # ext-auth SecurityPolicy does not loop on them
+          # login callback: must resolve before the app rule or the redirect loops
           - name: outpost
             matches:
               - path:
