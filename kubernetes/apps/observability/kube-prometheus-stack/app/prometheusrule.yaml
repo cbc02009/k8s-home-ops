@@ -74,9 +74,7 @@ spec:
             severity: warning
     - name: zeroscaler
       rules:
-        # AND-gate for zeroscaler HPAs that must also drop when the VPN path is
-        # down (qbittorrent): nfs_probe AND vpn_http_probe, fail-closed on a
-        # missing vpn series via `or vector(0)`.
+        # nfs_probe AND vpn_http_probe; fail-closed (0) when the vpn series is missing.
         - record: nfs_vpn_probe_success
           expr: |-
             label_replace(
