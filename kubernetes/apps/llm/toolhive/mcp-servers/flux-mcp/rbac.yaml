@@ -43,6 +43,7 @@ rules:
       - fluxcd.controlplane.io
       - helm.toolkit.fluxcd.io
       - image.toolkit.fluxcd.io
+      - inference.llmkube.dev
       - kustomize.toolkit.fluxcd.io
       - notification.toolkit.fluxcd.io
       - source.toolkit.fluxcd.io
