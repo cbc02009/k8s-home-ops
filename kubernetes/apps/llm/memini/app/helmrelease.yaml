@@ -27,11 +27,7 @@ spec:
         type: deployment
         annotations:
           reloader.stakater.com/auto: "true"
-        # Provisioning (postgres backend): home-operations/postgres-init runs as the
-        # cluster superuser with the INIT_POSTGRES_* keys, creates the memini role and
-        # database, then executes /initdb/memini.sql (postgres-init.yaml) - vchord is
-        # not a trusted extension, so only a superuser can create it and the app's own
-        # CREATE EXTENSION IF NOT EXISTS then no-ops. Idempotent.
+        # Provisioning (postgres backend): postgres-init runs as the cluster superuser with the INIT_POSTGRES_* keys, creates the memini role and database, then executes /initdb/memini.sql - vchord is not a trusted extension, so only a superuser can create it (the app's own CREATE EXTENSION then no-ops); idempotent.
         # docs: outline Homelab/home-ops-agent-docs/memini
         initContainers:
           01-init-db:
@@ -41,18 +37,13 @@ spec:
             envFrom: &envFrom
               - secretRef:
                   name: memini
-            # Mounts the postgres-init-sql persistence item (below) at
-            # /initdb/memini.sql; postgres-init executes it after creating
-            # the database.
+            # Mounts the postgres-init-sql persistence item (below) at /initdb/memini.sql; postgres-init executes it after creating the database.
         containers:
           main:
             env:
               MEMINI_API_KEYS_FILE: /etc/memini/api-keys.yaml
               MEMINI_BACKEND: postgres
-              # The DSN (and the INIT_POSTGRES_* keys the 01-init-db init
-              # container below consumes) arrive via envFrom from the
-              # `memini` secret, templated in externalsecret.yaml from the
-              # 1Password `memini` item - no password in this manifest.
+              # The DSN and the INIT_POSTGRES_* keys the 01-init-db init container consumes arrive via envFrom from the `memini` secret, templated in externalsecret.yaml from the 1Password `memini` item - no password in this manifest.
               MEMINI_DEFAULT_NAMESPACE: default
               MEMINI_EMBED_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
               MEMINI_EMBED_MODEL: embed # Qwen3-Embedding-0.6B, 1024-dim, 32k ctx
@@ -68,15 +59,9 @@ spec:
               MEMINI_SHORT_TERM_CAP: 300
               MEMINI_ASSESS_BATCH: "5"
               MEMINI_LLM_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
-              # memini-pool: deepseek-flash on the direct API, prepaid cash, thinking disabled
-              # at the deployment level (gate-probed: JSON verdict 0.52s, cache live). Cloud-
-              # only since the 27b floor left the pools - consolidation never depends on the
-              # mayne GPU. MEMINI_LLM_MAX_TOKENS must stay <= 16384.
+              # memini-pool: deepseek-flash on the direct API, prepaid cash, thinking disabled at the deployment level; cloud-only so consolidation never depends on the mayne GPU. MEMINI_LLM_MAX_TOKENS must stay <= 16384.
               MEMINI_LLM_MODEL: memini-pool
-              # Upstream default (4096 via maxTokensOr). 24576 let the 27B decode past the 60s
-              # async consolidation job cap (hardcoded v0.7.39,
-              # internal/service/consolidate.go:27) so slow merges died on "context deadline
-              # exceeded" and memories were stored raw instead of merged.
+              # Upstream default is 4096 via maxTokensOr: a larger cap let the 27B decode past the async consolidation job's hardcoded 60s cap, so slow merges died on "context deadline exceeded" and memories were stored raw instead of merged.
               MEMINI_LLM_MAX_TOKENS: "4096"
               MEMINI_DISTILL_TIMEOUT: 600s
               # Keep distillation on so the classifier runs; otherwise all writes land in
@@ -95,9 +80,7 @@ spec:
               MEMINI_DEMOTE_AFTER: 72h
               MEMINI_RERANK_POOL: "5"
               MEMINI_RERANK_MAX_DOC_CHARS: "4096"
-              # Must stay >= POOL * MAX_DOC_CHARS + query + envelope, else memini
-              # shards one recall into N *serial* requests and pays the query N times.
-              # 5 * 4096 + 512 + 44 = 21036. Paired with rerank contextSize 16384.
+              # Must stay >= POOL * MAX_DOC_CHARS + query + envelope (5 * 4096 + 512 + 44 = 21036), else memini shards one recall into N *serial* requests and pays the query N times. Paired with rerank contextSize 16384.
               MEMINI_RERANK_MAX_BATCH_CHARS: "24000"
               MEMINI_EMBED_API_KEY:
                 valueFrom:
@@ -146,18 +129,12 @@ spec:
                     name: memini
                     key: MEMINI_API_KEY
     persistence:
-      # The chart's default renders a 5Gi sqlite data PVC (mounted at /data,
-      # and into the fsck cronjob as well). All memini data lives in the
-      # postgres-ai cluster, so the PVC and its mounts must stay disabled —
-      # do not drop this block.
+      # The chart's default renders a 5Gi sqlite data PVC (mounted at /data and into the fsck cronjob); all memini data lives in the postgres-ai cluster, so this must stay disabled - do not drop the block.
       data:
         enabled: false
       api-keys:
         enabled: true
-      # SQL the 01-init-db init container runs as the cluster superuser after
-      # creating the role/database (vchord is not a trusted extension, so
-      # only the superuser can create it). Mounted into that init container
-      # only, via advancedMounts.
+      # SQL the 01-init-db init container runs as the cluster superuser (vchord is not a trusted extension); mounted into that init container only, via advancedMounts.
       postgres-init-sql:
         type: configMap
         name: memini-postgres-init

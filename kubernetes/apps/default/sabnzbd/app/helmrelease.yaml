@@ -64,10 +64,7 @@ spec:
                 cpu: 100m
                 memory: 256Mi
               limits:
-                # par2 verification + unrar direct-unpack to NFS spikes to
-                # ~6.3Gi on large jobs (measured 14d peak); limit==request
-                # OOMKilled the pod mid-unpack. Keep the small request, give
-                # the limit real burst headroom.
+                # limit==request OOMKilled the pod mid-unpack (par2 + unrar to NFS burst ~6Gi); keep the small request, give the limit real burst headroom.
                 memory: 9Gi
     defaultPodOptions:
       securityContext:

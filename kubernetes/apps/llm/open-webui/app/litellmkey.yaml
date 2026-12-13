@@ -10,12 +10,9 @@ spec:
   secretName: litellm-key-open-webui
   secretKey: api-key
   models:
-  # Chat-UI cloud lane: workhorse-pool (vision-capable paid rungs; absorbed the
-  # former go-chat lane). The local 27B default was decommissioned
-  # 2026-12-03; premium $15 lanes stay out.
+  # Chat-UI cloud lane: workhorse-pool (vision-capable paid rungs); premium $15 lanes stay out.
   - workhorse-pool
-  # Z.AI Coding Plan lane: the mutual fallback for the Go lanes (vision
-  # capable, and its weekly credits do not roll over).
+  # Z.AI Coding Plan lane: the mutual fallback for the Go lanes (vision capable; weekly credits do not roll over).
   - zai-pool
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/external-secrets.io/pushsecret_v1alpha1.json

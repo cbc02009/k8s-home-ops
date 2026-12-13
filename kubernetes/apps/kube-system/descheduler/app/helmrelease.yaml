@@ -20,9 +20,7 @@ spec:
           pluginConfig:
             - name: DefaultEvictor
               args:
-                # Only evict pods that can actually schedule elsewhere
-                # (taints, affinity, resources, hostport) -- keeps LNU from
-                # churning pods pinned to their only viable node.
+                # Only evict pods that can actually schedule elsewhere (taints, affinity, resources, hostport) — LNU must not churn pods pinned to their only viable node.
                 nodeFit: true
                 podProtections:
                   defaultDisabled:
@@ -33,12 +31,7 @@ spec:
               args:
                 metricsUtilization:
                   source: KubernetesMetrics
-                # Pods-only, on purpose: node memory idles at 26-39% (rook-ceph
-                # floor), so memory thresholds never qualify a node; the real skew
-                # is pod-count (toolhive fleet bin-packed onto uiharu).
-                # -- only the pods dimension is meaningful.
-                # 65/95: miri+sakura (~55-62% pods) qualify as destinations,
-                # only uiharu at the 110-pod kubelet cap is a source.
+                # Pods-only, on purpose: node memory idles at 26-39% (rook-ceph floor), so only pod-count is meaningful; 65/95 makes uiharu (110-pod cap) the only source, miri+sakura (~55-62%) destinations.
                 thresholds:
                   pods: 65
                 targetThresholds:

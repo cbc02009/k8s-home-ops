@@ -11,9 +11,7 @@ spec:
   interval: 30m
   values:
     defaultPodOptions:
-      # Node utility: pin to the dGPU worker (mayne) only. No runtimeClassName:
-      # this touches host CPU/PCI sysfs, not the GPU, so it does not need the
-      # nvidia container runtime.
+      # Pin to the dGPU worker (mayne); no runtimeClassName — this touches host CPU/PCI sysfs, not the GPU, so it needs no nvidia container runtime.
       nodeSelector:
         topology.kubernetes.io: dgpu
       tolerations:
@@ -35,12 +33,10 @@ spec:
                 set -uo pipefail
                 SYS=/host/sys
                 log(){ printf '[%s] node-power-tuner: %s\n' "$(date -u +%FT%TZ)" "$*"; }
-                # NVIDIA vendor id: the 4090 holds the always-resident imgtagger
-                # model (a live CUDA context), so it must NOT be put into runtime
-                # PM and its busy PCIe link is left at the default ASPM.
+                # NVIDIA vendor id: the 4090 holds the always-resident imgtagger model (live CUDA context) — it must NOT enter runtime PM; its busy PCIe link keeps the default ASPM.
                 NVIDIA_VENDOR=0x10de
-                # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
                 # xHCI (0x0c03) skipped: runtime-PM on a flaky controller is a risk; a few watts isn't worth it.
+                # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
                 apply_once(){
                   # (1) CPU: governor -> schedutil, EPP -> balance_power (AMD amd_pstate)
                   for c in "$SYS"/devices/system/cpu/cpu[0-9]*; do

@@ -1,17 +1,10 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Dedicated cloud lane for image-prompt -> tag conversion (prompt2tags.py),
-# allow-listed to its own consumer key (virtualkeys/imgtags.yaml) so tagging never
-# queues behind agent/coding traffic. Cloud-only by design - the GPU lane is not
-# resident exactly when this lane is used.
-# All rungs sit at ONE order with EQUAL weights: because `order` is a filter, a
-# cost ladder would pin the pool to a single Go allowance bucket. DATA POLICY:
-# everything here is no-training; Z.AI and contributor rungs stay out.
+# Dedicated cloud lane for image-prompt -> tag conversion (prompt2tags.py), allow-listed to its own consumer key (virtualkeys/imgtags.yaml) so tagging never queues behind agent/coding traffic; cloud-only by design (the GPU lane is not resident exactly when this lane is used). All rungs sit at ONE order with EQUAL weights - because `order` is a filter, a cost ladder would pin the pool to a single Go allowance bucket. DATA POLICY: everything here is no-training; Z.AI and contributor rungs stay out.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: cheapest paid class; classifier-pool measured ~1-2s verdicts on
-# this rung.
+# order 1: cheapest paid class.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -39,8 +32,7 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: the plan's fastest paid rung (p50 ~2s / p90 ~5s, Nov 17-21
-# window).
+# order 1: the plan's fastest paid rung.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -68,9 +60,7 @@ spec:
       cache_read_input_token_cost: 1e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: cheapest output of the three ($0.28/M out) and the lowest burn
-# multiplier (2.0x); dropped from workhorse-pool for glm redundancy - here
-# cost rules, not redundancy.
+# order 1: cheapest output of the three and the lowest burn multiplier (2.0x); dropped from workhorse-pool for glm redundancy - here cost rules, not redundancy.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

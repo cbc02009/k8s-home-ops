@@ -34,9 +34,7 @@ resource "authentik_property_mapping_provider_scope" "email" {
   expression = file("./expressions/openid-scope-email.py")
 }
 
-# litellm UI role claim: users in the litellm-admin group (group attribute
-# litellm_role=proxy_admin) get the LiteLLM admin role, everyone else
-# internal_user. Values must match LiteLLM's LitellmUserRoles enum.
+# litellm UI role claim: litellm-admin group (attribute litellm_role=proxy_admin) gets the admin role, everyone else internal_user - values must match LiteLLM's LitellmUserRoles enum.
 resource "authentik_property_mapping_provider_scope" "litellm-role" {
   name       = "OAuth Mapping: litellm_role"
   scope_name = "litellm_role"

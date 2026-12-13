@@ -5,8 +5,6 @@ kind: HelmRelease
 metadata:
   name: rook-ceph-cluster
 spec:
-  # driftDetection:
-  #   mode: enabled
   chartRef:
     kind: OCIRepository
     name: rook-ceph-cluster
@@ -176,8 +174,7 @@ spec:
       prometheusRuleOverrides:
         CephNodeInconsistentMTU:
           disabled: true
-        # predict_linear + 30m hold dampens the stock rule's flapping on
-        # image-pull/GC bursts; real 5-day exhaustion still fires.
+        # predict_linear + 30m hold dampens the stock rule's flapping on image-pull/GC bursts; real 5-day exhaustion still fires.
         CephNodeDiskspaceWarning:
           for: 30m
     route:

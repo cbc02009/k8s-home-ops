@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
-# Split gateway for the mcp-tools-dev group. Tool optimizer is OFF on purpose:
-# the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
+# Split gateway for the mcp-tools-dev group; tool optimizer is OFF on purpose: the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
 # docs: outline Homelab/home-ops-agent-docs/toolhive
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: VirtualMCPServer
@@ -17,9 +16,7 @@ spec:
         prefixFormat: "{workload}_"
     operational:
       failureHandling:
-        # One shared Outline identity backend health-checks at ~5 calls
-        # per check (~600 req/hour); the stock 30s interval holds easily
-        # inside Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=2).
+        # One shared Outline identity health-checks at ~5 calls per check (~600 req/hour); the stock 30s interval holds easily inside Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=2).
         healthCheckInterval: 30s
         unhealthyThreshold: 3
   incomingAuth:
@@ -37,17 +34,10 @@ spec:
             requests:
               memory: 256Mi
             limits:
-              # 265-268Mi peaks in the 2026-12-01 OOM crash-loop: every client
-              # session injects the full 162-tool registry in-process, and the
-              # context7 backend health flap forces repeated full capability
-              # re-aggregations. Steady state is ~35-90Mi. Matches the ops
-              # gateway, already right-sized for the same workload pattern.
+              # Every client session injects the full 162-tool registry in-process and context7 health flaps force repeated full capability re-aggregations (peaks 265-268Mi vs ~35-90Mi steady); matches the ops gateway, right-sized for the same workload pattern.
               memory: 512Mi
   sessionStorage:
     address: toolhive-config-dragonfly-db.llm.svc.cluster.local:6379
     db: 0
     keyPrefix: "toolhive:vmcp-dev:"
-    # passwordRef:
-    #   key: password
-    #   name: toolhive-config-redis
     provider: redis

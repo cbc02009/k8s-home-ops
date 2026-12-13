@@ -5,11 +5,7 @@ metadata:
   name: prompt2tags
 automountServiceAccountToken: true
 ---
-# Scale on exactly one object: gpuscale reads the isvc and writes its scale
-# subresource (get/update/patch). Nothing else - no list, no other names.
-# v2.9.4 yield-on-demand adds read-only pods get/list in this namespace so
-# the idle-timer loop can see when the swarmui-backend worker is Pending
-# behind the tagger and release the card early. Pods are only ever read.
+# Scale on exactly one object: gpuscale reads the isvc and writes its scale subresource (get/update/patch), nothing else - no list, no other names. v2.9.4 yield-on-demand adds read-only pods get/list in this namespace so the idle-timer loop can see the swarmui-backend worker Pending behind the tagger and release the card early; pods are only ever read.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:

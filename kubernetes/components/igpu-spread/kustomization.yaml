@@ -2,11 +2,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/kustomization
 apiVersion: kustomize.config.k8s.io/v1alpha1
 kind: Component
-# Adds the `igpu-workload` label + a soft one-per-node topology spread
-# (ScheduleAnyway) to an app-template HelmRelease's defaultPodOptions, so
-# Intel iGPU workloads distribute across iGPU nodes. Requires app-template
-# (patches spec.values.defaultPodOptions). Non-app-template charts (kyoo)
-# and LLMKube CR workloads keep manual implementations instead.
+# Adds the `igpu-workload` label + a soft one-per-node spread (ScheduleAnyway) to app-template HelmReleases so Intel iGPU workloads distribute across iGPU nodes; non-app-template workloads (kyoo, LLMKube CRs) keep manual implementations.
 patches:
   - target:
       group: helm.toolkit.fluxcd.io

@@ -5,35 +5,22 @@ kind: MCPServer
 metadata:
   name: litellm-admin
 spec:
-  # BerriAI/liteadmin-mcp: LiteLLM management API connector (keys, teams,
-  # budgets, spend, activity, logs). No release cycle and no image upstream, so the
-  # pod pip-installs the pinned source tarball at startup. Bump by updating the
-  # commit SHA below.
+  # BerriAI/liteadmin-mcp: LiteLLM management API connector (keys, teams, budgets, spend, activity, logs); no release cycle and no image upstream, so the pod pip-installs the pinned source tarball at startup - bump by updating the commit SHA below.
   # docs: outline Homelab/home-ops-agent-docs/toolhive
   image: docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
-  # stdio transport bridged to streamable-http by the ToolHive proxy; the
-  # connector reads its credential from LITELLM_API_KEY below. Its own HTTP
-  # transport is unusable here - it refuses a shared credential and demands a
-  # per-client bearer token, which the proxy consumes itself.
+  # stdio transport bridged to streamable-http by the ToolHive proxy; the connector reads its credential from LITELLM_API_KEY below - its own HTTP transport refuses a shared credential and demands a per-client bearer token, which the proxy consumes itself.
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
   env:
-    # The connector rejects non-HTTPS, non-loopback origins, so the in-cluster
-    # Service URL cannot be used; the HTTPS route via envoy-internal works from
-    # inside the cluster.
+    # The connector rejects non-HTTPS, non-loopback origins, so the in-cluster Service URL cannot be used; the HTTPS route via envoy-internal works from inside the cluster.
     - name: LITELLM_BASE_URL
       value: https://litellm.ctec.run
-    # Read-only mode: only the GET operations are exposed (spend reports,
-    # per-key/team/user/organization activity, request logs, model/key/team/
-    # user/budget listings). All mutating operations (create/update/delete/
-    # block/rotate keys, teams, budgets, deployments) stay hidden.
+    # Read-only mode: only the GET operations are exposed (spend reports, activity, request logs, model/key/team/user/budget listings); all mutating operations (create/update/delete/block/rotate keys, teams, budgets, deployments) stay hidden.
     - name: LITELLM_ADMIN_READ_ONLY
       value: "true"
   secrets:
-    # The gateway master key carries the proxy_admin role; the connector
-    # re-checks the role on every call and redacts credentials from results.
-    # Reuses the existing litellm Secret — no new secret needed.
+    # The gateway master key carries the proxy_admin role; the connector re-checks the role on every call and redacts credentials from results. Reuses the existing litellm Secret - no new secret needed.
     - name: litellm
       key: LITELLM_MASTER_KEY
       targetEnvName: LITELLM_API_KEY
@@ -49,10 +36,7 @@ spec:
       annotations:
         reloader.stakater.com/auto: "true"
     spec:
-      # The operator hardens the container with readOnlyRootFilesystem and
-      # runAsUser 1000, so the image root filesystem is not writable and pip
-      # cannot install into the system site-packages. A writable emptyDir at
-      # /tmp gives pip its temp dir and the venv its install target.
+      # The operator hardens the container with readOnlyRootFilesystem and runAsUser 1000, so the image root filesystem is not writable and pip cannot install into the system site-packages; the writable emptyDir at /tmp gives pip its temp dir and the venv its install target.
       volumes:
         - name: tmp
           emptyDir: {}

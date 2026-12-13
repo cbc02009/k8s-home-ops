@@ -66,8 +66,7 @@ DEFAULT_PATH = "/opt/data/plugins/memini/__init__.py"
 
 V1_MARKER = "# in-repo patch: per-profile namespace pin"
 V2_MARKER = "# in-repo patch: per-profile namespace convention (v2)"
-# v1 block runs from its marker line through this final assignment; used to
-# strip the previous patch out of an already-patched plugin file.
+# v1 block runs from its marker line through this final assignment (strips the previous patch from an already-patched file).
 V1_END = 'self._namespace_source = "env:per-profile"'
 
 ANCHOR = """        ns, source = _resolve_namespace(self._cwd, hs)
@@ -76,13 +75,8 @@ ANCHOR = """        ns, source = _resolve_namespace(self._cwd, hs)
 """
 
 PATCH = ANCHOR + f"""
-        {V2_MARKER} — see the docstring of
-        # kubernetes/apps/llm/hermes/app/memini-per-profile-namespace.py in
-        # k8s-home-ops: the framework passes the routed profile identity as
-        # kwargs["agent_identity"], so the namespace is derived from it and
-        # no per-profile env map is needed. The X-Memini-Home leg is
-        # unaffected. MEMINI_NAMESPACE_<PROFILE> stays as an optional
-        # per-profile override.
+        {V2_MARKER} - the framework passes the routed profile identity as kwargs["agent_identity"], so the namespace is derived from it and no per-profile env map is needed; X-Memini-Home unaffected, MEMINI_NAMESPACE_<PROFILE> stays an optional override (docstring of kubernetes/apps/llm/hermes/app/memini-per-profile-namespace.py).
+        # docs: outline Homelab/home-ops-agent-docs/hermes-app
         _pp_agent = str(kwargs.get("agent_identity") or "").strip()
         if _pp_agent:
             _pp_child = _pp_agent.lower()

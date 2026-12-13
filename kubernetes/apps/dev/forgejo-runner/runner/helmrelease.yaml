@@ -10,13 +10,11 @@ spec:
     kind: OCIRepository
     name: *app
   interval: 30m
-  # From https://git.erwanleboucher.dev/eleboucher/homelab/src/branch/main/kubernetes/apps/forgejo/forgejo-runner/app/helmrelease.yaml
-  # https://git.erwanleboucher.dev/eleboucher/runner-k8s-plugin/src/branch/main/charts/forgejo-runner/values.yaml
+  # Values adapted from https://git.erwanleboucher.dev/eleboucher/homelab/src/branch/main/kubernetes/apps/forgejo/forgejo-runner/app/helmrelease.yaml
   values:
     forgejo:
       url: https://git.ctec.run
-      # This release's own secret (keys token/uuid) — see externalsecret.yaml
-      # in this directory.
+      # This release's own secret (keys token/uuid) — see externalsecret.yaml here.
       existingSecret: forgejo-runner-k8s-secret
     image:
       repository: data.forgejo.org/forgejo/runner
@@ -71,10 +69,7 @@ spec:
           - ubuntu-latest:k8s:///config/podspec-default.yaml
           - default:k8s:///config/podspec-default.yaml
           - docker:k8s:///config/podspec-dind.yaml
-          # - multiarch:k8s:///config/podspec-dind.yaml  # you need binfmt-misc extension for multiarch
-          # - heavy:k8s:///config/podspec-heavy.yaml  # long compiles (webkitgtk); see podspec-heavy
-        # Ceiling for every job, not a target. webkitgtk needs ~1.5-4h and the
-        # previous 3h cut it too fine; ordinary jobs are unaffected.
+        # Ceiling for every job, not a target: webkitgtk needs ~1.5-4h and the previous 3h cut it too fine.
         timeout: 8h
         shutdown_timeout: 3m
     podSpecs:
@@ -103,8 +98,7 @@ spec:
             imagePullPolicy: IfNotPresent
             name: main
             resources:
-              # Burstable on purpose: at 36Gi request=limit this held
-              # oom_score_adj -997 and the kernel killed postgres instead of it.
+              # Burstable on purpose: at 36Gi request=limit this held oom_score_adj -997 and the kernel OOM-killed postgres instead.
               requests:
                 cpu: "4"
                 memory: 8Gi

@@ -34,8 +34,7 @@ DEFAULT_PROM = "http://kube-prometheus-stack-prometheus.observability.svc.cluste
 # Per repo AGENTS.md: never touch kube-system or Rook-Ceph without explicit ask.
 EXCLUDED_NAMESPACES = {"kube-system", "rook-ceph"}
 
-# llmkube-managed GPU model workloads: their host-memory requests are deliberate
-# (model load strategy), not phantom. Editable via --llmkube-workloads.
+# llmkube-managed GPU model workloads: their host-memory requests are deliberate (model load strategy), not phantom. Editable via --llmkube-workloads.
 DEFAULT_LLMKUBE_WORKLOADS = [
     "qwen3.8-27b",
     "embed-1",
@@ -219,9 +218,7 @@ def aggregate(data: dict, window: str) -> list:
                 dead_oom[(ns, stripped, container)].add(pod)
                 break
 
-    # Fold PEAKS from dead pods (rolling-update leftovers without
-    # kube_pod_owner records) onto the live workload — their spikes must size
-    # the limit; p95 stays live-pod-only so requests are unaffected.
+    # Fold PEAKS from dead pods (rolling-update leftovers without kube_pod_owner records) onto the live workload — their spikes must size the limit; p95 stays live-pod-only so requests are unaffected.
     dead_peaks = defaultdict(float)  # (ns, wl, container) -> max bytes
     for (ns, pod, container), v in data["usage_max"].items():
         if live(ns, pod):
@@ -290,8 +287,7 @@ def classify(row: dict, args) -> tuple[str, str]:
 def suggest(row: dict, args) -> dict:
     p95 = row["p95"]
     peak = row["max"]
-    # request: cover p95 with headroom; but never below what was actually seen
-    # as sustained baseline (p95) — and never above current unless under-sized.
+    # request: cover p95 with headroom, never below the sustained p95 baseline, never above current unless under-sized.
     req = max(p95 * args.req_headroom, min(p95, peak) * 1.1)
     lim = max(peak * args.limit_headroom, req * 1.1)
     if row["oom"]:

@@ -1,11 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/v1/configmap_v1.json
-# libpq connection defaults for the consumer: a service file plus the
-# standard PG* environment keys (envFrom the ConfigMap). Apps with their own
-# connection settings map the same file paths / values onto their config.
-#
-# Required substitution: PG_CLIENT_HOST (e.g. postgres-rw.databases.svc.cluster.local)
-# Optional: PG_CLIENT_ROLE (defaults to ${PG_APP}), PG_CLIENT_PORT (5432).
+# libpq defaults for the consumer (PG* env keys + pg_service.conf); requires PG_CLIENT_HOST, optional PG_CLIENT_ROLE / PG_CLIENT_PORT.
 apiVersion: v1
 kind: ConfigMap
 metadata:

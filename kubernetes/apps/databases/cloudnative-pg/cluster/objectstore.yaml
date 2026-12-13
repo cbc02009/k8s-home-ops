@@ -43,8 +43,7 @@ spec:
         key: garage-secret-access-key
   retentionPolicy: 7d
 ---
-# forgejo's offsite barman target. B2 (not Garage) so a full-cluster
-# restore doesn't depend on storage that lives inside the cluster itself.
+# forgejo's offsite barman target — B2 (not Garage) so a full-cluster restore doesn't depend on storage that lives inside the cluster itself.
 apiVersion: barmancloud.cnpg.io/v1
 kind: ObjectStore
 metadata:

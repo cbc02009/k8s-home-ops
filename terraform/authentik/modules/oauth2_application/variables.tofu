@@ -93,11 +93,7 @@ variable "refresh_token_threshold" {
   default = "days=1"
 }
 
-# Token lifetimes match Authentik defaults except refresh_token_threshold:
-#   access_token_validity    minutes=10  (Authentik default)
-#   refresh_token_validity   days=30     (Authentik default, left unset)
-#   refresh_token_threshold  days=1      (override: re-mint only when <1 day left)
-# Refresh tokens are enabled by grant_types plus the offline_access scope.
+# Token lifetimes match Authentik defaults except refresh_token_threshold=1d (override: re-mint only when <1 day left); refresh tokens enabled by grant_types plus the offline_access scope.
 
 variable "grant_types" {
   type    = list(string)

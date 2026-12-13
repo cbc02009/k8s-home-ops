@@ -7,10 +7,7 @@ metadata:
 spec:
   interval: 1h
   path: ./terraform/authentik
-  # Plan-only for now: no approvePlan means every plan waits for manual approval
-  # (kubectl -n flux-system patch terraform authentik --type merge -p '{"spec":{"approvePlan":"<plan id>"}}').
-  # Once trusted, uncomment to auto-apply on push:
-  # approvePlan: auto
+  # Plan-only: no approvePlan means every plan waits for manual approval (kubectl -n flux-system patch terraform authentik --type merge -p '{"spec":{"approvePlan":"<plan id>"}}').
   sourceRef:
     kind: GitRepository
     name: flux-system

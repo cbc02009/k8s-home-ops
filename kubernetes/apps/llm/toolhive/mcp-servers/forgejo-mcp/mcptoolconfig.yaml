@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcptoolconfig_v1beta1.json
-# Prune the 163 live forgejo-mcp tools down to the 65 PR/issue/branch/file/CI/notification
-# surface the bot actually uses on nas-ops. Dropped: org administration (orgs, teams, members, action
-# secrets), packages, wikis, issue/PR/release attachments, stopwatch/time-tracking, issue dependencies,
-# branch protection, repo hooks/topics, and release management.
+# Prune the 163 live forgejo-mcp tools down to the 65 PR/issue/branch/file/CI/notification surface the bot actually uses on nas-ops; dropped: org administration (orgs, teams, members, action secrets), packages, wikis, issue/PR/release attachments, stopwatch/time-tracking, issue dependencies, branch protection, repo hooks/topics, and release management.
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPToolConfig
 metadata:

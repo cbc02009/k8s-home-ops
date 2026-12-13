@@ -1,11 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# User-provided CNPG certificates (cert-manager mode). ClusterIssuers in the
-# cert-manager ns: pg-ca (server certs, pg-root-ca root) and pg-client-ca
-# (client certs: components/certificates/pg-client + the replication certs
-# below). serverCASecret/clientCASecret hold leaf secrets whose ca.crt is the
-# CA chain CNPG reads. Password auth keeps working (default pg_hba rule)
-# until per-app certificate migration lands.
+# cert-manager mode: pg-ca issues the server certs, pg-client-ca the client certs (components/certificates/pg-client + the replication certs below); password auth still works via the default pg_hba rule.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -37,8 +32,7 @@ spec:
     group: cert-manager.io
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# Replication client cert — CN must equal the streaming_replica role
-# (pg_hba cert rules + pg_ident map); its ca.crt is the cluster's client CA.
+# Replication client cert — CN must equal the streaming_replica role (pg_hba cert rules + pg_ident map).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

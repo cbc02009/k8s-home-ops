@@ -15,10 +15,7 @@ resource "authentik_group" "infrastructure" {
   is_superuser = false
 }
 
-# Service identity for the Outline MCP gateway (one shared identity for all
-# agents; per-agent Outline users were removed 2026-12-10 — they multiplied
-# gateway health-check traffic 9x against Outline's per-IP /mcp rate limit
-# without adding any enforceable attribution).
+# One shared service identity for the Outline MCP gateway: per-agent Outline users multiplied gateway health-check traffic 9x against Outline's per-IP /mcp rate limit without adding enforceable attribution.
 module "clusterops_user" {
   source     = "./modules/service_user"
   username   = "clusterops-agent"
@@ -29,11 +26,7 @@ module "clusterops_user" {
   attributes = jsonencode({ agent = true })
 }
 
-# Service identities for agent workflows: scope flows only from membership in
-# `users`, via that group's existing oauth2_application policy bindings.
-# LiteLLM role comes from the group attribute litellm_role=proxy_admin (see
-# expressions/openid-scope-litellm-role.py) and must match LitellmUserRoles -
-# the legacy "admin"/"user" values are removed upstream and are silently ignored.
+# Agent scope flows only from `users` group membership (via its oauth2_application policy bindings); LiteLLM role from the litellm_role=proxy_admin group attribute must match LitellmUserRoles - legacy "admin"/"user" values are removed upstream and silently ignored (see expressions/openid-scope-litellm-role.py).
 # docs: outline Homelab/home-ops-agent-docs/authentik
 resource "authentik_group" "litellm-admin" {
   name         = "litellm-admin"

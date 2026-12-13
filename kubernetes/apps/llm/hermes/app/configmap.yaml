@@ -10,23 +10,13 @@ metadata:
 data:
   config.yaml: |
     model:
-      # Complexity router: simple/medium shares cheap-pool; only complex/reasoning
-      # turns burn the allowance-metered lanes. Re-classifies per user turn but
-      # replays the held decision across an agent loop's tool continuations.
+      # Complexity router: simple/medium turns share cheap-pool; only complex/reasoning burn the metered lanes. Re-classifies per turn, replaying the held decision across an agent loop's tool continuations.
       default: auto
       provider: litellm
-      # Router window isn't discoverable via /v1/models, so pin it: 524288 is the
-      # smallest pin above the compressor's 512k _SMALL_CTX_WINDOW_LIMIT, so the 0.50
-      # threshold actually governs (below 512k the code floors the trigger at 75%).
-      # Live working set ~100-120k tokens -> ~256k trigger = ~2x headroom at ~half the
-      # prefill cost of a 1M pin.
+      # Not discoverable via /v1/models, so pinned: 524288 is the smallest pin above the compressor's 512k limit that keeps the 0.50 threshold governing (below 512k the trigger floors at 75%); ~2x headroom at ~half a 1M pin's prefill cost.
       context_length: 524288
     fallback_providers:
-      # Last resort if the whole pool chain fails: the free pool first
-      # (zero cost while healthy), then the Z.AI Coding Plan lane (weekly
-      # credits do not roll over), then workhorse-pool as the cloud
-      # overflow. The bare qwen3.8-27b rung was dropped as the first hop:
-      # it waits on the same preemptible pod the pool already contains.
+      # Last resort after the pool chain: free pool first (zero cost while healthy), then the Z.AI lane (weekly credits do not roll over), then workhorse-pool as cloud overflow.
       - provider: litellm
         model: cheap-pool
       - provider: litellm
@@ -37,15 +27,9 @@ data:
       litellm:
         base_url: http://litellm.llm:4000/v1
         api_key: $${LITELLM_API_KEY}
-        # OpenCode Go rejects requests without a session id (400
-        # MissingSessionID): LiteLLM forwards x-litellm-session-id as
-        # x-opencode-session but never invents one. Opting in fixes the
-        # 400s and pins each conversation to one Go backend (warm prompt
-        # cache).
+        # OpenCode Go rejects requests without a session id (400 MissingSessionID) and LiteLLM never invents one; opting in also pins each conversation to one Go backend (warm prompt cache).
         session_affinity_header: x-litellm-session-id
-        # Non-streaming is forced, so a turn is bounded by
-        # request_timeout_seconds; the stale detector aborts a relay that
-        # accepts but goes silent instead of burning the full window.
+        # Non-streaming is forced, so a turn is bounded by request_timeout_seconds; the stale detector aborts a relay that accepts but goes silent instead of burning the full window.
         request_timeout_seconds: 1800
         stale_timeout_seconds: 600
     toolsets:
@@ -59,9 +43,7 @@ data:
     memory:
       provider: memini
       auto_migrate: true
-      # Doubled from stock (2200/1375) 2026-11-24: the built-in stores
-      # pinned at 93%/92% with writes rejected; memini recall is unaffected
-      # and stays the long-term store. Cost ~1300 prompt tokens/session.
+      # At stock sizes the built-in stores pin near-full with writes rejected (memini recall stays the long-term store); ~1300 prompt tokens/session.
       memory_char_limit: 4400
       user_char_limit: 2750
     compression:
@@ -72,10 +54,7 @@ data:
     agent:
       max_turns: 90
       gateway_timeout: 1800
-      # "true" runs the intent-ack stall detector on all api_modes: the
-      # litellm provider serves api_mode=chat, so action-announcing replies
-      # ended the turn with no tool call and no error (re-prompts up to
-      # 2x/turn; questions and completed answers stay final).
+      # "true" runs the intent-ack stall detector on all api_modes: the litellm provider serves api_mode=chat, so action-announcing replies ended the turn with no tool call or error (questions and completed answers stay final).
       intent_ack_continuation: true
       # needed: both blocks are model-name gated upstream and `auto` matches no family
       tool_use_enforcement: true
@@ -122,11 +101,7 @@ data:
           max_concurrent_children: 1
       max_iterations: 250
     gateway:
-      # One gateway process serves every profile (routed turns); per-profile
-      # isolation comes from the framework's routed-turn machinery (secret
-      # scopes, the memini namespace pins), not per-profile gateway
-      # processes. Flipping this to false stops every non-default profile's
-      # bot on the next deploy.
+      # One gateway process serves every profile; per-profile isolation comes from the routed-turn machinery (secret scopes, memini namespace pins). Flipping to false stops every non-default profile's bot on the next deploy.
       multiplex_profiles: true
     webapp:
       # The browser-hosted Desktop workspace, served by the gateway's own
@@ -137,15 +112,9 @@ data:
       host: 0.0.0.0
       port: 9120
       public_url: https://hermes.ctec.run
-    # Sign-in gate. issuer/client_id/secret come from env; the scope list
-    # is static. offline_access is REQUIRED for refresh tokens: Authentik
-    # mints a refresh token only when the request carries that scope and
-    # rejects a refresh without it - every session would otherwise die with
-    # the 1h access token.
+    # Sign-in gate; issuer/client_id/secret come from env. offline_access is REQUIRED: Authentik only mints a refresh token when the request carries that scope, else every session dies at the 1h access token.
     dashboard:
-      # gateway (v1.0.0 default) is required for the Desktop profile switcher:
-      # legacy makes the backend ignore /api/ws?profile=, so every chat pins to
-      # the default agent and the sidebar never follows a rail click.
+      # gateway (v1.0.0 default) is required for the Desktop profile switcher: legacy ignores /api/ws?profile=, pinning every chat to the default agent.
       sessions: gateway
       oauth:
         self_hosted:
@@ -164,10 +133,7 @@ data:
         - hermes-discord
         - kanban
     mcp_servers:
-      # connect_timeout must exceed the gateways' cold tools/list: vMCP
-      # cold-connects each backend per session and the slowest ones pushed
-      # a cold listing past the default discovery timeout, silently
-      # dropping backends from the session catalog (2026-11-30 outage).
+      # connect_timeout must exceed the gateways' cold tools/list: vMCP cold-connects each backend per session, and slow ones silently drop from the session catalog past the default discovery timeout.
       toolhive-ops:
         url: http://vmcp-mcp-gateway-ops.llm.svc.cluster.local:4483/mcp
         connect_timeout: 90
@@ -179,10 +145,7 @@ data:
       vision:
         provider: litellm
         model: workhorse-pool
-      # Primaries moved off qwen3.8-27b-chat: the gpu-preemptible engine goes Pending
-      # when SwarmUI holds the GPU and each lane burned its timeout on a dead primary.
-      # workhorse-pool is the shared Go lane; the chains keep cheap-pool as
-      # no-extra-cost cover for paid-lane outages.
+      # gpu-preemptible engines go Pending when SwarmUI holds the GPU, so primaries run on workhorse-pool (the shared Go lane) with cheap-pool as free cover for paid-lane outages.
       compression:
         provider: litellm
         model: zai-pool

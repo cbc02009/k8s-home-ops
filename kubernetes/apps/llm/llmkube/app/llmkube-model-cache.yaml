@@ -1,10 +1,6 @@
 ---
 # yaml-language-server $schema=https://k8s-schemas.home-operations.com/core/persistentvolumeclaim_v1.json
-# The llmkube shared model cache (RWX, mounted by the operator and every
-# InferenceService). It was Helm-created in the old `ai` namespace; after the
-# ai -> llm rename it is declared in git so a fresh install in `llm` cannot
-# fail on the pre-existing (rebound) claim, and so flux owns its lifecycle.
-# The llmkube HR's modelCache.existingClaim points at it.
+# The llmkube shared model cache (RWX, mounted by the operator and every InferenceService); declared in git after the ai -> llm rename so a fresh llm install cannot fail on the pre-existing rebound claim, and flux owns its lifecycle. The HR's modelCache.existingClaim points at it.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
@@ -13,10 +9,7 @@ spec:
   accessModes:
     - ReadWriteMany
   storageClassName: ceph-filesystem
-  # Pinned to the PV that was zero-copy rebound from the `ai` namespace
-  # during the ai -> llm rename. The claim already exists with this
-  # volumeName; declaring it keeps the git object in sync with the live one
-  # (PVC spec is immutable for bound claims).
+  # Zero-copy rebound PV from the ai -> llm rename: the claim already exists with this volumeName; declaring it keeps git in sync with the live object (PVC spec is immutable for bound claims).
   volumeName: pvc-2b5840a8-a19a-4bb9-87e6-1bd0f6d28f63
   resources:
     requests:

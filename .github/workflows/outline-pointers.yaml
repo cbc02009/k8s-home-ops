@@ -2,12 +2,7 @@
 # yaml-language-server: $schema=https://json.schemastore.org/github-workflow.json
 name: Outline Pointers
 
-# Manifests and markdown point into Outline with `# docs: outline <path>`
-# comments. A pointer that outlives its document silently rots, so every PR and
-# a weekly sweep verify that each one still resolves.
-#
-# The toolhive MCP gateway is cluster-internal, so this job must run on the
-# in-cluster ARC runner. GitHub-hosted runners cannot reach it.
+# `# docs: outline <path>` pointers rot silently, so every PR and a weekly sweep verify they resolve; runs on the in-cluster ARC runner because the toolhive MCP gateway is cluster-internal.
 
 on:
   pull_request:

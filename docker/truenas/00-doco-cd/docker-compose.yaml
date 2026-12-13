@@ -1,13 +1,10 @@
-# Doco-CD deploys this stack too: bumping the pinned image below (Renovate opens the PR)
-# makes it update itself. Secrets are files under /mnt/apps/appdata/doco-cd/secrets (see README.md).
+# Doco-CD deploys this stack too: bumping the pinned image below makes it self-update; secrets are files under /mnt/apps/appdata/doco-cd/secrets (see README.md).
 services:
   doco-cd:
     # Pinned by tag and digest so an update is always a reviewed commit, never a moving tag.
     image: ghcr.io/kimdre/doco-cd:0.138.0@sha256:9d8d10b795f7ef4372088475fd16277d7b79a0e85434fbfc34270e26fb90ddea
     restart: unless-stopped
-    # Own address/MAC on the NAS Docker network (6584 webhook + health behind
-    # https://doco-cd.f9.casa; 9130 metrics). The fixed address rules out
-    # no-downtime `scale_out` — self-update is a short restart with rollback.
+    # Fixed address/MAC on the NAS Docker network (6584 webhook + 9130 metrics behind https://doco-cd.f9.casa) rules out no-downtime `scale_out` — self-update is a short restart with rollback.
     hostname: doco-cd
     environment:
       TZ: "America/New_York"
@@ -34,11 +31,8 @@ services:
       start_period: 15s
       retries: 3
     secrets:
-      # - git_access_token
       - 1pw_token
 
 secrets:
-  # git_access_token:
-  #   file: /mnt/apps/appdata/doco-cd/secrets/git_access_token
   1pw_token:
     file: /mnt/smoltank/apps/doco-cd/secrets/1pw_token

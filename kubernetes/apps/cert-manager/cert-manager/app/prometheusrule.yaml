@@ -23,8 +23,7 @@ spec:
     - name: certificates
       rules:
         - alert: CertManagerCertExpirySoon
-          # 25%-of-validity threshold (upstream mixin hardcodes 21d, which never
-          # satisfies the shortlived-profile 160h certs and fires permanently).
+          # 25%-of-validity threshold (upstream mixin hardcodes 21d, which never satisfies the shortlived-profile 160h certs and fires permanently).
           expr: |
             avg by (exported_namespace, namespace, name) (
             certmanager_certificate_expiration_timestamp_seconds - time())

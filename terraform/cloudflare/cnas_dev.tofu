@@ -1,6 +1,4 @@
-# cnas.dev — hand-managed DNS records (module: cf-zone).
-# Generated from live Cloudflare inventory; external-dns, cert-manager and
-# stale dated DKIM selectors are intentionally NOT managed here.
+# cnas.dev — hand-managed DNS records (module: cf-zone), generated from live Cloudflare inventory; external-dns, cert-manager and stale dated DKIM selectors are intentionally NOT managed here.
 
 module "cnas_dev" {
   source = "./modules/cf-zone"

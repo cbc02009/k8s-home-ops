@@ -1,8 +1,5 @@
 ---
-# Not managed by doco-cd (it can't manage itself): deployed manually on the
-# Pi (docker compose up -d). Needs the 1Password service-account token file
-# (/root/.config/doco-cd/1pw_token, mounted below) for external_secrets;
-# setup-doco-cd.sh preflights it.
+# Not managed by doco-cd (it can't manage itself): deployed manually on the Pi; needs the 1Password service-account token file mounted below for external_secrets (setup-doco-cd.sh preflights it).
 configs:
   poll-config.yml:
     content: |

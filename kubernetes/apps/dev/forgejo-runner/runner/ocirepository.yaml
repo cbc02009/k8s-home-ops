@@ -12,5 +12,4 @@ spec:
   ref:
     tag: 13.3.1
   url: oci://git.erwanleboucher.dev/eleboucher/charts/forgejo-runner
-  # No cosign verify: upstream publishes the chart unsigned (no .sig/.att tags
-  # on the 13.3.1 manifest), so verification would block every sync.
+  # No cosign verify: upstream publishes the chart unsigned (no .sig/.att tags on the 13.3.1 manifest), so verification would block every sync.

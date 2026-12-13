@@ -1,14 +1,10 @@
 ---
-# One-shot import of the qBittorrent library into qbt-history.
-# The Job name tracks the image tag on purpose: a Job pod template is immutable,
-# so re-importing with a newer image needs a new name, and renaming prunes the
-# old Job - that is the whole re-import workflow. Identity moved to infohash
-# (d2a6910) because 21 rows share a name with different infohashes and the old
-# UNIQUE (gid, torrent_name) key rejected them; /import is ON CONFLICT DO NOTHING.
+# Job pod templates are immutable: the name tracks <tag>-<short-digest>, since tag alone collides (#6455).
+# docs: outline Homelab/k8s-home-ops/Agents/qbt-history
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: qbt-history-import-1-0-0
+  name: qbt-history-import-1-0-0-1c499638
 spec:
   backoffLimit: 6
   completions: 1
@@ -29,11 +25,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: import
-          # A raw batch/v1 Job takes the image as a plain string. The
-          # repository:/tag: mapping is app-template values shape and is only
-          # correct inside the HelmRelease — here the API server rejects the
-          # object (and flate does not type-check PodSpec fields, so CI stays
-          # green while the Kustomization goes NotReady).
+          # A raw batch/v1 Job takes the image as a plain string; the app-template repository/tag mapping is HelmRelease values shape and the API server rejects the object.
           image: git.ctec.run/idea-forge/qbt-history:1.0.0@sha256:1c49963840e0e3a38fe9d5f610df64e9bdb53ce124c7766d0c4fd3f5a0a1a8a2
           command:
             - python

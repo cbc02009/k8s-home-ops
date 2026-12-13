@@ -1,26 +1,10 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Where the auto router's complexity classifier runs. Cloud-only: a busy 4090
-# must never stall the per-ask tier calls.
-# Single rung since the HOLD (through 2026-12-17 13:15Z): deepseek-flash DIRECT.
-# The Go rungs are TEMP-REMOVED for the cycle, so the always-resident 27B consumer
-# stays at zero. RESTORE: re-add the glm-5.3-flash order-1 and
-# deepseek-v4.1-flash order-2 docs from the hold PR.
-# Semantics: calls go out with num_retries=0 and disable_fallbacks=True, so the
-# ladder matters only ACROSS requests, once a member is in cooldown. A 20s
-# timeout breaker (300s cooldown) is the only failure mode that can pin traffic
-# off this pool. No Z.AI rung: the coding endpoint accepts reasoning_effort none
-# but does not obey it (4.4-8.2s verdicts vs the ~1-2s needed).
-# DATA POLICY: DeepSeek trains per its published policy - an explicit,
-# user-granted exception for tier-verdict traffic only (routing metadata, not
-# personal content).
+# Auto router's complexity-classifier lane; cloud-only (a busy 4090 must never stall per-ask tier calls). HOLD (through 2026-12-17 13:15Z): single deepseek-flash DIRECT rung - Go rungs TEMP-REMOVED so the always-resident 27B consumer stays at zero; RESTORE: re-add the glm-5.3-flash order-1 and deepseek-v4.1-flash order-2 docs. num_retries=0 + disable_fallbacks=True mean the ladder matters only ACROSS requests (a 20s timeout breaker is the only failure mode that can pin traffic off this pool); no Z.AI rung - the coding endpoint accepts reasoning_effort none but does not obey it. DATA POLICY: DeepSeek trains - explicit user-granted exception for tier-verdict traffic only (routing metadata, not personal content).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (drawn on EVERY classification while the hold is in force):
-# deepseek-flash DIRECT on the prepaid cash rail - non-windowed, so a burst day
-# cannot pin auto traffic the way a dry plan window would. Probe-verified through
-# this pool: 200 @ 0.67s, clean tier JSON, thinking disabled.
+# Order 1 (drawn on EVERY classification while the hold is in force): deepseek-flash DIRECT on the prepaid cash rail - non-windowed, so a burst day cannot pin auto traffic the way a dry plan window would.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

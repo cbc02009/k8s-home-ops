@@ -13,9 +13,7 @@ spec:
   values:
     podAnnotations:
       reloader.stakater.com/auto: "true"
-    # logLevel 2: the chart default 4 enables apiserver httplog request
-    # logging on every HPA metrics poll (~240k lines/day); V(2) keeps
-    # warnings and errors.
+    # logLevel 2: the chart default 4 logs every apiserver httplog request on each HPA metrics poll (~240k lines/day); V(2) keeps warnings and errors.
     logLevel: 2
     prometheus:
       url: http://prometheus-operated.observability.svc.cluster.local

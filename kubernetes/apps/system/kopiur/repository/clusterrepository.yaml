@@ -79,9 +79,7 @@ spec:
         jitter: 1h
   moverDefaults:
     cache:
-      # Kopia's default 5000 MiB cache budget exceeds these 5Gi PVCs, so the
-      # sweeper never runs and the cache fills the volume. (The metadata
-      # budget applies twice: it also caps the index-blobs cache.)
+      # Kopia's default 5000 MiB cache budget exceeds these 5Gi PVCs, so the sweeper never runs and the cache fills the volume (the metadata budget also caps the index-blobs cache).
       contentCacheSizeMb: 512
       metadataCacheSizeMb: 1024
   parameters:
@@ -159,8 +157,7 @@ spec:
       requests:
         memory: 128Mi
       limits:
-        # 14d peak 128.9Mi with an OOM in window; p95 125Mi sits at the
-        # 128Mi request (baseline, not burst), so the request stays.
+        # OOM in window at the old 128Mi limit; p95 125Mi sits at the request (baseline, not burst), so the request stays.
         memory: 256Mi
     service:
       port: 80

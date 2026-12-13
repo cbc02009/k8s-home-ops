@@ -5,9 +5,6 @@ name: EPHEMERAL
 provisioning:
   diskSelector:
     match: system_disk
-  # Stock EPHEMERAL behavior, made explicit. Do NOT add maxSize: sizing only
-  # applies at provisioning, and the legacy 200GiB cap (removed in #6239) is
-  # still baked into provisioned partitions until wiped AND dropped by
-  # `talosctl reset --system-labels-to-wipe EPHEMERAL ...` (Talos 1.12+).
+  # Stock EPHEMERAL behavior made explicit: do NOT add maxSize (sizing applies only at provisioning; the legacy 200GiB cap stays baked into provisioned partitions until wiped AND dropped by `talosctl reset --system-labels-to-wipe EPHEMERAL ...`).
   minSize: 2GiB
   grow: true

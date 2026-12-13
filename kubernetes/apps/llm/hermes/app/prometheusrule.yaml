@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
-# Working-set pressure alarm for the hermes gateway. Its memory bursts are
-# sub-scrape-interval (the 2026-12-02 OOM jumped ~3.9Gi -> >=12.9Gi inside one
-# 15s cadvisor window), so this fires the moment a scrape shows >80% of the
-# limit - giving minutes of warning before a kill instead of a post-mortem.
+# Working-set pressure alarm for the hermes gateway: its memory bursts are sub-scrape-interval, so this fires the moment a scrape shows >80% of the limit - minutes of warning before a kill instead of a post-mortem.
 apiVersion: monitoring.coreos.com/v1
 kind: PrometheusRule
 metadata:

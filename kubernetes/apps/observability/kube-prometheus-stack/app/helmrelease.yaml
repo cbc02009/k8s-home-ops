@@ -16,13 +16,10 @@ spec:
     cleanPrometheusOperatorObjectNames: true
     defaultRules:
       disabled:
-        # Overridden by the HPA group in prometheusrule.yaml, which excludes
-        # maxReplicas<=1 HPAs (zeroscaler gates sit at max by design).
+        # Overridden by the HPA group in prometheusrule.yaml, which excludes maxReplicas<=1 HPAs (zeroscaler gates sit at max by design).
         KubeHpaMaxedOut: true
 
-    ###
-    ### Component values
-    ###
+    # --- Component values ---
     alertmanager:
       route:
         main:
@@ -102,9 +99,7 @@ spec:
         matchLabels:
           dashboards: grafana
 
-    ###
-    ### Prometheus operator values
-    ###
+    # --- Prometheus operator values ---
     prometheusOperator:
       resources:
         requests:
@@ -114,7 +109,6 @@ spec:
           memory: 128Mi
 
       prometheusConfigReloader:
-        # resource config for prometheusConfigReloader
         resources:
           requests:
             cpu: 5m
@@ -122,9 +116,7 @@ spec:
           limits:
             memory: 32M
 
-    ###
-    ### Prometheus instance values
-    ###
+    # --- Prometheus instance values ---
     prometheus:
       prometheusSpec:
         externalUrl: https://prometheus.ctec.run

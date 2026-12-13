@@ -7,9 +7,6 @@ metadata:
 spec:
   interval: 1h
   ref:
-    # Pinned upstream chart source. No Lens release (image or chart) is
-    # published yet, so the image is built from this same tag by
-    # cbc02009/container-images (apps/lens) and pinned by digest in the
-    # HelmRelease below. Bump the tag and the image together.
+    # No Lens release (image or chart) published yet: the image is built from this same tag by cbc02009/container-images (apps/lens) and pinned by digest in the HelmRelease below - bump the tag and the image together.
     tag: v1.108.0-rc.1
   url: https://github.com/BerriAI/lens

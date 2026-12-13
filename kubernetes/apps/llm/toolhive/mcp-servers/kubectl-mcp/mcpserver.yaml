@@ -24,10 +24,7 @@ spec:
         reloader.stakater.com/auto: "true"
     spec:
       volumes:
-        # The operator sets readOnlyRootFilesystem + runAsUser 1000, but the image's
-        # WORKDIR /home/mcp is 0700 uid 10001, so pydantic-settings' relative ".env"
-        # lookup EACCES-crashes the server. emptyDir /tmp + workingDir + HOME move every
-        # startup lookup off that directory (same pattern as mtg-mcp).
+        # The operator sets readOnlyRootFilesystem + runAsUser 1000, but the image's WORKDIR /home/mcp is 0700 uid 10001, so pydantic-settings' relative ".env" lookup EACCES-crashes the server; emptyDir /tmp + workingDir + HOME move every startup lookup off that directory (same pattern as mtg-mcp).
         # docs: outline Homelab/home-ops-agent-docs/toolhive
         - name: tmp
           emptyDir: {}
@@ -42,19 +39,14 @@ spec:
             - --port
             - "8000"
             - --read-only
-            # 2.0.0 refuses to bind a non-loopback address without OAuth or
-            # this flag (ensure_network_exposure_allowed, exits 2). The
-            # ToolHive proxy reaches the server over the pod network, so
-            # 0.0.0.0 is required; the cluster network is the protection.
+            # 2.0.0 refuses to bind a non-loopback address without OAuth or this flag (ensure_network_exposure_allowed exits 2); the ToolHive proxy reaches the server over the pod network, so 0.0.0.0 is required - the cluster network is the protection.
             - --allow-unauthenticated
           env:
             - name: MCP_K8S_PROVIDER
               value: in-cluster
             - name: PYTHONUNBUFFERED
               value: "1"
-            # fastmcp's platformdirs home (~/.local/share/fastmcp) and any
-            # other $HOME lookup must land in the writable emptyDir, not the
-            # unreadable image home.
+            # fastmcp's platformdirs home (~/.local/share/fastmcp) and any other $HOME lookup must land in the writable emptyDir, not the unreadable image home.
             - name: HOME
               value: /tmp
           volumeMounts:

@@ -1,7 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/postgresql.cnpg.io/cluster_v1.json
-# docs: outline Homelab/home-ops-agent-docs/pg18-to-19
 # Phase-1 rehearsal: restore the live archive at 18.7, then bump to 19 in place.
+# docs: outline Homelab/home-ops-agent-docs/pg18-to-19
 apiVersion: postgresql.cnpg.io/v1
 kind: Cluster
 metadata:

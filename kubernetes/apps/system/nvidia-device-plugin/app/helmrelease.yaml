@@ -28,8 +28,7 @@ spec:
           version: v1
           flags:
             migStrategy: none
-          # No sharing.timeSlicing on purpose: the dGPU must serve at most
-          # one workload at a time, so expose a single nvidia.com/gpu.
+          # No sharing.timeSlicing on purpose: the dGPU must serve at most one workload at a time, so expose a single nvidia.com/gpu.
     affinity:
       nodeAffinity:
         requiredDuringSchedulingIgnoredDuringExecution:

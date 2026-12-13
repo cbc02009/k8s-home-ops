@@ -23,8 +23,7 @@ spec:
         enabled: true
         storageClassName: ceph-block
         size: 50Gi
-      # 30d = largest window this PVC holds with headroom (the disk fills
-      # long before data ages out).
+      # 30d = largest window this PVC holds with headroom (the disk fills long before data ages out).
       retentionPeriod: 30d
       route:
         enabled: true
@@ -44,9 +43,7 @@ spec:
           memory: 640Mi
         limits:
           memory: 1.25Gi
-      # Tolerate the dGPU taint so the agent lands on mayne and captures its
-      # talos journal sockets (6050/6051); must be chart values — a kustomize
-      # patch is wiped by the next helm upgrade.
+      # Tolerate the dGPU taint so the agent lands on mayne and captures its talos journal sockets (6050/6051); must be chart values — a kustomize patch is wiped by the next helm upgrade.
       tolerations:
         - key: llm-workload
           operator: Exists
@@ -140,16 +137,12 @@ spec:
               del(.kubernetes.namespace_annotations)
               del(.kubernetes.container_id)
               del(.kubernetes.container_image_id)
-          # drop the highest-volume noise before it reaches VL storage:
-          # - raw MCP JSON-RPC traffic (no msg/level/time fields)
-          # - rook-ceph debug/info chatter (WRN/ERR + [INF] health still pass)
-          # - kguardian-broker "Inserted 0 new events" no-ops (N>0 kept)
+          # Drop the highest-volume noise before VL storage: raw MCP JSON-RPC (no msg/level/time fields), rook-ceph debug/info chatter, kguardian-broker "Inserted 0 new events" no-ops.
           prune_noise:
             type: filter
             inputs:
               - parser
-            # keep-condition: drop when ANY noise rule matches (folded scalar:
-            # VRL conditions must be one line; to_string()/??: .log is any)
+            # keep-condition: drop when ANY noise rule matches (folded scalar: VRL conditions must be one line).
             condition: >-
               !( (is_object(.log) && !exists(.log.msg) && !exists(.log.time) && !exists(.log.level)
               && (exists(.log.result) || exists(.log.method) || exists(.log.params) || exists(.log.error)))

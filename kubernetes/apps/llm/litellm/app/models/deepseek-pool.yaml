@@ -1,17 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# DeepSeek DIRECT API lane - the only NON-WINDOWED cloud floor in the stack, so it
-# is appended LAST to every global fallback chain: insurance, not the default
-# route. $20 prepaid top-up, not a subscription. Cost fields are PEAK rates
-# (off-peak exactly half): 1.2-2.4x cheaper than the pooled Go rung on in/out and
-# 12-24x on cache reads, the axis ~94% of deepseek traffic rides.
-# THINKING: the endpoint enables thinking by default and `reasoning_effort: none`
-# is NOT accepted (shipping it 400s) - rungs disable it with
-# `thinking: {type: disabled}`, probe-verified 200 @ 0.53s. Ship no other extra
-# params without a live probe.
-# DATA POLICY: trains on submitted data (opt-out right). Forbidden in
-# no-training-pool, in no-training-keyed consumers, and in the classifier slot
-# save the user-granted hold exception. Exception on record: memini personal
-# notes.
+# DeepSeek DIRECT lane - the only NON-WINDOWED cloud floor in the stack, appended LAST to every global fallback chain (insurance, not the default route); $20 prepaid top-up, not a subscription; cost fields are PEAK rates, off-peak exactly half. THINKING: the endpoint enables thinking by default and `reasoning_effort: none` 400s - rungs must disable it with `thinking: {type: disabled}`; ship no other extra params without a live probe. DATA POLICY: trains on submitted data (opt-out right) - forbidden in no-training-pool, no-training-keyed consumers and the classifier slot, save the user-granted exception on record (memini personal notes).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---

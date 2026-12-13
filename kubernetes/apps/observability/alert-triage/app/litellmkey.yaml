@@ -10,9 +10,7 @@ spec:
   keyAlias: Alert Triage
   secretName: litellm-key-alert-triage
   secretKey: api-key
-  # Narration via the free OpenCode Go pool (no GPU dependency, no
-  # allowance burn). The PR-write arm is not enabled (no GITHUB_TOKEN),
-  # so no coding-pool models are needed here.
+  # Narration via the free OpenCode Go pool (no GPU dependency, no allowance burn); the PR-write arm is off (no GITHUB_TOKEN), so no coding-pool models.
   models:
     - cheap-pool
 

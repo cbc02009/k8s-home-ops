@@ -1,7 +1,5 @@
 #!/bin/sh
-# Import existing fleet objects into local state (run once, from terraform/mikrotik/).
-# Generated from live MikroMCP inventory 2026-11-25. .ids are stable across reboots.
-# Addresses are module-scoped: module.<router>.<type>.<name>["<key>"].
+# Import existing fleet objects into local state (run once, from terraform/mikrotik/); .ids are stable across reboots, addresses are module-scoped: module.<router>.<type>.<name>["<key>"].
 set -e
 
 # ---- backbone-switch ----

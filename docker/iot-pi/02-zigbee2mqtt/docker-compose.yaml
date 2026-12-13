@@ -1,9 +1,6 @@
 ---
 # yaml-language-server: $schema=https://raw.githubusercontent.com/compose-spec/compose-spec/refs/heads/main/schema/compose-spec.json
-# Zigbee controller on the Pi. Until the by-id device path below is filled in
-# (`ls -l /dev/serial/by-id/`) the stack fails to deploy - expected. Never use
-# /dev/ttyUSBx-style paths, they drift between boots. MQTT broker is the
-# in-cluster mosquitto LB (10.6.0.16:1883); HA autodiscovers over it.
+# Zigbee controller on the Pi: never use /dev/ttyUSBx-style device paths (they drift between boots) - only the by-id path pinned below. MQTT broker is the in-cluster mosquitto LB (10.6.0.16:1883); HA autodiscovers over it.
 services:
   zigbee2mqtt:
     container_name: zigbee2mqtt

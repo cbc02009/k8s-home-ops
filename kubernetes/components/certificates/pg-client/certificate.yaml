@@ -1,10 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# Client certificate for CNPG cert auth: CommonName MUST equal the PostgreSQL
-# role name (pg_hba cert auth maps CN -> user), issued by pg-client-ca.
-# Substitutions: PG_APP (required prefix), PG_CLIENT_ROLE (defaults to PG_APP).
-# Mounts: ${PG_APP}-pg-client-tls -> /etc/postgres/ssl, the config ConfigMap ->
-# pg_service.conf.
+# CNPG client cert: CommonName MUST equal the PostgreSQL role name (pg_hba cert auth maps CN -> user); substitute PG_APP (required) and PG_CLIENT_ROLE (defaults to PG_APP).
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

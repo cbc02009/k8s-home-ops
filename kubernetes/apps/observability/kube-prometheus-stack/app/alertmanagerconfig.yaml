@@ -1,5 +1,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/alertmanagerconfig_v1alpha1.json
+# Routing inhibits the intentional dGPU preemption down-state (SwarmUI ↔ imgtagger) so it never pages; every alert also mirrors to the LLM triage pipeline.
+# docs: outline Homelab/home-ops-agent-docs/observability
 apiVersion: monitoring.coreos.com/v1alpha1
 kind: AlertmanagerConfig
 metadata:
@@ -12,7 +14,6 @@ spec:
     groupInterval: 10m
     groupWait: 1m
     receiver: discord
-    # receiver: "null"
     repeatInterval: 12h
     routes:
       - receiver: "null"
@@ -30,15 +31,13 @@ spec:
           - name: alertname
             value: SwarmUIActive
             matchType: =
-      # Mirror every alert into the LLM triage pipeline (continue: true keeps
-      # the Discord path unchanged).
+      # Mirror every alert into the LLM triage pipeline (continue: true keeps the Discord path unchanged).
       - receiver: triage
         continue: true
         groupWait: 0s
         groupInterval: 1m
         repeatInterval: 12h
       - receiver: discord
-      # - receiver: "null"
         matchers:
           - name: severity
             value: critical
@@ -55,12 +54,7 @@ spec:
         - name: severity
           value: warning
           matchType: =
-    # A tag burst (imgtagger warm-up, gpu-interactive) preempts the
-    # swarmui-backend worker (gpu-burst) off the dGPU, and the ModelPool
-    # parks imgtagger after idle (swapPolicy reclaim-down) — both sides go
-    # down *on purpose*. Inhibit the tagger down-family while SwarmUIActive
-    # fires (worker replicas > 0 = the worker holds the GPU); it resolves
-    # when a tag burst evicts the worker, restoring normal tagger alerting.
+    # Tag bursts preempt the swarmui worker off the dGPU and the ModelPool parks imgtagger after idle — both go down on purpose; inhibit the tagger down-family while SwarmUIActive fires (worker replicas > 0 = worker holds the GPU).
     - sourceMatch:
         - name: alertname
           value: SwarmUIActive

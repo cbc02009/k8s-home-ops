@@ -1,5 +1,4 @@
-# One MikroTik RouterOS switch's L2 config. All boilerplate (the `router`
-# key, the bridge name on VLANs/ports/members) lives here, once.
+# One MikroTik RouterOS switch's L2 config; all boilerplate (the `router` key, the bridge name on VLANs/ports/members) lives here, once.
 variable "router" {
   type = string
 }

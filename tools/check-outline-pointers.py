@@ -146,22 +146,17 @@ class OutlineClient:
                     "jsonrpc": "2.0",
                     "id": self._next_id(),
                     "method": "tools/call",
-                    # The gateway registers these as `outline_list_*`; this client
-                    # reaches the server through the gateway, so the gateway's bare
-                    # name is the one that exists here.
+                    # The gateway registers these as `outline_list_*`; this client reaches the server through the gateway, so the gateway's bare name is the one that exists here.
                     "params": {"name": name, "arguments": arguments},
                 }
             )
         except (urllib.error.URLError, OSError, TimeoutError, ValueError) as exc:
-            # Transport/protocol failure is not evidence that a document is gone.
-            # Fail the run as "unreachable" rather than mislabelling pointers dead.
+            # Transport/protocol failure is not evidence a document is gone; fail as "unreachable" rather than mislabelling pointers dead.
             raise OutlineError(str(exc)) from exc
         if result is None:
             raise OutlineError("empty tools/call response")
 
-        # A JSON-RPC error envelope (unknown tool, bad request, server fault) says
-        # nothing about whether the document exists. Reporting it as a missing
-        # document is how a wrong tool name once condemned every pointer at once.
+        # A JSON-RPC error envelope (unknown tool, bad request, server fault) says nothing about whether the document exists; never read it as "gone".
         if "error" in result:
             raise OutlineError(f"protocol error: {result.get('error')}")
 
@@ -173,9 +168,7 @@ class OutlineClient:
             item.get("text", "") for item in body.get("content") or [] if item.get("type") == "text"
         )
         if body.get("isError"):
-            # Absence is expressed by an empty tree, never by a tool error, so any
-            # tool error (permissions, unknown collection, internal fault) stays
-            # ambiguous and must not be read as "gone".
+            # Absence is expressed by an empty tree, never by a tool error, so any tool error stays ambiguous and must not be read as "gone".
             raise OutlineError(f"tool error: {text.strip()[:200] or 'no message'}")
 
         payloads: list[dict] = []

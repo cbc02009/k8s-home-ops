@@ -31,7 +31,7 @@ subjects:
     name: flux-mcp
     namespace: llm
 ---
-# Write access: Flux API groups + inference.llmkube.dev isvc scale/drain for the GPU swap.
+# Write access limited to Flux API groups plus inference.llmkube.dev (isvc scale/drain for GPU swap) - enables MCP reconcile/suspend/resume and apply/delete of Flux objects, nothing outside those CRDs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:

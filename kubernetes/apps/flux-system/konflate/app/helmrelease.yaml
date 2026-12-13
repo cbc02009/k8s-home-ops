@@ -17,8 +17,6 @@ spec:
       publicUrl: https://${HOSTNAME}
       mcp: true
       verifyImages: true
-    # secret:
-    #   existingSecret: konflate-webhook-token-secret
     httpRoute:
       enabled: true
       parentRefs:

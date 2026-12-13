@@ -6,10 +6,7 @@ metadata:
   name: mikrotik-routers
 data:
   routers.yaml: |
-    # MikroMCP router registry. Credentials come from env (ExternalSecret
-    # toolhive-mikrotik) and envPrefix must match that template. Dialects verified
-    # live: full SwOS on 1gb-switch, REST https/http on the CRS3xx fleet, and
-    # workbench-switch (CSS106, older RB260 SwOS) is reads-only - WRITES UNVERIFIED.
+    # MikroMCP router registry: credentials come from env (ExternalSecret toolhive-mikrotik) and envPrefix must match that template; dialects verified live - full SwOS on 1gb-switch, REST https/http on the CRS3xx fleet, workbench-switch (CSS106, older RB260 SwOS) is reads-only, WRITES UNVERIFIED.
     # docs: outline Homelab/home-ops-agent-docs/toolhive
     routers:
       backbone-switch:

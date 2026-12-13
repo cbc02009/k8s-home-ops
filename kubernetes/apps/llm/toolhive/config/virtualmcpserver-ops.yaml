@@ -1,7 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
-# Split gateway for the mcp-tools-ops group. Tool optimizer is OFF on purpose:
-# the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
+# Split gateway for the mcp-tools-ops group; tool optimizer is OFF on purpose: the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
 # docs: outline Homelab/home-ops-agent-docs/toolhive
 apiVersion: toolhive.stacklok.dev/v1beta1
 kind: VirtualMCPServer
@@ -36,7 +35,4 @@ spec:
     address: toolhive-config-dragonfly-db.llm.svc.cluster.local:6379
     db: 0
     keyPrefix: "toolhive:vmcp-ops:"
-    # passwordRef:
-    #   key: password
-    #   name: toolhive-config-redis
     provider: redis

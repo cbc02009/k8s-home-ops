@@ -10,12 +10,6 @@ yaml = ruamel.yaml.YAML()
 LOG = logging.getLogger('app-template-upgrade')
 
 
-# class MyDumper(yaml.Dumper):
-
-#     def increase_indent(self, flow=False, indentless=False):
-#         return super(MyDumper, self).increase_indent(flow, False)
-
-
 def setup_logging():
     LOG.setLevel(logging.DEBUG)
 

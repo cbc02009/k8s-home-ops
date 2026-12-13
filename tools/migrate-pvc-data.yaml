@@ -1,6 +1,5 @@
 ---
-# this is for migrating data from one pvc to another
-# replace the namespace, and volumes
+# Migrates data from one PVC to another - replace the namespace and volumes before running.
 apiVersion: batch/v1
 kind: Job
 metadata:

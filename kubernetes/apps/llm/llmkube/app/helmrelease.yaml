@@ -16,9 +16,7 @@ spec:
       accessMode: ReadWriteMany
       storageClass: ceph-filesystem
       size: 200Gi
-      # Git-declared (app/llmkube-model-cache.yaml) instead of Helm-created so
-      # the 200Gi ceph-filesystem volume survives the ai -> llm namespace
-      # rename via PV rebind (volumeName) instead of a full re-download.
+      # Git-declared (app/llmkube-model-cache.yaml) instead of Helm-created so the 200Gi ceph-filesystem volume survives the ai -> llm rename via PV rebind (volumeName) instead of a full re-download.
       existingClaim: llmkube-model-cache
     prometheus:
       inferencePodMonitor:

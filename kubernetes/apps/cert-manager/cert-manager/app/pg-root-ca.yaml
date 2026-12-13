@@ -9,10 +9,7 @@ spec:
   selfSigned: {}
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/certificate_v1.json
-# Root of the server PKI (signs the CNPG server certs). ClusterIssuer backing
-# secrets live in the cert-manager namespace, so both Postgres roots are
-# minted here; 10-year validity with same-key renewal keeps the trust anchor
-# from churning through consumers' ca.crt copies.
+# Root of the server PKI (signs the CNPG server certs); 10-year validity with same-key renewal keeps consumers' ca.crt copies stable.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -28,8 +25,7 @@ spec:
     group: cert-manager.io
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/cert-manager.io/clusterissuer_v1.json
-# Signs the CNPG server TLS certificates (and the per-cluster server CA
-# anchor carriers in the databases namespace).
+# Signs the CNPG server TLS certificates (and per-cluster server CA anchors in the databases namespace).
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
