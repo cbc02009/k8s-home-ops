@@ -44,6 +44,11 @@ jobs:
     outputs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
       - name: Build matrix
         id: matrix
         env:
@@ -57,7 +62,8 @@ jobs:
             mapfile -t stacks < <(jq -r '.[] | select(startswith("terraform/")) | split("/")[1]' <<< "$CHANGED" | sort -u)
           fi
           printf 'stacks: %s\n' "${stacks[*]:-none}"
-          matrix=$(printf '%s\n' "${stacks[@]}" | jq -R -s 'split("\n") | map(select(length > 0)) | {stack: .}')
+          # -c: $GITHUB_OUTPUT values must be single-line
+          matrix=$(printf '%s\n' "${stacks[@]}" | jq -c -R -s 'split("\n") | map(select(length > 0)) | {stack: .}')
           { echo "matrix=$matrix"; } >> "$GITHUB_OUTPUT"
 
   validate:
@@ -106,6 +112,7 @@ jobs:
 
   tofu-success:
     needs:
+      - stacks
       - validate
     if: ${{ !cancelled() }}
     name: Tofu successful
