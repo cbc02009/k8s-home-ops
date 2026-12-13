@@ -16,6 +16,9 @@ spec:
     - group: gateway.envoyproxy.io
       kind: SecurityPolicy
       namespace: selfhosted
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      namespace: default
   to:
     - group: ""
       kind: Service
