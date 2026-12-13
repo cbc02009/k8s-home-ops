@@ -13,5 +13,5 @@ spec:
     # 0.11+ needs the v1 group snapshot API (upstream BREAKING CHANGE,
     # external-snapshotter >= 8.6 — verified in-cluster 2026-11-30); install
     # ordering is enforced by the kopiur Kustomization's dependsOn.
-    tag: 0.11.3
+    tag: 0.11.5
   url: oci://ghcr.io/home-operations/charts/kopiur
