@@ -36,6 +36,7 @@ spec:
             probes:
               startup:
                 enabled: true
+                custom: true
                 spec:
                   httpGet:
                     path: /health
@@ -44,12 +45,14 @@ spec:
                   failureThreshold: 120
               readiness:
                 enabled: true
+                custom: true
                 spec:
                   httpGet:
                     path: /health
                     port: *port
               liveness:
                 enabled: true
+                custom: true
                 spec:
                   httpGet:
                     path: /healthz
