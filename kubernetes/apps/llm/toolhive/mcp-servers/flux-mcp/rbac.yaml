@@ -31,7 +31,7 @@ subjects:
     name: flux-mcp
     namespace: llm
 ---
-# Write access limited to Flux API groups plus inference.llmkube.dev (isvc scale/drain for GPU swap) - enables MCP reconcile/suspend/resume and apply/delete of Flux objects, nothing outside those CRDs.
+# Write access limited to Flux API groups plus inference.llmkube.dev (isvc scale/drain for GPU swap) plus patch-only force-sync bumps on ExternalSecrets - enables MCP reconcile/suspend/resume and apply/delete of Flux objects plus es-sync-all, nothing outside those CRDs.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRole
 metadata:
@@ -52,6 +52,12 @@ rules:
       - patch
       - update
       - delete
+  - apiGroups:
+      - external-secrets.io
+    resources:
+      - externalsecrets
+    verbs:
+      - patch
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
