@@ -12,11 +12,21 @@ spec:
         # docs: outline Homelab/home-ops-agent-docs/observability
         - alert: SwarmUIActive
           expr: |-
-            max by (namespace, deployment) (kube_deployment_status_replicas{namespace="llm", deployment="swarmui-backend"}) > 0
+            max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="llm", deployment="swarmui-backend"}) > 0
           annotations:
             summary: >-
               SwarmUI worker active - the dGPU is held by image generation and
               imgtagger is intentionally parked (ModelPool reclaim-down) until
               the next tag burst evicts the worker
+          labels:
+            severity: none
+        # Burst sentinel, not a page (null receiver): imgtagger Ready holds the dGPU and the worker pod is parked Pending on purpose, so Alertmanager inhibits the worker down-family while this fires.
+        - alert: TagBurstActive
+          expr: |-
+            max by (namespace, deployment) (kube_deployment_status_replicas_available{namespace="llm", deployment="imgtagger"}) > 0
+          annotations:
+            summary: >-
+              imgtagger holds the dGPU - the swarmui worker is parked Pending
+              through the tag burst until the ModelPool releases the GPU
           labels:
             severity: none
