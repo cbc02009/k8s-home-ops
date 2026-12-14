@@ -32,8 +32,7 @@ spec:
               ORT_THREADS: "2"
               PYTHONPATH: /data/deps
               PYTHONUNBUFFERED: "1"
-            # /health serves 503 until the model finishes loading (can take
-            # minutes on CPU), so the startup probe gates both of the others.
+            # /health 503s until the model loads; startupProbe gates the rest.
             probes:
               startup:
                 enabled: true
@@ -67,11 +66,7 @@ spec:
                 drop:
                   - ALL
         initContainers:
-          # Two jobs, one container: fetch the server scripts from the
-          # (inward-facing) Forgejo repo - no ConfigMap scripts, per repo
-          # convention - then install deps + fetch the model. Markers make
-          # restarts cheap; a fresh /app every boot means script updates land
-          # on the next pod restart.
+          # docs: outline Homelab/home-ops-agent-docs (fetch+bootstrap design).
           bootstrap:
             image:
               repository: library/python
@@ -79,7 +74,8 @@ spec:
             command: ["/bin/sh", "-ec"]
             args:
               - |
-                python3 -c "import urllib.request as u; [open('/app/'+f,'wb').write(u.urlopen('https://git.ctec.run/mahoro-ai/wdtagger/raw/branch/main/'+f, timeout=60).read()) for f in ('bootstrap.py', 'server.py')]"
+                python3 -c "import urllib.request as u; [open('/app/'+f,'wb').write(u.urlopen('https://git.ctec.run/mahoro-ai/wdtagger/raw/commit/d687c23806f117f1683d0a39d5cf29e8d4247261/'+f, timeout=60).read()) for f in ('bootstrap.py', 'server.py')]"
+                python3 -c "import hashlib as h, sys; sys.exit(0 if (h.sha256(open('/app/bootstrap.py','rb').read()).hexdigest() == '9c305d4069da742552ded3079ce6a335cae553f782d4749dc766b13e4474d1d2' and h.sha256(open('/app/server.py','rb').read()).hexdigest() == '7c1cbb02bec0c87f21e724e27372b414fc743291dd14cb2fcb3a87e30bae6b14') else 1)" || { echo 'sha256 mismatch on fetched scripts'; exit 1; }
                 python3 /app/bootstrap.py
             resources:
               requests:
