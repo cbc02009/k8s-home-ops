@@ -11,5 +11,5 @@ spec:
     operation: copy
   ref:
     # 0.11+ needs the v1 group snapshot API (upstream breaking change, external-snapshotter >= 8.6); install ordering is enforced by the kopiur Kustomization's dependsOn.
-    tag: 0.11.5
+    tag: 0.11.6
   url: oci://ghcr.io/home-operations/charts/kopiur
