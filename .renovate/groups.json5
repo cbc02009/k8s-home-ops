@@ -113,5 +113,17 @@
         commitMessageTopic: "{{{groupName}}} group",
       },
     },
+    {
+      description: "Recyclarr Group",
+      groupName: "Recyclarr",
+      matchDatasources: ["docker"],
+      matchPackageNames: [
+        "ghcr.io/recyclarr/charts/recyclarr",
+        "ghcr.io/recyclarr/recyclarr",
+      ],
+      group: {
+        commitMessageTopic: "{{{groupName}}} group",
+      },
+    },
   ],
 }
