@@ -31,6 +31,11 @@ spec:
           - name: alertname
             value: SwarmUIActive
             matchType: =
+      - receiver: "null"
+        matchers:
+          - name: alertname
+            value: TagBurstActive
+            matchType: =
       # Mirror every alert into the LLM triage pipeline (continue: true keeps the Discord path unchanged).
       - receiver: triage
         continue: true
@@ -79,6 +84,35 @@ spec:
           matchType: =
         - name: pod
           value: imgtagger-.*
+          matchType: =~
+        - name: alertname
+          value: KubePodNotReady|KubePodPending|KubeContainerWaiting
+          matchType: =~
+    # Tag bursts own the dGPU (imgtagger gpu-interactive > worker gpu-burst): the swarmui worker pod sits Pending on purpose, so inhibit its down-family while the tagger is Ready.
+    - sourceMatch:
+        - name: alertname
+          value: TagBurstActive
+          matchType: =
+      targetMatch:
+        - name: namespace
+          value: llm
+          matchType: =
+        - name: deployment
+          value: swarmui-backend
+          matchType: =
+        - name: alertname
+          value: KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck
+          matchType: =~
+    - sourceMatch:
+        - name: alertname
+          value: TagBurstActive
+          matchType: =
+      targetMatch:
+        - name: namespace
+          value: llm
+          matchType: =
+        - name: pod
+          value: swarmui-backend-.*
           matchType: =~
         - name: alertname
           value: KubePodNotReady|KubePodPending|KubeContainerWaiting
