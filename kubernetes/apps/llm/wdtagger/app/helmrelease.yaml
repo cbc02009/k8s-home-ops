@@ -14,6 +14,8 @@ spec:
       securityContext:
         runAsUser: 1000
         runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
         seccompProfile: { type: RuntimeDefault }
     controllers:
       wdtagger:
@@ -28,14 +30,37 @@ spec:
             env:
               PORT: &port 8080
               ORT_THREADS: "2"
-              PYTHONPATH: /deps
+              PYTHONPATH: /data/deps
               PYTHONUNBUFFERED: "1"
+            # /health serves 503 until the model finishes loading (can take
+            # minutes on CPU), so the startup probe gates both of the others.
+            probes:
+              startup:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 120
+              readiness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+              liveness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
             resources:
               requests:
                 cpu: 250m
-                memory: 1Gi
-              limits:
                 memory: 2Gi
+              limits:
+                memory: 4Gi
             securityContext:
               allowPrivilegeEscalation: false
               capabilities:
@@ -46,8 +71,7 @@ spec:
             image:
               repository: library/python
               tag: 3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
-            # Install the runtime deps and fetch the model once; both land on
-            # the PVC, so subsequent boots are no-ops (markers gate the work).
+            # Install the runtime deps and fetch the model once; markers gate re-runs.
             command: ["/bin/sh", "-c", "python3 /app/bootstrap.py"]
             resources:
               requests:
@@ -66,18 +90,12 @@ spec:
           http:
             port: *port
     persistence:
-      deps:
+      # One /data mount without subPath so fsGroup ownership covers the whole claim.
+      data:
         type: persistentVolumeClaim
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
-          - path: /deps
-            subPath: deps
-      model:
-        type: persistentVolumeClaim
-        existingClaim: "{{ .Release.Name }}"
-        globalMounts:
-          - path: /model
-            subPath: model
+          - path: /data
       config:
         type: configMap
         name: wdtagger

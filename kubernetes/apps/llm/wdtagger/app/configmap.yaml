@@ -8,23 +8,23 @@ data:
   bootstrap.py: |
     """Init-container work: install runtime deps + fetch the model.
 
-    Idempotent: markers under /deps/.done and /model/.done gate each step so
-    restarts are cheap. The deps install is pinned to the versions the
-    onnxruntime wheel needs; the model is SmilingWolf/wd-eva02-large-tagger-v3
-    (public HF dataset).
+    Idempotent: markers under /data/deps/.done and /data/model/.done gate
+    each step so restarts are cheap. Deps are pinned to exact versions; the
+    model is SmilingWolf/wd-eva02-large-tagger-v3 pinned to revision
+    b25b82a03f7282e41aa2f257a52c7583b710bd1c (public HF dataset).
     """
     import os
     import subprocess
     import sys
 
-    DEPS = "/deps"
-    MODEL = "/model"
+    DEPS = "/data/deps"
+    MODEL = "/data/model"
 
     if not os.path.exists(os.path.join(DEPS, ".done")):
         subprocess.run(
             [sys.executable, "-m", "pip", "install", "--no-cache-dir",
-             "--target", DEPS, "onnxruntime==1.20.1", "numpy<2.2", "pillow",
-             "huggingface_hub"],
+             "--target", DEPS, "onnxruntime==1.20.1", "numpy<2.2",
+             "pillow==11.0.0", "huggingface_hub==0.27.1"],
             check=True)
         open(os.path.join(DEPS, ".done"), "w").write("ok\n")
 
@@ -33,6 +33,7 @@ data:
         from huggingface_hub import hf_hub_download
         for name in ("model.onnx", "selected_tags.csv"):
             hf_hub_download("SmilingWolf/wd-eva02-large-tagger-v3", name,
+                            revision="b25b82a03f7282e41aa2f257a52c7583b710bd1c",
                             local_dir=MODEL)
         open(os.path.join(MODEL, ".done"), "w").write("ok\n")
 
@@ -43,7 +44,7 @@ data:
 
     Deterministic tag classification over a fixed vocabulary - the stable
     second pass for image pipelines. Model files are fetched by the init
-    container into /model; deps live in /deps.
+    container into /data/model; deps live in /data/deps.
     """
     import base64
     import csv
@@ -53,13 +54,13 @@ data:
     import sys
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-    sys.path.insert(0, "/deps")
+    sys.path.insert(0, "/data/deps")
 
     import numpy as np
     import onnxruntime as ort
     from PIL import Image
 
-    MODEL_DIR = "/model"
+    MODEL_DIR = "/data/model"
     DEFAULT_THRESHOLD = float(os.environ.get("DEFAULT_THRESHOLD", "0.35"))
     MAX_BODY = 32 * 1024 * 1024  # 32MB per request
 
@@ -87,13 +88,31 @@ data:
         return Image.open(io.BytesIO(base64.b64decode(payload))).convert("RGBA")
 
 
-    def tag(img, threshold):
-        shape = _session.get_inputs()[0].shape
-        img = img.resize((shape[2], shape[3]), Image.LANCZOS)
+    def prepare_image(img, target):
+        """Square-pad on a transparent canvas, flatten onto white, resize.
+
+        Follows the canonical WD preprocessing (upstream wd-tagger app.py):
+        alpha areas become white, not black, and the array comes out as a
+        batched BGR NHWC tensor the ONNX graph expects.
+        """
+        def pad_square(pil):
+            w, h = pil.size
+            size = max(w, h)
+            canvas = Image.new("RGBA", size=(size, size), color=(255, 255, 255, 0))
+            canvas.paste(pil, ((size - w) // 2, (size - h) // 2))
+            return canvas
+
+        img = pad_square(img)
+        background = Image.new("RGBA", size=img.size, color=(255, 255, 255, 255))
+        img = Image.alpha_composite(background, img).convert("RGB")
+        img = img.resize(target, Image.LANCZOS)
         arr = np.asarray(img, dtype=np.float32)
-        arr[..., 3] = 255  # flatten alpha onto white
-        arr[..., 0], arr[..., 2] = arr[..., 2].copy(), arr[..., 0]
-        arr = arr[np.newaxis, ..., :3]
+        return arr[np.newaxis, ..., [2, 1, 0]]  # RGB -> BGR, batch dim
+
+
+    def tag(img, threshold):
+        _, height, width, _ = _session.get_inputs()[0].shape  # NHWC input
+        arr = prepare_image(img, (int(width), int(height)))
         scores = _session.run(None, {_session.get_inputs()[0].name: arr})[0][0]
         out = [
             {"name": t["name"], "category": int(t["category"]), "confidence": round(float(s), 4)}
@@ -118,7 +137,10 @@ data:
 
         def do_GET(self):
             if self.path in ("/health", "/healthz"):
-                self._json(200, {"status": "ok", "model_loaded": _session is not None})
+                if _session is None:
+                    self._json(503, {"status": "starting", "model_loaded": False})
+                    return
+                self._json(200, {"status": "ok", "model_loaded": True})
             elif self.path == "/":
                 self._json(200, {
                     "service": "wdtagger",
