@@ -1,0 +1,110 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app wdtagger
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  interval: 1h
+  values:
+    defaultPodOptions:
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      wdtagger:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        containers:
+          app:
+            image:
+              repository: library/python
+              tag: 3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+            command: ["python3", "/app/server.py"]
+            env:
+              PORT: &port 8080
+              ORT_THREADS: "2"
+              PYTHONPATH: /data/deps
+              PYTHONUNBUFFERED: "1"
+            # /health 503s until the model loads (startupProbe gates the rest).
+            probes:
+              startup:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+                  periodSeconds: 5
+                  failureThreshold: 120
+              readiness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: *port
+              liveness:
+                enabled: true
+                spec:
+                  httpGet:
+                    path: /healthz
+                    port: *port
+            resources:
+              requests:
+                cpu: 250m
+                memory: 2Gi
+              limits:
+                memory: 4Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+        initContainers:
+          # Fetch scripts from the pinned Forgejo commit, checksum-gate, bootstrap.
+          bootstrap:
+            image:
+              repository: library/python
+              tag: 3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                python3 -c "import urllib.request as u; [open('/app/'+f,'wb').write(u.urlopen('https://git.ctec.run/mahoro-ai/wdtagger/raw/commit/d687c23806f117f1683d0a39d5cf29e8d4247261/'+f, timeout=60).read()) for f in ('bootstrap.py', 'server.py')]"
+                python3 -c "import hashlib as h, sys; sys.exit(0 if (h.sha256(open('/app/bootstrap.py','rb').read()).hexdigest() == 'aec9416ba643e7d60b7cf8b80e22947958642c90157f1a0e0ce0e03339592f21' and h.sha256(open('/app/server.py','rb').read()).hexdigest() == 'a090b4487dbc31313c7184791c9556bfd6ff1cca506aed66db9a849500b72d59') else 1)" || { echo 'sha256 mismatch on fetched scripts'; exit 1; }
+                python3 /app/bootstrap.py
+            resources:
+              requests:
+                cpu: 250m
+                memory: 512Mi
+              limits:
+                memory: 2Gi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      app:
+        ports:
+          http:
+            port: *port
+    persistence:
+      # One /data mount without subPath so fsGroup ownership covers the whole claim.
+      data:
+        type: persistentVolumeClaim
+        existingClaim: "{{ .Release.Name }}"
+        globalMounts:
+          - path: /data
+      app:
+        type: emptyDir
+        globalMounts:
+          - path: /app
+      tmp:
+        type: emptyDir
+        globalMounts:
+          - path: /tmp

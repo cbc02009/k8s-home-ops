@@ -20,3 +20,4 @@ resources:
   - ./prompt2tags/ks.yaml
   - ./swarmui/ks.yaml
   - ./toolhive/ks.yaml
+  - ./wdtagger/ks.yaml
