@@ -24,7 +24,7 @@ spec:
           init:
             image:
               repository: docker.io/library/alpine
-              tag: "3.24"
+              tag: "3.25"
             resources:
               requests:
                 memory: 768Mi
