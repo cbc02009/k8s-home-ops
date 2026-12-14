@@ -1,21 +1,20 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung; OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and track allowance burn, not extra charge; `order` rations the $15-20 models last. HOLD (through 2026-12-17 13:15Z): order 1 is the Z.AI Coding Plan twin plus the prepaid wallet rung, minimax-m3.1-flash and gpt-6-luna are TEMP-REMOVED, and the user approved training-terms use on this pool FOR THE HOLD WINDOW ONLY - the standing "everything here is no-training" rule does not hold until the revert. sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that send a stable x-session-id get the better prompt-cache behaviour.
+# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung; OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and track allowance burn, not extra charge; `order` rations the $15-20 models last. Cycle-13 drain plan (the 2026-12-10 hold ends at the Go reset 2026-12-17 13:15Z): order 1 restores glm-5.3-flash (w4) beside hy4 (w1) and the prepaid wallet rung, and gpt-6-luna (order 2) + minimax-m3.1-flash (order 3) return - the Go rungs are the standing no-training set while the z.ai rails are the training-terms exception, as on reasoning-pool. sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that send a stable x-session-id get the better prompt-cache behaviour.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# HOLD rung: the Z.AI Coding Plan twin of glm-5.3-flash - same model id on the flat plan rail, no Go allowance spent; while the plan window is dry this 429s and the lane falls to the global chain (cheap-pool: beam $0, deepseek cash). RESTORE 2026-12-17: revert this doc (model, apiBase, apiKey, name, the explicit weight) and re-add gpt-6-luna.
+# Order 1 (w4): glm-5.3-flash - the lane's workhorse rung (1.33x burn, prompt-cache affinity via x-litellm-session-id).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: workhorse-pool-zai-glm-5.3-flash
+  name: workhorse-pool-glm-5.3-flash
 spec:
   modelName: workhorse-pool
   proxyRef: litellm
   params:
-    model: zai/glm-5.3-flash
-    apiBase: https://api.z.ai/api/coding/paas/v4
-    apiKey: "os.environ/ZAI_API_KEY"
+    model: opencode_go/glm-5.3-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
       order: 1
       weight: 4
@@ -31,7 +30,6 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
-
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 1 (w1, mp2): zai/glm-5.3-flash on the NORMAL z.ai API - the prepaid usage-bundle wallet; it shares the plan's account-wide weekly window, so it drains the pack before its ~2027-03-08 expiry rather than bridging a dry window.
@@ -62,3 +60,87 @@ spec:
       input_cost_per_token: 1.5e-07
       output_cost_per_token: 5e-07
       cache_read_input_token_cost: 3e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1): hy4 - strongest measured coder on the plan (TB4.1 37.9%, FrontierCode 31.2%) at the 1.0x cap; carries the hard coding share beside glm-5.3-flash.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: workhorse-pool-hy4
+spec:
+  modelName: workhorse-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/hy4
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 8.34e-07
+      output_cost_per_token: 2.501e-06
+      cache_read_input_token_cost: 4.2e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 2 (w4): gpt-6-luna - the fast paid rung (4.0x burn); overflow when the order-1 rungs cool.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: workhorse-pool-gpt-6-luna
+spec:
+  modelName: workhorse-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/gpt-6-luna
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 2
+      weight: 4
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1050000
+    maxOutputTokens: 128000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 5e-07
+      cache_read_input_token_cost: 1e-08
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 3 (w2): minimax-m3.1-flash - 3.0x burn, 512k output; deep overflow, last Go rung before the global chain.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: workhorse-pool-minimax-m3.1-flash
+spec:
+  modelName: workhorse-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/minimax-m3.1-flash
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 3
+      weight: 2
+      max_parallel_requests: 4
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 512000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.5e-07
+      output_cost_per_token: 6e-07
+      cache_read_input_token_cost: 1.5e-08

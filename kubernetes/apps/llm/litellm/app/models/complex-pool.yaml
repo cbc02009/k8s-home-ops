@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# COMPLEX tier: a four-ledger spread so the MiniMax M Plan stays wired into the router WITHOUT becoming the whole lane (M4-only left the plan dry 6 days of 7). HOLD (through 2026-12-17 13:15Z): the Go glm-5.3-flash order-1 rung is removed; OR glm-5.3-flash is the paid restore rail (per-token, cannot dry) taking share off the two windowed rungs; restore from git history + regen the rung graph. DATA POLICY: every rung is a training-terms surface - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
+# COMPLEX tier: a four-ledger spread so the MiniMax M Plan stays wired into the router WITHOUT becoming the whole lane (M4-only left the plan dry 6 days of 7). Cycle-13 drain plan: step-5 (w2) and qwen3.7-plus (w1) join order 1 as the paid Go primaries beside the windowed/direct rungs. DATA POLICY: the paid Go rungs (step-5, qwen3.7-plus) are zdr/no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 ---
@@ -157,36 +157,57 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1 of 5): paid restore rail for the removed Go glm-5.3-flash rung; default OpenRouter routing, no extra params (see reasoning-pool).
+# Order 1 (w2): step-5 - strongest zdr coder in the catalog (TB4 35-38%, effort ladder), the paid primary for hard complex turns; 1.33x burn.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: complex-pool-openrouter-glm-5.3-flash
-  labels:
-    litellm.home-operations.com/managed-by: flux
+  name: complex-pool-step-5
 spec:
   modelName: complex-pool
   proxyRef: litellm
   params:
-    model: openrouter/z-ai/glm-5.3-flash
-    apiBase: https://openrouter.ai/api/v1
-    apiKey: "os.environ/OPENROUTER_API_KEY"
+    model: opencode_go/step-5
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
       order: 1
-      weight: 1
+      weight: 2
       max_parallel_requests: 2
-      extra_body:
-        provider:
-          order: ["pareto-inference/nvfp4", "darkbloom/fp4", "relace/fp4"]
-          allow_fallbacks: true
   info:
     mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
+    maxInputTokens: 1000000
+    maxOutputTokens: 65536
     supportsFunctionCalling: true
     supportsVision: true
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 1.05e-07
-      output_cost_per_token: 3.4e-07
-      cache_read_input_token_cost: 2e-08
+      input_cost_per_token: 1e-07
+      output_cost_per_token: 2.7e-06
+      cache_read_input_token_cost: 1e-07
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1): qwen3.7-plus - zdr reasoning overflow beside step-5; 1.33x burn, 1M ctx.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-qwen3.7-plus
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: opencode_go/qwen3.7-plus
+    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 65536
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: false
+    extra:
+      input_cost_per_token: 4e-07
+      output_cost_per_token: 1.6e-06
+      cache_read_input_token_cost: 4e-08
