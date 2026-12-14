@@ -7,6 +7,7 @@ resources:
   - ./grafanadashboard.yaml
   - ./objectstore.yaml
   - ./pg-certificates.yaml
+  - ./pg19-test-verify.yaml
   - ./postgres-ai.yaml
   - ./postgres-forgejo.yaml
   - ./postgres-immich.yaml
