@@ -67,12 +67,20 @@ spec:
                 drop:
                   - ALL
         initContainers:
-          deps:
+          # Two jobs, one container: fetch the server scripts from the
+          # (inward-facing) Forgejo repo - no ConfigMap scripts, per repo
+          # convention - then install deps + fetch the model. Markers make
+          # restarts cheap; a fresh /app every boot means script updates land
+          # on the next pod restart.
+          bootstrap:
             image:
               repository: library/python
               tag: 3.12-slim@sha256:5b5fe805d367f8f5a359ded6ab2652b7f9a206453ee6ee789c0045ba6ec15016
-            # Install the runtime deps and fetch the model once; markers gate re-runs.
-            command: ["/bin/sh", "-c", "python3 /app/bootstrap.py"]
+            command: ["/bin/sh", "-ec"]
+            args:
+              - |
+                python3 -c "import urllib.request as u; [open('/app/'+f,'wb').write(u.urlopen('https://git.ctec.run/mahoro-ai/wdtagger/raw/branch/main/'+f, timeout=60).read()) for f in ('bootstrap.py', 'server.py')]"
+                python3 /app/bootstrap.py
             resources:
               requests:
                 cpu: 250m
@@ -96,9 +104,8 @@ spec:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
           - path: /data
-      config:
-        type: configMap
-        name: wdtagger
+      app:
+        type: emptyDir
         globalMounts:
           - path: /app
       tmp:
