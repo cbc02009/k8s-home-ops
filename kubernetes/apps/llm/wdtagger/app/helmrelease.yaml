@@ -32,7 +32,7 @@ spec:
               ORT_THREADS: "2"
               PYTHONPATH: /data/deps
               PYTHONUNBUFFERED: "1"
-            # /health 503s until the model loads; startupProbe gates the rest.
+            # /health 503s until the model loads (startupProbe gates the rest).
             probes:
               startup:
                 enabled: true
@@ -66,7 +66,7 @@ spec:
                 drop:
                   - ALL
         initContainers:
-          # docs: outline Homelab/home-ops-agent-docs (fetch+bootstrap design).
+          # Fetch scripts from the pinned Forgejo commit, checksum-gate, bootstrap.
           bootstrap:
             image:
               repository: library/python
@@ -75,7 +75,7 @@ spec:
             args:
               - |
                 python3 -c "import urllib.request as u; [open('/app/'+f,'wb').write(u.urlopen('https://git.ctec.run/mahoro-ai/wdtagger/raw/commit/d687c23806f117f1683d0a39d5cf29e8d4247261/'+f, timeout=60).read()) for f in ('bootstrap.py', 'server.py')]"
-                python3 -c "import hashlib as h, sys; sys.exit(0 if (h.sha256(open('/app/bootstrap.py','rb').read()).hexdigest() == '9c305d4069da742552ded3079ce6a335cae553f782d4749dc766b13e4474d1d2' and h.sha256(open('/app/server.py','rb').read()).hexdigest() == '7c1cbb02bec0c87f21e724e27372b414fc743291dd14cb2fcb3a87e30bae6b14') else 1)" || { echo 'sha256 mismatch on fetched scripts'; exit 1; }
+                python3 -c "import hashlib as h, sys; sys.exit(0 if (h.sha256(open('/app/bootstrap.py','rb').read()).hexdigest() == 'aec9416ba643e7d60b7cf8b80e22947958642c90157f1a0e0ce0e03339592f21' and h.sha256(open('/app/server.py','rb').read()).hexdigest() == 'a090b4487dbc31313c7184791c9556bfd6ff1cca506aed66db9a849500b72d59') else 1)" || { echo 'sha256 mismatch on fetched scripts'; exit 1; }
                 python3 /app/bootstrap.py
             resources:
               requests:
