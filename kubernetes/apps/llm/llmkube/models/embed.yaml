@@ -21,7 +21,7 @@ metadata:
 spec:
   modelRef: embed
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:d69b6baeb6a14f7a40a87154ab98dd76bf043656321c533121d6bd6e9f515cf3
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:9547102e04ebb17443c8251ee0dd7fddfe4ecfe5a770d8a8dfba6ad12abc84b0
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
@@ -100,7 +100,7 @@ metadata:
 spec:
   modelRef: embed
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:d69b6baeb6a14f7a40a87154ab98dd76bf043656321c533121d6bd6e9f515cf3
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:9547102e04ebb17443c8251ee0dd7fddfe4ecfe5a770d8a8dfba6ad12abc84b0
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
