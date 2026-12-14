@@ -7,7 +7,7 @@ metadata:
 spec:
   # BerriAI/liteadmin-mcp: LiteLLM management API connector (keys, teams, budgets, spend, activity, logs); no release cycle and no image upstream, so the pod pip-installs the pinned source tarball at startup - bump by updating the commit SHA below.
   # docs: outline Homelab/home-ops-agent-docs/toolhive
-  image: docker.io/library/python:3.15-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e
+  image: docker.io/library/python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
   # stdio transport bridged to streamable-http by the ToolHive proxy; the connector reads its credential from LITELLM_API_KEY below - its own HTTP transport refuses a shared credential and demands a per-client bearer token, which the proxy consumes itself.
   transport: stdio
   proxyMode: streamable-http
