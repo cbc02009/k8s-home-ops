@@ -25,4 +25,3 @@ resources:
   - ./zdr-classifier-pool.yaml
   - ./zdr-complex-pool.yaml
   - ./zdr-reasoning-pool.yaml
-  - ./eval-zdr-floor.yaml

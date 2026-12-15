@@ -3,16 +3,16 @@
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1 (w1, mp4): zdr=true bounds every fallback to zero-retention endpoints; ordered tags keep a declared quantization.
+# order 1 (w1, mp4): hy4-flash — glm-5.3-flash's zdr set refuses thinking-off requests (hermes aux lanes disable reasoning); zdr=true bounds every fallback to zero-retention endpoints; ordered tag keeps a declared quantization.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: zdr-batch-pool-openrouter-glm-5.3-flash
+  name: zdr-batch-pool-openrouter-hy4-flash
 spec:
   modelName: zdr-batch-pool
   proxyRef: litellm
   params:
-    model: openrouter/z-ai/glm-5.3-flash
+    model: openrouter/tencent/hy4-flash
     apiBase: https://openrouter.ai/api/v1
     apiKey: "os.environ/OPENROUTER_API_KEY"
     additional:
@@ -23,23 +23,23 @@ spec:
       extra_body:
         provider:
           zdr: true
-          order: ["relace/fp4", "wafer/nvfp4"]
+          order: ["fireworks/spot"]
           allow_fallbacks: true
   info:
     mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
+    maxInputTokens: 524288
+    maxOutputTokens: 471859
     supportsFunctionCalling: true
-    supportsVision: true
+    supportsVision: false
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 7.4e-08
-      output_cost_per_token: 2.4e-07
-      cache_read_input_token_cost: 2e-08
+      input_cost_per_token: 3.5e-08
+      output_cost_per_token: 1.4e-07
+      cache_read_input_token_cost: 2e-09
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 2 (w1, mp2): same weights on the Go rail (0-day retention), so a fail-down keeps prompt style constant.
+# order 2 (w1, mp2): Go rail (0-day retention) backstop — serves when the zdr rung is down or when vision-capable traffic needs a rung.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
