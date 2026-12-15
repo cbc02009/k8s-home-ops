@@ -75,8 +75,9 @@ spec:
     requests:
       cpu: 100m
       memory: 2.25Gi
+    # limit > request: fallback-chain storms burst well past steady state
     limits:
-      memory: 2.25Gi
+      memory: 4Gi
   livenessProbe:
     httpGet:
       path: /
