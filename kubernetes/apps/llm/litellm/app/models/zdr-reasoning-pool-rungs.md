@@ -1,0 +1,23 @@
+# zdr-reasoning-pool — pool rung graph
+
+> ⚠️ **Auto-generated** from `kubernetes/apps/llm/litellm/app/models/zdr-reasoning-pool.yaml` — do not hand-edit.
+> Regenerate after any change to the pool YAML:
+>
+> ```bash
+> python3 tools/render_pool_rung_graphs.py kubernetes/apps/llm/litellm/app/models/zdr-reasoning-pool.yaml
+> ```
+>
+> Rungs are tried in ascending `order` (first rung is the primary) and fall back down the ladder. A rung can hold several weighted models; `weight` divides the pool's shared burn budget (Go Plus). `MP` = max_parallel_requests.
+> **This file must be regenerated whenever the pool YAML changes.** Do not hand-edit; re-run the command above and re-validate (pre-commit + flate).
+
+## Pool: `zdr-reasoning-pool`  (3 rungs)
+
+```
+1 mimo-v2.6-pro(w1) → 2 qwen4-max(w1) → 3 kimi-k3(w1)
+```
+
+| Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | `mimo-v2.6-pro` | `opencode_go/mimo-v2.6-pro` | 1.05M | 131K | 1 | 2 | 0.435 | 0.870 | 0.0036 |
+| 2 | `qwen4-max` | `opencode_go/qwen4-max` | 1M | 262K | 1 | 1 | 1.50 | 4.50 | 0.0750 |
+| 3 | `kimi-k3` | `opencode_go/kimi-k3` | 1.05M | 1.05M | 1 | 1 | 3.00 | 15.00 | 0.300 |

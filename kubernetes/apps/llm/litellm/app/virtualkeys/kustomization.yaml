@@ -5,3 +5,4 @@ resources:
   - ./imgtags.yaml
   - ./koharu.yaml
   - ./zdr-batch.yaml
+  - ./zdr-imagegen.yaml

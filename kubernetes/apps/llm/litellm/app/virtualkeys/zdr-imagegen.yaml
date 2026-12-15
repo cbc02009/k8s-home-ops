@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmvirtualkey_v1alpha1.json
+# Image-generation agent: pinned to the zdr-auto router so every tier it can reach is zero-retention.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMVirtualKey
+metadata:
+  name: zdr-imagegen
+spec:
+  proxyRef: litellm
+  keyAlias: zdr-imagegen
+  secretName: litellm-key-zdr-imagegen
+  secretKey: api-key
+  models:
+    - zdr-auto
+---
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: zdr-imagegen
+spec:
+  secretStoreRefs:
+    - name: onepassword-connect
+      kind: ClusterSecretStore
+  selector:
+    secret:
+      name: litellm-key-zdr-imagegen
+  data:
+    - match:
+        secretKey: api-key
+        remoteRef:
+          remoteKey: litellm
+          property: zdr_imagegen_api_key
