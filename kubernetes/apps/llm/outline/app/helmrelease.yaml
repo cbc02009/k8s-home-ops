@@ -36,6 +36,7 @@ spec:
               TZ: ${CONFIG_TZ}
               FILE_STORAGE: local
               FILE_STORAGE_LOCAL_ROOT_DIR: /var/lib/outline/data
+              FILE_STORAGE_UPLOAD_MAX_SIZE: "26214400" # 25 MB per Outline's local-storage docs
               REDIS_URL: redis://outline-dragonfly-db:6379
               # Single sign-in path: Authentik OIDC; the client id/secret and every other secret arrive via the `outline` secret.
               OIDC_ISSUER_URL: https://auth.ctec.run/application/o/outline/
