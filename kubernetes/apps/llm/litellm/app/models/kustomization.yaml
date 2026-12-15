@@ -19,4 +19,9 @@ resources:
   - ./rerank.yaml
   - ./workhorse-pool.yaml
   - ./zai-pool.yaml
+  - ./zdr-auto.yaml
   - ./zdr-batch-pool.yaml
+  - ./zdr-cheap-pool.yaml
+  - ./zdr-classifier-pool.yaml
+  - ./zdr-complex-pool.yaml
+  - ./zdr-reasoning-pool.yaml
