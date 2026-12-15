@@ -19,7 +19,7 @@ spec:
           app:
             image:
               repository: ghcr.io/cfbender/manavault
-              tag: 2.5.0@sha256:1ff91582fce2c5f8d5285b78cbd7f2ec926cc126e5591674dbe9e0d41a87497f
+              tag: v2.6.0@sha256:76b077482e41ff367219c9601409a2b17931e300f7038dde2b432f029790f51b
             env:
               TZ: ${CONFIG_TZ}
               MANAVAULT_PUBLIC_HOST: ${HOSTNAME}
