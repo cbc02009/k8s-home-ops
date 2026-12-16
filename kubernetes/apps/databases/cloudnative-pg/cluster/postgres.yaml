@@ -19,7 +19,6 @@ spec:
       isWALArchiver: true
       name: barman-cloud.cloudnative-pg.io
       parameters:
-        # Own serverName: the upgrade resets the timeline; the frozen postgres/ prefix stays as the rollback archive.
         barmanObjectName: garage
         serverName: postgres-pg19
   postgresql:
