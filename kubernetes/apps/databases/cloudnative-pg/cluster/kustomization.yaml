@@ -11,5 +11,6 @@ resources:
   - ./postgres-forgejo.yaml
   - ./postgres-immich.yaml
   - ./postgres-pg19-test3.yaml
+  - ./postgres-pg19-verify.yaml
   - ./postgres.yaml
   - ./prometheusrule.yaml
