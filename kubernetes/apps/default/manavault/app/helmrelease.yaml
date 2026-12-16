@@ -18,8 +18,9 @@ spec:
         containers:
           app:
             image:
-              repository: ghcr.io/cfbender/manavault
-              tag: 2.5.0@sha256:1ff91582fce2c5f8d5285b78cbd7f2ec926cc126e5591674dbe9e0d41a87497f
+              repository: git.ctec.run/idea-forge/manavault
+              # Test build of the fork's feat/openai-compatible branch, baked by idea-forge/container-images (apps/manavault). Bump = the VERSION commit in that bake file.
+              tag: 2.5.0-test.1@sha256:7b5bdb4b54cd5dc9f2b49999fa1ea74ae2324308600f3b633b8806bf52d0093e
             env:
               TZ: ${CONFIG_TZ}
               MANAVAULT_PUBLIC_HOST: ${HOSTNAME}
@@ -27,6 +28,8 @@ spec:
               MANAVAULT_TRUST_PROXY_HEADERS: "true"
               # login is Authentik forward-auth at the gateway (module proxy-manavault)
               MANAVAULT_AUTH_DISABLED: "true"
+              # Custom OpenAI-compatible provider: the LiteLLM proxy, model "auto" (the complexity router). The API key is the manavault virtual key (litellm-key-manavault -> 1Password litellm / manavault_api_key), entered in ManaVault's AI settings UI.
+              MANAVAULT_OPENAI_COMPATIBLE_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
             envFrom:
               - secretRef:
                   name: *app
