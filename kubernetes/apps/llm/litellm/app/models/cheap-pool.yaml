@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# SIMPLE/MEDIUM lane for the auto router and the FIRST fallback of every paid lane; fallback rungs stay mp2 so a cooldown storm cannot starve the shared Go allowance. HOLD (through 2026-12-17 13:15Z): w40/w5 are the hold split (restore 10/20) and this pool is the sole absorber for the hard tiers while the z.ai window is dry. DATA POLICY: zai, deepseek-direct and the beam/muse contributor tiers train; hy4-flash is ZDR.
+# SIMPLE/MEDIUM lane and the FIRST fallback of every paid lane; fallback rungs stay mp2 so a cooldown storm cannot starve the shared Go allowance. DATA POLICY: zai, deepseek-direct and the beam/muse contributor tiers train; the Go paid rungs (mimo-v2.6-flash, hy4-flash) are no-training (hy4-flash is catalog zdr=false, but Go workspace privacy blocks training endpoints).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
@@ -69,7 +69,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w2): cheapest effective Go rung (2.0x burn), vision + prompt caching - drawn only when the order-1 paid/direct rungs are in cooldown; weight 2 biases the order-2 mix to this cheaper rung.
+# Order 1 (w20): paid ZDR drain rung (2.0x burn), promoted from the order-2 cooldown to carry bulk share beside the $0 rungs.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -83,8 +83,8 @@ spec:
     model: opencode_go/mimo-v2.6-flash
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
-      order: 2
-      weight: 2
+      order: 1
+      weight: 20
       max_parallel_requests: 2
   info:
     mode: chat
@@ -133,7 +133,7 @@ spec:
       cache_read_input_token_cost: 6e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w10 normally, w40 during the hold): beam-contributor, the $0 CONTRIBUTOR TIER floor (trains on prompts/completions, user-approved against this lane's scope); fixed effort burns heavy reasoning tokens per task, so slow draws are the model's character and it never serves 20s classifier verdicts.
+# Order 1 (w10): beam-contributor, the $0 CONTRIBUTOR TIER floor (trains on prompts, user-approved for this lane); fixed effort burns heavy reasoning tokens.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -148,7 +148,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 40
+      weight: 10
       max_parallel_requests: 2
   info:
     mode: chat
@@ -163,7 +163,7 @@ spec:
       cache_read_input_token_cost: 0
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w20 normally, w5 during the hold): muse-spark-1.3-contributor - mimo-grade quality at 4-6x the speed, live effort ladder; CONTRIBUTOR TIER (trains on prompts).
+# Order 1 (w20): muse-spark-1.3-contributor - mimo-grade quality at 4-6x the speed; CONTRIBUTOR TIER (trains on prompts).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -178,7 +178,7 @@ spec:
     apiKey: os.environ/OPENCODE_GO_API_KEY
     additional:
       order: 1
-      weight: 5
+      weight: 20
       max_parallel_requests: 2
   info:
     mode: chat
