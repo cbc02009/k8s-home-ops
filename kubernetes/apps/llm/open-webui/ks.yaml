@@ -30,3 +30,34 @@ spec:
     namespace: flux-system
   targetNamespace: llm
   wait: false
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/fluxcd-community/flux2-schemas/main/kustomization-kustomize-v1.json
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: open-webui-pg-role
+  namespace: llm
+spec:
+  commonMetadata:
+    labels:
+      app.kubernetes.io/name: open-webui
+  dependsOn:
+    - name: postgres-cluster
+      namespace: databases
+  interval: 30m
+  path: ./kubernetes/apps/databases/cloudnative-pg/roles
+  postBuild:
+    substitute:
+      APP: open-webui
+      CLUSTER: postgres-ai
+      DB: open_webui
+      DISABLE_PASSWORD: "false"
+  prune: true
+  retryInterval: 5m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  targetNamespace: databases
+  timeout: 5m
+  wait: false
