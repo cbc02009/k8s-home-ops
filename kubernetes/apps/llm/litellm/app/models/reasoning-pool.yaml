@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# REASONING lane - the hardest, lowest-volume tier; `order` is a priority FILTER, weight splits within a level (a 429 cools a rung 300s and the next level carries), and everything after the order-1 primaries must be cheap enough that a mid-conversation failover does not silently become the session's model. Cycle-13 drain plan (the 2026-12-10 hold ends at the Go reset 2026-12-17 13:15Z): the five pre-hold Go rungs are replaced, not restored, by a zdr ladder - mimo-v2.6-pro co-primary at order 1 beside the Z.AI plan rung, qwen4-max order 2, kimi-k3 order 3; the paygo wallet stays order 3 and the OR rails order 2 (glm-5.3-flash) + order 4 (glm-5.3 NON-flash) are paid per-token and cannot 429 the lane dry.
+# REASONING lane: `order` is a priority FILTER, weight splits within a level (a 429 cools a rung 300s and the next level carries), and everything after the order-1 primaries must be cheap enough that a mid-conversation failover does not silently become the session's model. The Go rungs are a zdr ladder; the z.ai and OR rails are paid per-token and cannot 429 the lane dry.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
@@ -69,7 +69,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w1, mp2): restore rail for the removed Go glm-5.3-flash rung - default OpenRouter routing (prices in measured cache-hit), no extra_body (litellm's map_openai_params rebuilds it), cost fields are model-level fallback not the meter.
+# Order 2 (w1, mp2): paid per-token OR rail - default OpenRouter routing (prices in measured cache-hit), no extra_body (litellm's map_openai_params rebuilds it), cost fields are model-level fallback not the meter.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -140,7 +140,7 @@ spec:
       cache_read_input_token_cost: 6.89e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): mimo-v2.6-pro - best measured agentic score in the catalog (AA agentic ~56%); co-primary with the zai plan rung; 4.0x burn on a low-volume tier.
+# Order 1 (w1): mimo-v2.6-pro - best catalog agentic score (AA ~56%); co-primary with the zai plan rung; 4.0x burn.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

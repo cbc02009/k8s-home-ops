@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# COMPLEX tier: a four-ledger spread so the MiniMax M Plan stays wired into the router WITHOUT becoming the whole lane (M4-only left the plan dry 6 days of 7). Cycle-13 drain plan: step-5 (w2) and qwen3.7-plus (w1) join order 1 as the paid Go primaries beside the windowed/direct rungs. DATA POLICY: the paid Go rungs (step-5, qwen3.7-plus) are zdr/no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
+# COMPLEX tier: a four-ledger spread keeps the MiniMax M Plan wired into the router without becoming the whole lane. DATA POLICY: the paid Go rungs (step-5, qwen3.7-plus) are zdr/no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 ---
@@ -157,7 +157,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w2): step-5 - strongest zdr coder in the catalog (TB4 35-38%, effort ladder), the paid primary for hard complex turns; 1.33x burn.
+# Order 1 (w2): step-5 - strongest zdr coder in the catalog (TB4 35-38%, effort ladder); 1.33x burn.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

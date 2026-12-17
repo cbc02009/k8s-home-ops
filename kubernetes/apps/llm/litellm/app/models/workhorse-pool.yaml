@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the vision-capable cloud lane (absorbed go-chat) and frontier-pool's overflow rung; OpenCode Go Plus ($40/mo) - the prices mirror LiteLLM's built-in catalog and track allowance burn, not extra charge; `order` rations the $15-20 models last. Cycle-13 drain plan (the 2026-12-10 hold ends at the Go reset 2026-12-17 13:15Z): order 1 restores glm-5.3-flash (w4) beside hy4 (w1) and the prepaid wallet rung, and gpt-6-luna (order 2) + minimax-m3.1-flash (order 3) return - the Go rungs are the standing no-training set while the z.ai rails are the training-terms exception, as on reasoning-pool. sessions: x-litellm-session-id is forwarded as x-opencode-session; agents that send a stable x-session-id get the better prompt-cache behaviour.
+# General-purpose bulk cloud lane: everyday agent/coding/chat traffic, the vision cloud lane and frontier-pool's overflow rung; OpenCode Go Plus ($40/mo), prices track allowance burn not extra charge. DATA POLICY: the Go rungs are the standing no-training set; the z.ai rails are the training-terms exception, as on reasoning-pool. sessions: x-litellm-session-id is forwarded as x-opencode-session.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
@@ -62,7 +62,7 @@ spec:
       cache_read_input_token_cost: 3e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): hy4 - strongest measured coder on the plan (TB4.1 37.9%, FrontierCode 31.2%) at the 1.0x cap; carries the hard coding share beside glm-5.3-flash.
+# Order 1 (w1): hy4 - strongest measured coder on the plan (TB4.1 37.9%, FrontierCode 31.2%) at the 1.0x cap.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
