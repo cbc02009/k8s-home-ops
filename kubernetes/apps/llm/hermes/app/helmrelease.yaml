@@ -135,7 +135,7 @@ spec:
           app:
             image: &image
               repository: nousresearch/hermes-agent
-              tag: v1.0.3@sha256:a573bcc2879965f535d2f4be4dae7165df041f162872afde5ad5d87064682761
+              tag: v1.0.6@sha256:31757ca295c4f050a47c2712bf9f2dcb5bc5d0ce3478c9709aa730d81388638b
             args: ["gateway", "run"]
             env:
               # The memini plugin reads MEMINI_BASE_URL (MEMINI_URL was ignored -> localhost dial); .svc.local is not served by this cluster's CoreDNS (search domains *.svc.cluster.local).
