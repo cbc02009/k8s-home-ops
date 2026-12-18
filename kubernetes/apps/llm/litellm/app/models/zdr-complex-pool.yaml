@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Strict-zdr COMPLEX tier (zdr-auto): qwen3.7-plus is the sole rung during the cycle-13 hold, 1.33x burn. DATA POLICY: the rung is catalog zdr=true; the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool. TEMP hold (through the Jan 17 reset): step-5 (w2) removed to cut the Go burn - restore by re-adding zdr-complex-pool-step-5 from this PR's base commit, then regen the rung graph.
+# Strict-zdr COMPLEX tier (zdr-auto): qwen3.7-plus is the sole rung, 1.33x burn. DATA POLICY: the rung is catalog zdr=true; the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
+# TEMP hold until the Jan 17 reset: step-5 out (restore: revert #6593).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---

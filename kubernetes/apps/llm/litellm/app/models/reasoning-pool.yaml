@@ -1,6 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # REASONING lane: `order` is a priority FILTER, weight splits within a level (a 429 cools a rung 300s and the next level carries), and everything after the order-1 primaries must be cheap enough that a mid-conversation failover does not silently become the session's model. The Go rungs are a zdr ladder; the z.ai and OR rails are paid per-token and cannot 429 the lane dry.
-# TEMP hold (cycle-13 drain, through the Jan 17 reset): mimo-v2.6-pro o1 removed - the zai plan co-primary carries the tier - restore by re-adding reasoning-pool-mimo-v2.6-pro from this PR's base commit, then regen the rung graph.
+# TEMP hold until the Jan 17 reset: mimo-v2.6-pro out (restore: revert #6593).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
