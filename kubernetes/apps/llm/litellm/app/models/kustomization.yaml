@@ -10,7 +10,6 @@ resources:
   - ./complex-pool.yaml
   - ./embed.yaml
   - ./eval-imgtagger-vision.yaml
-  - ./eval-thinking-probe.yaml
   - ./frontier-pool.yaml
   - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml

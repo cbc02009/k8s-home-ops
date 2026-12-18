@@ -19,6 +19,9 @@ spec:
       order: 1
       weight: 4
       max_parallel_requests: 4
+      reasoning_effort: low
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1000000
@@ -105,6 +108,9 @@ spec:
       order: 2
       weight: 4
       max_parallel_requests: 4
+      reasoning_effort: low
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1050000
