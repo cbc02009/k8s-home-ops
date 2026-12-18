@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Fallback partner + explicit coder-key lane - no auto tier points here; order 1 pairs glm-5.3-flash Go (w1) + zai/glm-5.3-flash plan (w2) so neither subscription's window is the only cloud cover, order 2 is muse + mimo, order 3 is deepseek-flash DIRECT (the sole tier-2 overflow rung). HOLD (through 2026-12-17 13:15Z): the deepseek-v4.1-flash Go order-1 bridge is REMOVED; restore from PR #6341 (order 1, w1, mp2, default thinking, no effort pin) + regen the rung graph.
+# Fallback partner + explicit coder-key lane - no auto tier points here; order 1 pairs glm-5.3-flash Go (w1) + zai/glm-5.3-flash plan (w2) so neither subscription's window is the only cloud cover, order 2 is mimo, order 3 is deepseek-flash DIRECT (the sole tier-2 overflow rung). HOLD (through 2026-12-17 13:15Z): the deepseek-v4.1-flash Go order-1 bridge is REMOVED; restore from PR #6341 (order 1, w1, mp2, default thinking, no effort pin) + regen the rung graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
@@ -35,38 +35,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w2): muse-spark-1.3-contributor - mimo-grade quality at 4-6x the speed with a live effort ladder (high prompt-cache hit) that cuts agent-loop re-send waste; CONTRIBUTOR TIER (trains on prompts): user-approved grant, and this coder-lane placement keeps prompts synthetic-only; dual-placed - the cheap-pool order-2 rung remains.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: implementation-pool-muse-spark-1.3-contributor
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: implementation-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/muse-spark-1.3-contributor
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 2
-      weight: 2
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1e-07
-      output_cost_per_token: 2e-07
-      cache_read_input_token_cost: 2e-09
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w2): cheapest effective per-token Go rung on the shared pool (2.0x burn, 1M ctx, vision) - the mid window beside muse.
+# Order 2 (w2): cheapest effective per-token Go rung on the shared pool (2.0x burn, 1M ctx, vision).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
