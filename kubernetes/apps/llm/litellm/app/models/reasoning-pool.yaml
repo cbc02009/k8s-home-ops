@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # REASONING lane: `order` is a priority FILTER, weight splits within a level (a 429 cools a rung 300s and the next level carries), and everything after the order-1 primaries must be cheap enough that a mid-conversation failover does not silently become the session's model. The Go rungs are a zdr ladder; the z.ai and OR rails are paid per-token and cannot 429 the lane dry.
+# TEMP hold (cycle-13 drain, through the Jan 17 reset): mimo-v2.6-pro o1 removed - the zai plan co-primary carries the tier - restore by re-adding reasoning-pool-mimo-v2.6-pro from this PR's base commit, then regen the rung graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
@@ -138,34 +139,6 @@ spec:
       input_cost_per_token: 6.97e-08
       output_cost_per_token: 1.4e-06
       cache_read_input_token_cost: 6.89e-08
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): mimo-v2.6-pro - best catalog agentic score (AA ~56%); co-primary with the zai plan rung; 4.0x burn.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: reasoning-pool-mimo-v2.6-pro
-spec:
-  modelName: reasoning-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/mimo-v2.6-pro
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 1
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: false
-    extra:
-      input_cost_per_token: 4.35e-07
-      output_cost_per_token: 8.7e-07
-      cache_read_input_token_cost: 3.625e-09
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 2 (w1): qwen4-max - zdr premium for the hardest reasoning turns; 4.0x burn, 262k output.

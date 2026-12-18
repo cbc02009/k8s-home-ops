@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Strict-zdr complexity router (image-generation agent + virtual-key consumers pinned to zdr-auto): mirrors the auto tiers with zdr-only pools, so a strict-zdr consumer gets tier routing with no training-terms path; classifier included, so classification cannot leak prompts either. DATA POLICY: every model group reachable from here (tiers, classifier, fallback chains) is zdr-only, terminating fail-closed on zdr-batch-pool.
+# TEMP hold (cycle-13 drain, through the Jan 17 reset): REASONING rides zdr-complex-pool so the 4.0x ladder draws nothing - restore tiers.REASONING: zdr-reasoning-pool.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
@@ -17,7 +18,7 @@ spec:
           SIMPLE: zdr-cheap-pool
           MEDIUM: zdr-cheap-pool
           COMPLEX: zdr-complex-pool
-          REASONING: zdr-reasoning-pool
+          REASONING: zdr-complex-pool
         classifier_type: llm
         classifier_llm_config:
           model: zdr-classifier-pool

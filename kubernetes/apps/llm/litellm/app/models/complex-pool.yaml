@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# COMPLEX tier: a four-ledger spread keeps the MiniMax M Plan wired into the router without becoming the whole lane. DATA POLICY: the paid Go rungs (step-5, qwen3.7-plus) are zdr/no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
+# COMPLEX tier: a four-ledger spread keeps the MiniMax M Plan wired into the router without becoming the whole lane. DATA POLICY: the paid Go rung (qwen3.7-plus) is zdr/no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
+# TEMP hold (cycle-13 drain, through the Jan 17 reset): step-5 rung removed to cut the Go burn - restore by re-adding complex-pool-step-5 from this PR's base commit, then regen the rung graph.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 ---
@@ -157,35 +158,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w2): step-5 - strongest zdr coder in the catalog (TB4 35-38%, effort ladder); 1.33x burn.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: complex-pool-step-5
-spec:
-  modelName: complex-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/step-5
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
-    additional:
-      order: 1
-      weight: 2
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 65536
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1e-07
-      output_cost_per_token: 2.7e-06
-      cache_read_input_token_cost: 1e-07
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): qwen3.7-plus - zdr reasoning overflow beside step-5; 1.33x burn, 1M ctx.
+# Order 1 (w1): qwen3.7-plus - zdr reasoning overflow; sole Go rung during the cycle-13 hold; 1.33x burn, 1M ctx.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

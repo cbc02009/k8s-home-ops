@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Strict-zdr REASONING tier (zdr-auto): mimo-v2.6-pro (order 1, best measured catalog agentic score) -> qwen4-max (order 2) -> kimi-k3 (order 3), all zdr=true at 4.0x burn - the 4x ids are rationed by order so a diagnosis burst cannot pin a whole allowance bucket. DATA POLICY: the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
+# TEMP hold (cycle-13 drain, through the Jan 17 reset): the tier is re-pointed to zdr-complex-pool and this pool draws nothing - restore by flipping zdr-auto tiers.REASONING back to zdr-reasoning-pool.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
