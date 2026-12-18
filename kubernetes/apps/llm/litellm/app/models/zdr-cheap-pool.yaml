@@ -20,6 +20,7 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      reasoning_effort: none
       extra_body:
         provider:
           zdr: true
@@ -54,6 +55,9 @@ spec:
       order: 2
       weight: 1
       max_parallel_requests: 2
+      reasoning_effort: none
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1048576
