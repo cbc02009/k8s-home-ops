@@ -31,3 +31,38 @@ spec:
       input_cost_per_token: 1.32e-06
       output_cost_per_token: 3.96e-06
       cache_read_input_token_cost: 4.4e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# REGISTERED-UNBENCHED: xiaomi/mimo-v2.6-pro on OpenRouter zdr, DeepInfra fp8 endpoint (1M ctx / 131K out, vision, tools); zdr-REASONING o1 candidate for the Jan 17 restore - OR list is ~4.5x below the held Go rung's effective rate (list x 240/60) on all three axes. Bench after the cycle-13 pause lifts.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: eval-zdr-mimo-pro
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: eval-zdr-mimo-pro
+  proxyRef: litellm
+  params:
+    model: openrouter/xiaomi/mimo-v2.6-pro
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      max_parallel_requests: 2
+      extra_body:
+        provider:
+          zdr: true
+          order: ["deepinfra/fp8"]
+          allow_fallbacks: true
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3.87e-07
+      output_cost_per_token: 7.83e-07
+      cache_read_input_token_cost: 3.24e-09
