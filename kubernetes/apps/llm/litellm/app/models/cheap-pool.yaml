@@ -86,6 +86,9 @@ spec:
       order: 1
       weight: 20
       max_parallel_requests: 2
+      reasoning_effort: none
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1048576
@@ -150,6 +153,9 @@ spec:
       order: 1
       weight: 10
       max_parallel_requests: 2
+      reasoning_effort: low
+      allowed_openai_params:
+        - reasoning_effort
   info:
     mode: chat
     maxInputTokens: 1048576
@@ -161,37 +167,6 @@ spec:
       input_cost_per_token: 0
       output_cost_per_token: 0
       cache_read_input_token_cost: 0
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w20): muse-spark-1.3-contributor - mimo-grade quality at 4-6x the speed; CONTRIBUTOR TIER (trains on prompts).
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: cheap-pool-muse-spark-1.3-contributor
-  labels:
-    litellm.home-operations.com/managed-by: flux
-spec:
-  modelName: cheap-pool
-  proxyRef: litellm
-  params:
-    model: opencode_go/muse-spark-1.3-contributor
-    apiKey: os.environ/OPENCODE_GO_API_KEY
-    additional:
-      order: 1
-      weight: 20
-      max_parallel_requests: 2
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 1e-07
-      output_cost_per_token: 2e-07
-      cache_read_input_token_cost: 2e-09
-
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 2 (w1): hy4-flash - the cost rung (cheapest flash output on the plan at the 1.2x cap multiplier); deepseek-v4.1-flash holds the quality crown; 1M ctx / 64k out, vision, ZDR, caching unproven, thinks by default.
