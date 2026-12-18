@@ -1,6 +1,6 @@
 ---
-# The nvidia dGPU slot, sole member imgtagger: reclaim-down parks the tagger after reclaimAfter idle (the pool owns spec.replicas) and re-warms it on the next request; gpu-interactive priority evicts the swarmui-backend worker.
-# docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
+# The nvidia dGPU slot: imgtagger is the production default; named eval members stay non-resident until requested, and gpu-interactive priority evicts the swarmui-backend worker.
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelPool
 metadata:
@@ -15,6 +15,10 @@ spec:
   members:
     - inferenceServiceRef:
         name: imgtagger
+    - inferenceServiceRef:
+        name: imgtagger-eval-gemma4-12b
+    - inferenceServiceRef:
+        name: imgtagger-eval-qwen38-9b
 ---
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: ModelRouter
@@ -28,6 +32,16 @@ spec:
       displayName: imgtagger
       inferenceServiceRef:
         name: imgtagger
+      capabilities: ["tools"]
+    - name: imgtagger-eval-gemma4-12b
+      displayName: imgtagger-eval-gemma4-12b
+      inferenceServiceRef:
+        name: imgtagger-eval-gemma4-12b
+      capabilities: ["tools"]
+    - name: imgtagger-eval-qwen38-9b
+      displayName: imgtagger-eval-qwen38-9b
+      inferenceServiceRef:
+        name: imgtagger-eval-qwen38-9b
       capabilities: ["tools"]
   proxy:
     replicas: 1
