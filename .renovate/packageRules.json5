@@ -26,6 +26,11 @@
       "schedule": ["on the first day of the month"]
     },
     {
+      "description": "Hold memini at v0.7.43: v0.7.44+ uses openai-go v4, which refuses the plain-HTTP litellm base URL",
+      "matchPackageNames": ["registry.erwanleboucher.dev/eleboucher/charts/memini"],
+      "allowedVersions": "<0.7.44"
+    },
+    {
       "description": "Hermes agent semver versioning",
       "matchDatasources": ["docker"],
       "matchPackageNames": ["nousresearch/hermes-agent"],
