@@ -157,30 +157,36 @@ spec:
       cache_read_input_token_cost: 2.8e-09
 
 ---
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): qwen3.7-plus - zdr reasoning overflow; 1.33x burn, 1M ctx.
+# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1): OR DeepInfra fp8 mimo-v2.6-pro - replaces the qwen3.7-plus rung, cheaper on every axis.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: complex-pool-qwen3.7-plus
+  name: complex-pool-openrouter-mimo-v2.6-pro
 spec:
   modelName: complex-pool
   proxyRef: litellm
   params:
-    model: opencode_go/qwen3.7-plus
-    apiKey: "os.environ/OPENCODE_GO_API_KEY"
+    model: openrouter/xiaomi/mimo-v2.6-pro
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
     additional:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      extra_body:
+        provider:
+          zdr: true
+          order: ["deepinfra/fp8"]
+          allow_fallbacks: true
   info:
     mode: chat
-    maxInputTokens: 1000000
-    maxOutputTokens: 65536
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
     supportsFunctionCalling: true
     supportsVision: true
-    supportsPromptCaching: false
+    supportsPromptCaching: true
     extra:
-      input_cost_per_token: 4e-07
-      output_cost_per_token: 1.6e-06
-      cache_read_input_token_cost: 4e-08
+      input_cost_per_token: 3.87e-07
+      output_cost_per_token: 7.83e-07
+      cache_read_input_token_cost: 3.24e-09
