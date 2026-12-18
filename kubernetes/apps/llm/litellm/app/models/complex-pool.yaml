@@ -157,7 +157,7 @@ spec:
       cache_read_input_token_cost: 2.8e-09
 
 ---
-# # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 1 (w1): OR DeepInfra fp8 mimo-v2.6-pro - replaces the qwen3.7-plus rung, cheaper on every axis.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
