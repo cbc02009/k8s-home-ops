@@ -1,9 +1,46 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Strict-zdr bulk lane - zdr-auto's SIMPLE/MEDIUM tier and the first fallback of every zdr lane; mimo-v2.6-flash is the cheapest catalog zdr=true id, so bulk generation burns the Go allowance only when the OR cash floor (zdr-batch-pool) is dry. DATA POLICY: every rung in every zdr-auto pool is catalog zdr=true and the chains terminate on zdr-batch-pool - a dry lane fails closed, never onto a training-terms pool.
+# Strict-zdr bulk lane - zdr-auto's SIMPLE/MEDIUM tier and the first fallback of every zdr lane; the OR DeepInfra fp8 rung serves the mirrored Go id at half its effective rate (2.0x mult), Go rail demoted to fallback. DATA POLICY: every rung in every zdr-auto pool is catalog zdr=true and the chains terminate on zdr-batch-pool - a dry lane fails closed, never onto a training-terms pool.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1 (w1, mp2): DeepInfra fp8 zdr endpoint - same id as the Go rung at OR list, half its effective rate (2.0x mult).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: zdr-cheap-pool-openrouter-mimo-v2.6-flash
+spec:
+  modelName: zdr-cheap-pool
+  proxyRef: litellm
+  params:
+    model: openrouter/xiaomi/mimo-v2.6-flash
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+      reasoning_effort: none
+      extra_body:
+        provider:
+          zdr: true
+          order: ["deepinfra/fp8"]
+          allow_fallbacks: true
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 1.4e-07
+      output_cost_per_token: 2.8e-07
+      cache_read_input_token_cost: 2.8e-09
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 2: Go rail fallback - serves when the OR rung fails or caps.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -15,7 +52,7 @@ spec:
     model: opencode_go/mimo-v2.6-flash
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      order: 1
+      order: 2
       weight: 1
       max_parallel_requests: 2
       reasoning_effort: none

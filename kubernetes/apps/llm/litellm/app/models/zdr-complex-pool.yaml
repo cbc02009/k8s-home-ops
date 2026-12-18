@@ -1,10 +1,46 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Strict-zdr COMPLEX tier (zdr-auto): qwen3.7-plus is the sole rung, 1.33x burn. DATA POLICY: the rung is catalog zdr=true; the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
+# Strict-zdr COMPLEX tier (zdr-auto): OR DeepInfra fp8 mimo-v2.6-pro o1, cheaper than the Go qwen3.7-plus rung on every axis; qwen3.7-plus demoted to fallback. DATA POLICY: the rung is catalog zdr=true; the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
 # TEMP hold until the Jan 17 reset: step-5 out (restore: revert #6593).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 1 (w1, mp2): DeepInfra fp8 zdr endpoint - the pre-hold REASONING o1, back at ~2-3.5x under the Go rung's effective rate (1.33x mult).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: zdr-complex-pool-openrouter-mimo-v2.6-pro
+spec:
+  modelName: zdr-complex-pool
+  proxyRef: litellm
+  params:
+    model: openrouter/xiaomi/mimo-v2.6-pro
+    apiBase: https://openrouter.ai/api/v1
+    apiKey: "os.environ/OPENROUTER_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+      extra_body:
+        provider:
+          zdr: true
+          order: ["deepinfra/fp8"]
+          allow_fallbacks: true
+  info:
+    mode: chat
+    maxInputTokens: 1048576
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3.87e-07
+      output_cost_per_token: 7.83e-07
+      cache_read_input_token_cost: 3.24e-09
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# order 2: Go rail fallback.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -16,7 +52,7 @@ spec:
     model: opencode_go/qwen3.7-plus
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      order: 1
+      order: 2
       weight: 1
       max_parallel_requests: 2
   info:
