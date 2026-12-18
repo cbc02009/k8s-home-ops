@@ -9,7 +9,7 @@ resources:
   - ./cheap-pool.yaml
   - ./complex-pool.yaml
   - ./embed.yaml
-  - ./eval-imgtagger-vision.yaml
+  - ./imgtagger-eval-vision.yaml
   - ./frontier-pool.yaml
   - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml
