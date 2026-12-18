@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Bare-lane shadow: a flux-owned CR named imgtagger blocks the llmkube auto-registrar, so tagger park cycles stop rolling the proxy.
+# Bare-lane shadow: blocks the auto-registrar so tagger park cycles stop rolling the proxy.
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
