@@ -51,8 +51,7 @@ spec:
     rawfile-localpv:
       node:
         # docs: outline Homelab/k8s-home-ops/Plans/openebs-4.4.0-4.6.2-upgrade
-        # Pool path where the rawfile volumes live (chart default today); pinned so an
-        # upstream default change cannot strand them.
+        # pinned to the chart default so an upstream default change cannot strand the live rawfile volumes
         defaultPool: default
         storagePools:
           default:
