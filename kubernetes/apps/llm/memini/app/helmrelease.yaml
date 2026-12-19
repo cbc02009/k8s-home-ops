@@ -45,7 +45,8 @@ spec:
               MEMINI_BACKEND: postgres
               # The DSN and the INIT_POSTGRES_* keys the 01-init-db init container consumes arrive via envFrom from the `memini` secret, templated in externalsecret.yaml from the 1Password `memini` item - no password in this manifest.
               MEMINI_DEFAULT_NAMESPACE: default
-              MEMINI_EMBED_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
+              # openai-go v4 (memini ≥ v0.7.46) refuses authenticated plaintext HTTP to non-loopback hosts, so the SDK clients ride the HTTPS gateway
+              MEMINI_EMBED_BASE_URL: https://litellm.ctec.run/v1
               MEMINI_EMBED_MODEL: embed # Qwen3-Embedding-0.6B, 1024-dim, 32k ctx
               MEMINI_EMBED_DIMS: "1024"
               MEMINI_EMBED_QUERY_PREFIX: "Instruct: Given a user message, retrieve relevant past memories\nQuery: "
@@ -58,7 +59,7 @@ spec:
               MEMINI_DEDUP_SIMILARITY: 0.80
               MEMINI_SHORT_TERM_CAP: 300
               MEMINI_ASSESS_BATCH: "5"
-              MEMINI_LLM_BASE_URL: http://litellm.llm.svc.cluster.local:4000/v1
+              MEMINI_LLM_BASE_URL: https://litellm.ctec.run/v1
               # memini-pool: deepseek-flash on the direct API, prepaid cash, thinking disabled at the deployment level; cloud-only so consolidation never depends on the mayne GPU. MEMINI_LLM_MAX_TOKENS must stay <= 16384.
               MEMINI_LLM_MODEL: memini-pool
               # Upstream default is 4096 via maxTokensOr: a larger cap let the 27B decode past the async consolidation job's hardcoded 60s cap, so slow merges died on "context deadline exceeded" and memories were stored raw instead of merged.
