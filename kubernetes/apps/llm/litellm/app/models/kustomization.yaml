@@ -11,6 +11,7 @@ resources:
   - ./embed.yaml
   - ./eval-imgtagger-vision.yaml
   - ./frontier-pool.yaml
+  - ./imgtagger.yaml
   - ./imgtagger-pool.yaml
   - ./implementation-pool.yaml
   - ./memini-pool.yaml

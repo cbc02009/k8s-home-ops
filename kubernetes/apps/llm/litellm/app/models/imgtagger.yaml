@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Bare-lane shadow: blocks the auto-registrar so tagger park cycles stop rolling the proxy.
+# docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: imgtagger
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: imgtagger
+  proxyRef: litellm
+  params:
+    model: openai/imgtagger
+    apiBase: http://imgtagger.llm.svc.cluster.local:8080/v1
+    apiKey: sk-llmkube-noauth
+    additional:
+      timeout: 300
+      max_parallel_requests: 4
+      num_retries: 0
+      disable_fallbacks: true
+  info:
+    mode: chat
+    maxInputTokens: 8192
+    maxOutputTokens: 2048
+    supportsFunctionCalling: false
+    supportsVision: true
+    extra:
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+      cache_read_input_token_cost: 0.0
