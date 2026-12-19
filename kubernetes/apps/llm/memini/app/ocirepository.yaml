@@ -10,6 +10,5 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    # openai-go v4 (v0.7.44+) refuses an authenticated plain-HTTP base URL; hold at v0.7.43 until upstream supports http
-    tag: v0.7.43
+    tag: v0.7.47
   url: oci://registry.erwanleboucher.dev/eleboucher/charts/memini
