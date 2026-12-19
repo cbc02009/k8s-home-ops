@@ -42,7 +42,8 @@ spec:
               OIDC_ISSUER_URL: https://auth.ctec.run/application/o/outline/
               OIDC_DISPLAY_NAME: authentik
               OIDC_USERNAME_CLAIM: preferred_username
-              OIDC_SCOPES: openid profile email
+              # offline_access is what makes Authentik issue a refresh token; without one the 10-minute access token expiring fails Outline's SSO re-validation and it revokes every session.
+              OIDC_SCOPES: openid profile email offline_access
               OIDC_LOGOUT_URI: https://auth.ctec.run/application/o/outline/end-session/
               # /mcp is limited to 1000 req/hour per IP and credential; one shared agent identity means one backend at ~600 req/hour of health checks, so 2 leaves most of the 2000/hour budget for real tool calls.
               RATE_LIMITER_MULTIPLIER: "2"
