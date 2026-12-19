@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# The image-prompt tagging lane: the abliterated Qwen3-VL-8B llama.cpp rung on the dGPU; scoped to the imgtags virtual key only (prompt2tags reaches it as --local); the 300s timeout covers a cold start after the nvidia pool parks the tagger.
+# The image-prompt tagging lane: the Gemma 4 12B Q6_K llama.cpp rung on the dGPU; scoped to the imgtags virtual key only (prompt2tags reaches it as --local); the 300s timeout covers a cold start after the nvidia pool parks the tagger.
 # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 
 ---

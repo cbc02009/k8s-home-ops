@@ -1,15 +1,15 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
-# The image-prompt tagger: an abliterated VISION GGUF served by llama.cpp on the dGPU; REPO source (multi-file staging) is required because spec.mmproj is set.
+# The image-prompt tagger: a VISION GGUF served by llama.cpp on the dGPU; REPO source (multi-file staging) is required because spec.mmproj is set.
 # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: inference.llmkube.dev/v1alpha1
 kind: Model
 metadata:
   name: imgtagger
 spec:
-  source: hf://noctrex/Huihui-Qwen3-VL-8B-Instruct-abliterated-GGUF
+  source: hf://SC117/Gemma-4-12B-it-heretic-GGUF@989de3268631b746bf48ed7d520a97e8f648fc3c
   files:
-    - Huihui-Qwen3-VL-8B-Instruct-abliterated-Q6_K.gguf
-  mmproj: mmproj-F16.gguf
+    - Gemma-4-12B-it-heretic-Q6_K.gguf
+  mmproj: mmproj-Gemma-4-12B-it-BF16.gguf
   format: gguf
   quantization: Q6_K
   hardware:
@@ -59,9 +59,12 @@ spec:
     memory: 16Gi
   flashAttention: true
   jinja: true
+  # callers send max_tokens 500: a zero reasoning budget keeps thinking from starving the answer.
   extraArgs:
     - --alias
     - imgtagger
+    - --reasoning-budget
+    - "0"
   endpoint:
     port: 8080
     type: ClusterIP
