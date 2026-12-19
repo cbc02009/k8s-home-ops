@@ -1,5 +1,6 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # TRANSIENT vision eval lanes: direct local backends share the nvidia pool's single GPU slot; removing this file from the kustomization GCs both CRs.
+# Lane names MUST equal the InferenceService names, or the auto-registrar churns the proxy.
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 
 ---
@@ -8,11 +9,11 @@
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: eval-imgtagger-gemma4-12b
+  name: imgtagger-eval-gemma4-12b
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: eval-imgtagger-gemma4-12b
+  modelName: imgtagger-eval-gemma4-12b
   proxyRef: litellm
   params:
     model: openai/imgtagger-eval-gemma4-12b
@@ -41,11 +42,11 @@ spec:
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: eval-imgtagger-qwen38-9b
+  name: imgtagger-eval-qwen38-9b
   labels:
     litellm.home-operations.com/managed-by: flux
 spec:
-  modelName: eval-imgtagger-qwen38-9b
+  modelName: imgtagger-eval-qwen38-9b
   proxyRef: litellm
   params:
     model: openai/imgtagger-eval-qwen38-9b
