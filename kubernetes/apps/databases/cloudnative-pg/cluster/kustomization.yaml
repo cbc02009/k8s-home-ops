@@ -9,7 +9,6 @@ resources:
   - ./pg-certificates.yaml
   - ./postgres-ai.yaml
   - ./postgres-forgejo.yaml
-  - ./postgres-forgejo-pg19-verify.yaml
   - ./postgres-immich.yaml
   - ./postgres-pg19-test3.yaml
   - ./postgres.yaml
