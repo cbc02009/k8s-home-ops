@@ -112,7 +112,7 @@ spec:
     allowed_fails: 1
     enable_pre_call_checks: true
     fallbacks:
-      # Paid lanes fall to cheap-pool FIRST, zai-pool last-resort; deepseek-pool is appended LAST (the only non-windowed floor) and gets no floor of its own (that would loop); imgtagger-pool is deliberately absent - the one lane that must fail, never fall back (prompt2tags' uncensored local rung).
+      # Paid lanes fall to cheap-pool FIRST, zai-pool last-resort; deepseek-pool is appended LAST (the only non-windowed floor) and gets no floor of its own (that would loop); imgtagger-pool is deliberately absent - the one lane that must fail, never fall back (prompt2tags' local image-tagging rung).
       # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
       - workhorse-pool:
           - cheap-pool

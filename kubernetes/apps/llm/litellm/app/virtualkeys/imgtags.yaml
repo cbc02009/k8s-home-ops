@@ -12,7 +12,7 @@ spec:
   secretKey: api-key
   models:
   - no-training-pool
-  # Local abliterated Qwen3-VL-8B tagger on the dGPU; the router group is imgtagger-pool, the llama-server alias stays imgtagger.
+  # Local Gemma 4 12B tagger on the dGPU; the router group is imgtagger-pool, the llama-server alias stays imgtagger.
   - imgtagger-pool
 ---
 apiVersion: external-secrets.io/v1alpha1
