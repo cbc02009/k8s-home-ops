@@ -53,3 +53,6 @@ data:
     agent:
       disabled_toolsets:
         - browser
+        # PIXEL RULE (batch-model-testing): imgtagger-pool is the only image
+        # viewer; no agent/cloud vision on any project image (2026-12-18).
+        - vision
