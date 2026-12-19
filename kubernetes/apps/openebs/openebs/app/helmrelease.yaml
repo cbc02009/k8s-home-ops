@@ -50,7 +50,12 @@ spec:
       enabled: false
     rawfile-localpv:
       node:
-        dataDirPath: /var/mnt/local-rawpv
+        # docs: outline Homelab/k8s-home-ops/Plans/openebs-4.4.0-4.6.2-upgrade
+        # pinned to the chart default so an upstream default change cannot strand the live rawfile volumes
+        defaultPool: default
+        storagePools:
+          default:
+            path: /var/local/openebs/rawfile/default-pool/
         snapshotController:
           enabled: false
       rbac:
