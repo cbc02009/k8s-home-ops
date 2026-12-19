@@ -53,3 +53,5 @@ data:
     agent:
       disabled_toolsets:
         - browser
+        # pixel rule: imgtagger-pool is the only image viewer; no agent/cloud vision
+        - vision
