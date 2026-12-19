@@ -23,7 +23,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      PVC_CAPACITY: 5Gi
+      PVC_CAPACITY: 20Gi
       HOSTNAME: outline.ctec.run
   prune: true
   sourceRef:
