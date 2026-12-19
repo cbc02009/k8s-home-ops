@@ -30,7 +30,7 @@ metadata:
 spec:
   modelRef: imgtagger
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:9fc5d9d600536164b454a6594d0444b5264c7fadf97950df5023e78455419f01
+  image: ghcr.io/ggml-org/llama.cpp:server-cuda@sha256:f332d5c5c4e4372fdd5c9fa44e8de2f8fc26a238e0ac6129c4d1080a8cfeccc4
   rolloutPolicy:
     waitForIdle: true
     # 1800s matches the nvidia ModelPool's reclaimAfter — the pool parks the
