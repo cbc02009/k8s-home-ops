@@ -82,11 +82,11 @@ spec:
             imagePullPolicy: IfNotPresent
             name: main
             resources:
+              # No CPU limit: the 500m cap throttled CI builds ~95% of CFS periods; CFS shares arbitrate.
               requests:
-                cpu: 100m
+                cpu: 500m
                 memory: 1Gi
               limits:
-                cpu: 500m
                 memory: 4Gi
         restartPolicy: Never
       podspec-heavy.yaml: |
@@ -130,11 +130,11 @@ spec:
               - name: DOCKER_TLS_CERTDIR
                 value: /certs
             resources:
+              # No CPU limit — dockerd shares the main container's burst capacity instead of a 500m cap.
               requests:
-                cpu: 100m
+                cpu: 500m
                 memory: 1Gi
               limits:
-                cpu: 500m
                 memory: 8Gi
             volumeMounts:
               - name: docker-storage
@@ -164,11 +164,11 @@ spec:
             imagePullPolicy: IfNotPresent
             name: main
             resources:
+              # No CPU limit: same cap as podspec-default; builds were throttled ~95% of CFS periods.
               requests:
-                cpu: 100m
+                cpu: 500m
                 memory: 1Gi
               limits:
-                cpu: 500m
                 memory: 4Gi
             volumeMounts:
               - name: docker-certs
