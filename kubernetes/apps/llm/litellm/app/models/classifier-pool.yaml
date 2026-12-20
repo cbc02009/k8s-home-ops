@@ -5,6 +5,7 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 1 (drawn on EVERY classification while the hold is in force): deepseek-flash DIRECT on the prepaid cash rail - non-windowed, so a burst day cannot pin auto traffic the way a dry plan window would.
+# $4 of the $30/mo deepseek cash ceiling - this pool's only rung, sized to carry the whole month.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -22,6 +23,8 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      max_budget: 4
+      budget_duration: "30d"
       thinking:
         type: disabled
   info:
