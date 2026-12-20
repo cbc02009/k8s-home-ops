@@ -22,6 +22,7 @@ spec:
           reloader.stakater.com/auto: "true"
         initContainers:
           # The init logic lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # docs: outline Homelab/home-ops-agent-docs/hermes-app
           00-fetch-scripts:
             image:
               repository: docker.io/library/alpine
@@ -32,7 +33,7 @@ spec:
               - |
                 set -eu
                 wget -qO /scripts/init.sh https://git.ctec.run/idea-forge/homelab-scripts/raw/branch/main/hermes/init.sh
-                echo "1cbb09884e9c49f2c8b189977dd6164bc7437dc2e56afd844dd9da728daef421  /scripts/init.sh" | sha256sum -c -
+                echo "71822f3f5918132b2949164d01c30878f7b1d4491c13973c88605f3550ffb911  /scripts/init.sh" | sha256sum -c -
           init:
             image:
               repository: docker.io/library/alpine

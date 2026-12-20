@@ -23,6 +23,7 @@ spec:
         type: daemonset
         initContainers:
           # The tuner loop lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
           00-fetch-scripts:
             image:
               repository: docker.io/library/alpine
