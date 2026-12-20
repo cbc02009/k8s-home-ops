@@ -21,6 +21,30 @@ spec:
     controllers:
       node-power-tuner:
         type: daemonset
+        initContainers:
+          # The tuner loop lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
+          00-fetch-scripts:
+            image:
+              repository: docker.io/library/alpine
+              tag: "3.25"
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                wget -qO /scripts/node-power-tuner.sh https://git.ctec.run/idea-forge/homelab-scripts/raw/branch/main/node-power-tuner/node-power-tuner.sh
+                echo "86c919e8e755a2105fdfb3003b2d73c212925e04c47058fb8a937d312e2d121c  /scripts/node-power-tuner.sh" | sha256sum -c -
+            securityContext:
+              # Deliberately NOT privileged: this container only downloads; the host sysfs writes stay in the app container.
+              privileged: false
+              runAsUser: 0
+              runAsNonRoot: false
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
         containers:
           app:
             image:
@@ -28,57 +52,7 @@ spec:
               tag: 13-slim
             command:
               - /bin/bash
-              - -c
-              - |
-                set -uo pipefail
-                SYS=/host/sys
-                log(){ printf '[%s] node-power-tuner: %s\n' "$(date -u +%FT%TZ)" "$*"; }
-                # NVIDIA vendor id: the 4090 holds the always-resident imgtagger model (live CUDA context) — it must NOT enter runtime PM; its busy PCIe link keeps the default ASPM.
-                NVIDIA_VENDOR=0x10de
-                # xHCI (0x0c03) skipped: runtime-PM on a flaky controller is a risk; a few watts isn't worth it.
-                # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
-                apply_once(){
-                  # (1) CPU: governor -> schedutil, EPP -> balance_power (AMD amd_pstate)
-                  for c in "$SYS"/devices/system/cpu/cpu[0-9]*; do
-                    [ -d "$c" ] || continue
-                    n=$(basename "$c")
-                    f="$c/cpufreq/scaling_governor"
-                    if [ -f "$f" ] && [ -w "$f" ]; then
-                      cur=$(cat "$f" 2>/dev/null || true)
-                      [ "$cur" = "schedutil" ] || { echo schedutil > "$f" 2>/dev/null && log "$n governor -> schedutil (was: $cur)"; }
-                    fi
-                    e="$c/cpufreq/energy_performance_preference"
-                    if [ -f "$e" ] && [ -w "$e" ]; then
-                      cur=$(cat "$e" 2>/dev/null || true)
-                      [ "$cur" = "balance_power" ] || { echo balance_power > "$e" 2>/dev/null && log "$n EPP -> balance_power (was: $cur)"; }
-                    fi
-                  done
-                  # (2) + (3) PCI: runtime-PM -> auto and ASPM -> powersave, all non-GPU devices
-                  for d in "$SYS"/bus/pci/devices/*; do
-                    [ -d "$d" ] || continue
-                    dev=$(basename "$d")
-                    [ "$(cat "$d/vendor" 2>/dev/null || true)" = "$NVIDIA_VENDOR" ] && continue
-                    # Skip USB/xHCI controllers (class 0x0c, subclass 0x03) — see above.
-                    case "$(cat "$d/class" 2>/dev/null || true)" in
-                      0x0c03*) continue ;;
-                    esac
-                    p="$d/power/control"
-                    if [ -f "$p" ] && [ -w "$p" ]; then
-                      cur=$(cat "$p" 2>/dev/null || true)
-                      [ "$cur" = "auto" ] || { echo auto > "$p" 2>/dev/null && log "pci $dev runtime-PM -> auto (was: $cur)"; }
-                    fi
-                    a="$d/link/aspm"
-                    if [ -f "$a" ] && [ -w "$a" ]; then
-                      cur=$(cat "$a" 2>/dev/null || true)
-                      [ "$cur" = "powersave" ] || { echo powersave > "$a" 2>/dev/null && log "pci $dev ASPM -> powersave (was: $cur)"; }
-                    fi
-                  done
-                }
-                log "starting; re-asserting every 30s; skipping NVIDIA GPU and USB/xHCI controllers"
-                while :; do
-                  apply_once
-                  sleep 30
-                done
+              - /scripts/node-power-tuner.sh
             resources:
               requests:
                 cpu: 10m
@@ -91,9 +65,17 @@ spec:
               runAsUser: 0
               runAsGroup: 0
     persistence:
+      # Shared by 00-fetch-scripts and the app container: the fetched, digest-verified script.
+      scripts:
+        type: emptyDir
+        globalMounts:
+          - path: /scripts
+      # Scoped to the app container (was globalMounts): the new fetch init container must not get a writable host /sys.
       host-sys:
         type: hostPath
         hostPath: /sys
-        globalMounts:
-          - path: /host/sys
-            readOnly: false
+        advancedMounts:
+          node-power-tuner:
+            app:
+              - path: /host/sys
+                readOnly: false

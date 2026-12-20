@@ -21,6 +21,19 @@ spec:
         annotations:
           reloader.stakater.com/auto: "true"
         initContainers:
+          # The init logic lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # docs: outline Homelab/home-ops-agent-docs/hermes-app
+          00-fetch-scripts:
+            image:
+              repository: docker.io/library/alpine
+              tag: "3.25"
+            command:
+              - sh
+              - -c
+              - |
+                set -eu
+                wget -qO /scripts/init.sh https://git.ctec.run/idea-forge/homelab-scripts/raw/branch/main/hermes/init.sh
+                echo "71822f3f5918132b2949164d01c30878f7b1d4491c13973c88605f3550ffb911  /scripts/init.sh" | sha256sum -c -
           init:
             image:
               repository: docker.io/library/alpine
@@ -39,98 +52,7 @@ spec:
                     key: LITELLM_API_KEY
             command:
               - sh
-              - -c
-              - |
-                set -euo pipefail
-                # git + openssh-client for the clone/config setup below;
-                # gettext provides envsubst.
-                apk add --no-cache gettext git openssh-client >/dev/null
-                # The kopiur mover reads this PVC as uid 10000 and the image stage2 hook never chowns the volume top level; files left by older root/uid-1000 generations break its snapshot - repair the whole tree up front.
-                chown -R 10000:10000 /opt/data
-                cp /tmp/config.yaml /opt/data/config.yaml
-                # Expand $-brace refs from the pod env before hermes reads the config: hermes stopped expanding LITELLM_API_KEY at config-load -> LiteLLM 401s; no raw $-brace literals - strict postBuild substitution fails the build on an unescaped one (configmap.yaml shows the $$ escape).
-                # docs: outline Homelab/home-ops-agent-docs/hermes-app
-                envsubst < /opt/data/config.yaml > /opt/data/config.yaml.tmp
-                mv /opt/data/config.yaml.tmp /opt/data/config.yaml
-                chown 10000:10000 /opt/data/config.yaml
-
-                # Configure git for the mahoro-ai sockpuppet; both git hosts over SSH with the same deploy key (projected read-only at /opt/data/.ssh, git-ssh below). HOME=/opt/data so the app container inherits the config from the PVC.
-                export HOME=/opt/data
-                git config --global user.name "mahoro-ai"
-                git config --global user.email "354213225+mahoro-ai@users.noreply.github.com"
-                git config --global init.defaultBranch main
-                # Set (not --add): --add appends duplicates on every boot;
-                # set replaces and self-heals.
-                git config --global safe.directory '*'
-                # Both git hosts over SSH: rewrite https:// remotes to scp form and point ssh at the deploy key (read-only projection, never on the PVC or in env). A deploy key cannot do REST API work - that goes through the toolhive MCP servers.
-                git config --global core.sshCommand 'ssh -i /opt/data/.ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/opt/data/.ssh/known_hosts -o StrictHostKeyChecking=yes'
-                git config --global url.git@github.com:.insteadOf 'https://github.com/'
-                git config --global url.git@ssh.git.ctec.run:.insteadOf 'https://git.ctec.run/'
-                # Host-scoped identity: git.ctec.run repos commit as the Forgejo mahoro-ai address, everything else as the GitHub sockpuppet above. includeIf globs match any repo whose remote is that host (insteadOf applies at transport time only).
-                git config --global 'includeIf.hasconfig:remote.*.url:https://git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
-                git config --global 'includeIf.hasconfig:remote.*.url:git@ssh.git.ctec.run:**.path' /opt/data/.gitconfig-forgejo
-                git config --global 'includeIf.hasconfig:remote.*.url:ssh://git@ssh.git.ctec.run/**.path' /opt/data/.gitconfig-forgejo
-                printf '[user]\n\tname = mahoro-ai\n\temail = mahoro-ai@ctec.run\n' > /opt/data/.gitconfig-forgejo
-                chown 10000:10000 /opt/data/.gitconfig 2>/dev/null || true
-                chown 10000:10000 /opt/data/.gitconfig-forgejo 2>/dev/null || true
-                # The gateway overrides HOME to /opt/data/home for spawned sessions, whose .gitconfig is empty - bridge the scopes with a one-line include so session-side git behaves like pod-side git.
-                mkdir -p /opt/data/home
-                git config --file /opt/data/home/.gitconfig include.path /opt/data/.gitconfig
-                chown 10000:10000 /opt/data/home/.gitconfig 2>/dev/null || true
-
-                # Clone home-ops if absent; GIT_SSH_COMMAND points at this container's own projection at /run/hermes-git-ssh, off the PVC so the chown -R never touches the read-only projection.
-                mkdir -p /opt/data/workspace
-                if [[ ! -d /opt/data/workspace/k8s-home-ops/.git ]]; then
-                  GIT_SSH_COMMAND="ssh -i /run/hermes-git-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/hermes-git-ssh/known_hosts -o StrictHostKeyChecking=yes" \
-                    git clone --filter=blob:none https://github.com/cbc02009/k8s-home-ops.git /opt/data/workspace/k8s-home-ops \
-                      || echo "WARN: k8s-home-ops clone failed (deploy key not registered yet, or no network); clone it from a session instead"
-                fi
-                chown -R 10000:10000 /opt/data/workspace/k8s-home-ops 2>/dev/null || true
-
-                # Clone the nas-ops repo (Forgejo on git.ctec.run) if absent - same shape as the clone above (the global core.sshCommand path /opt/data/.ssh exists only in the app container).
-                if [[ ! -d /opt/data/workspace/nas-ops/.git ]]; then
-                  GIT_SSH_COMMAND="ssh -i /run/hermes-git-ssh/id_ed25519 -o IdentitiesOnly=yes -o UserKnownHostsFile=/run/hermes-git-ssh/known_hosts -o StrictHostKeyChecking=yes" \
-                    git clone --filter=blob:none https://git.ctec.run/cbc02009/nas-ops.git /opt/data/workspace/nas-ops \
-                      || echo "WARN: nas-ops clone failed (deploy key not registered on Forgejo yet, or no network); clone it from a session instead"
-                fi
-                chown -R 10000:10000 /opt/data/workspace/nas-ops 2>/dev/null || true
-
-                # memini memory-provider plugin from the mirror eleboucher/memini-hermes (release-synced), pinned by commit with a .ref marker so restarts stay offline; the mirror is untagged - bump the SHA by hand.
-                MEMINI_PLUGIN_REF=ad5e12b3ade70e0afaa011513aa97920d2b66b46
-                PLUGIN_DIR=/opt/data/plugins/memini
-                if [ "$(cat "$PLUGIN_DIR/.ref" 2>/dev/null)" != "$MEMINI_PLUGIN_REF" ]; then
-                  BASE="https://raw.githubusercontent.com/eleboucher/memini-hermes/$MEMINI_PLUGIN_REF"
-                  if wget -qO /tmp/memini-init.py "$BASE/__init__.py" && wget -qO /tmp/memini-plugin.yaml "$BASE/plugin.yaml"; then
-                    rm -rf "$PLUGIN_DIR"
-                    mkdir -p "$PLUGIN_DIR"
-                    mv /tmp/memini-init.py "$PLUGIN_DIR/__init__.py"
-                    mv /tmp/memini-plugin.yaml "$PLUGIN_DIR/plugin.yaml"
-                    printf '%s' "$MEMINI_PLUGIN_REF" > "$PLUGIN_DIR/.ref"
-                    chown -R 10000:10000 "$PLUGIN_DIR"
-                  else
-                    echo "WARN: memini plugin fetch failed; starting with whatever is present"
-                  fi
-                fi
-
-                # Apply the in-repo per-profile namespace patch to the pinned plugin (idempotent; a failed fetch/apply leaves the upstream plugin untouched).
-                apk add --no-cache python3 >/dev/null
-                if [ -f "$PLUGIN_DIR/__init__.py" ]; then
-                  if wget -qO /tmp/memini-per-profile-ns.py "https://raw.githubusercontent.com/cbc02009/k8s-home-ops/main/kubernetes/apps/llm/hermes/app/memini-per-profile-namespace.py"; then
-                    python3 /tmp/memini-per-profile-ns.py || echo "WARN: per-profile namespace patch failed to apply; keeping the upstream plugin"
-                    chown -R 10000:10000 "$PLUGIN_DIR" 2>/dev/null || true
-                    # Each profile carries its own clone of the plugin dir and discovery prefers the scope's own dir, so a stale clone shadows the patched shared file; re-run the idempotent patcher over each clone on boot (v2 marker short-circuits).
-                    if [ -f /tmp/memini-per-profile-ns.py ]; then
-                      for plugin_init in /opt/data/profiles/*/plugins/memini/__init__.py; do
-                        [ -f "$plugin_init" ] || continue
-                        python3 /tmp/memini-per-profile-ns.py "$plugin_init" \
-                          || echo "WARN: per-profile namespace patch failed on $plugin_init"
-                        chown 10000:10000 "$plugin_init" 2>/dev/null || true
-                      done
-                    fi
-                  else
-                    echo "WARN: per-profile namespace patch fetch failed; keeping the upstream plugin"
-                  fi
-                fi
+              - /scripts/init.sh
         containers:
           app:
             image: &image
@@ -244,6 +166,11 @@ spec:
         existingClaim: "{{ .Release.Name }}"
         globalMounts:
           - path: /opt/data
+      # Shared by 00-fetch-scripts and init: the fetched, digest-verified script.
+      scripts:
+        type: emptyDir
+        globalMounts:
+          - path: /scripts
       configmap:
         type: configMap
         name: "{{ .Release.Name }}-config"
