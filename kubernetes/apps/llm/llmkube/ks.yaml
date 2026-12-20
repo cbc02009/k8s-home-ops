@@ -26,6 +26,14 @@ metadata:
   name: llmkube-models
 spec:
   interval: 1h
+  # The ModelPool owns this field: a Flux re-apply reads as a slot request and re-warms the tagger, evicting the swarmui worker every sync.
+  ignore:
+    - target:
+        group: inference.llmkube.dev
+        kind: InferenceService
+        name: imgtagger
+      paths:
+        - /spec/replicas
   path: "./kubernetes/apps/llm/llmkube/models"
   prune: true
   sourceRef:
