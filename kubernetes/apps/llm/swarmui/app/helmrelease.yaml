@@ -56,12 +56,13 @@ spec:
               TZ: ${CONFIG_TZ}
             # UI + queue only: inference happens in the worker pod, so the
             # 10.5Gi GPU-adjacent sizing of the old single-pod shape is gone.
+            # Sized from measured usage: ~2Gi steady under the image-gen loop, with bursts past 4Gi.
             resources:
               requests:
                 cpu: 100m
-                memory: 1Gi
+                memory: 2.25Gi
               limits:
-                memory: 4Gi
+                memory: 8Gi
     service:
       app:
         controller: swarmui
