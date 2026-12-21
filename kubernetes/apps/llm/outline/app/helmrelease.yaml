@@ -28,7 +28,7 @@ spec:
           app:
             image:
               repository: outlinewiki/outline
-              tag: 1.13.0@sha256:d3b1499bcc0de9522cda85f0d9d884bc5ee79e77a83bdb3fd012620a60810d43
+              tag: 1.14.0@sha256:68d180fb6612c74449534ab92c5835c5ac103f2860b007d3edb47a57fcb85c66
             env:
               NODE_ENV: production
               URL: https://${HOSTNAME}
