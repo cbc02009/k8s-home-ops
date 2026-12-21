@@ -32,7 +32,7 @@ services:
       interval: 30s
       timeout: 5s
       retries: 3
-    image: ghcr.io/kimdre/doco-cd:0.141.1@sha256:491d4b4b9404c81ed98ef7e634b853de4c678e4d6df5444da009fbb85258ac57
+    image: ghcr.io/kimdre/doco-cd:0.143.0@sha256:8e1fb7ecf57f7ccb945f10bc08c582b02ca807139f049f30f6ee66e32284130e
     ports:
       - 7789:7789
     restart: unless-stopped
