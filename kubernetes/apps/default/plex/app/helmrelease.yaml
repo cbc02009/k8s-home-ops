@@ -37,8 +37,8 @@ spec:
                 cpu: 100m
                 memory: 896Mi
               limits:
-                # Limit was hit: OOM during heavy transcode bursts; keep the small request, size the limit for the burst.
-                memory: 5Gi
+                # 14d peak 4.2Gi, OOMKilled mid-thumbnail burst; small request, size the limit for the burst.
+                memory: 8Gi
         pod:
           securityContext:
             runAsUser: ${APP_UID}
