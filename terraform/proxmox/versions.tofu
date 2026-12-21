@@ -10,7 +10,7 @@ terraform {
   required_providers {
     proxmox = {
       source  = "registry.terraform.io/bpg/proxmox" # bpg has no registry.opentofu.org entry
-      version = "~> 0.126.0"                        # 0.x minors break; read the upgrade guide on bump
+      version = "~> 0.127.0"                        # 0.x minors break; read the upgrade guide on bump
     }
   }
 }
