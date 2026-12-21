@@ -25,6 +25,8 @@ a tag burst holds the GPU**, and they drain when the worker rebinds.
 worker UI directly. It is needed for the one-time installer; afterwards it is
 rarely used — day-to-day generation goes through the central UI, which
 dispatches to this worker over the cluster-internal backend registration.
+`backend/networkpolicy.yaml` admits only the central pod and the gpu-gate, so
+using this route again means widening that policy first.
 
 ## Manual override
 
