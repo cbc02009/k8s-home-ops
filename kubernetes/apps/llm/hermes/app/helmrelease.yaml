@@ -66,6 +66,7 @@ spec:
               MEMINI_NAMESPACE: hermes
               # Shared home leg: personal/user-level facts merge into every profile's recall on both sides; the hermes key has no server-side home binding, so this client-side value is authoritative.
               MEMINI_HOME: personal/cbc02009
+              MEMINI_RECALL_LIMIT: 6
               HERMES_HOME: /opt/data
               HOME: /opt/data
               TZ: ${CONFIG_TZ}
