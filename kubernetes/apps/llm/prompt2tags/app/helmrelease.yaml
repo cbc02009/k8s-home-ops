@@ -34,7 +34,7 @@ spec:
             image:
               repository: git.ctec.run/idea-forge/prompt2tags
               # Baked by idea-forge/container-images; bump = the VERSION ref there.
-              tag: 2.13.0@sha256:c4a465dd582b45377584c563c9c0b9f7971833ed6ea46daaf7022b6719265b72
+              tag: 2.13.1@sha256:d00cc606c3444f3d2de0ed1eca049f1ff1327e7349af379da9378bd7619ba5b0
             # history.jsonl -> kopiur PVC at /data (P2T_HISTORY); wakes go through the gpu-gate Deployment below.
             env:
               TZ: "America/New_York"
@@ -94,7 +94,7 @@ spec:
                 containerPort: 8770
             image:
               repository: git.ctec.run/idea-forge/prompt2tags
-              tag: 2.13.0@sha256:c4a465dd582b45377584c563c9c0b9f7971833ed6ea46daaf7022b6719265b72
+              tag: 2.13.1@sha256:d00cc606c3444f3d2de0ed1eca049f1ff1327e7349af379da9378bd7619ba5b0
             env:
               TZ: "America/New_York"
             probes:
