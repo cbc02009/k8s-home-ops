@@ -34,11 +34,12 @@ spec:
             image:
               repository: git.ctec.run/idea-forge/prompt2tags
               # Baked by idea-forge/container-images from the prompt2tags commit below; bump = VERSION commit there. Entry point is python -m p2t --serve --host 0.0.0.0 (port defaults to 8765).
-              tag: 2.12.1@sha256:10195ba5a20f68d3f64f26d58424166cac6150123421c1fa8b87f12316de2e55
-            # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY, reached through the envoy-internal route below; the pod's own serviceAccount token (rbac.yaml) is what gpuscale uses to wake imgtagger and release it after the idle window.
+              tag: 2.13.0@sha256:c4a465dd582b45377584c563c9c0b9f7971833ed6ea46daaf7022b6719265b72
+            # history.jsonl goes to the kopiur PVC at /data via P2T_HISTORY, reached through the envoy-internal route below. Waking and parking imgtagger now goes through the gpu-gate Deployment below - this pod's serviceAccount is read-only (rbac.yaml).
             env:
               TZ: "America/New_York"
               P2T_HISTORY: /data/history.jsonl
+              P2T_GPU_GATE_URL: http://gpu-gate.llm.svc.cluster.local:8770
             envFrom:
               - secretRef:
                   name: *app
@@ -77,14 +78,71 @@ spec:
                 drop:
                   - ALL
 
-    # The SA comes from rbac.yaml (kustomize-owned, with the imgtagger scaler
-    # Role); letting the chart mint its own would collide on the name.
+      # The one door onto the shared dGPU. Same image, different entrypoint:
+      # python -m p2t.gate. It reads the SwarmUI worker's own generation
+      # counters and refuses to wake imgtagger while a generation is in
+      # flight, so a tag burst can no longer preempt a run mid-generation.
+      gpu-gate:
+        annotations:
+          reloader.stakater.com/auto: 'true'
+        serviceAccount:
+          name: gpu-gate
+
+        containers:
+          app:
+            nameOverride: gpu-gate
+            command: ["python", "-u", "-m", "p2t.gate", "--host", "0.0.0.0"]
+            ports:
+              - name: http
+                containerPort: 8770
+            image:
+              repository: git.ctec.run/idea-forge/prompt2tags
+              tag: 2.13.0@sha256:c4a465dd582b45377584c563c9c0b9f7971833ed6ea46daaf7022b6719265b72
+            env:
+              TZ: "America/New_York"
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+
+    # Both serviceAccounts come from rbac.yaml (kustomize-owned); letting the
+    # chart mint its own would collide on the names.
     global:
       createDefaultServiceAccount: false
 
     defaultPodOptions:
-      # app-template defaults this off at pod level; gpuscale needs the token
-      # mounted to scale the imgtagger isvc (repo precedent: alert-triage).
+      # app-template defaults this off at pod level; gpuscale reads the isvc
+      # and the gate writes it (repo precedent: alert-triage).
       automountServiceAccountToken: true
       securityContext:
         fsGroup: 568
@@ -96,6 +154,12 @@ spec:
         ports:
           http:
             port: 8765
+      gate:
+        controller: gpu-gate
+        forceRename: gpu-gate
+        ports:
+          http:
+            port: 8770
 
     route:
       app:

@@ -5,11 +5,49 @@ metadata:
   name: prompt2tags
 automountServiceAccountToken: true
 ---
-# Scale on exactly one object: gpuscale reads the isvc and writes its scale subresource (get/update/patch), nothing else - no list, no other names. v2.9.4 yield-on-demand adds read-only pods get/list in this namespace so the idle-timer loop can see the swarmui-backend worker Pending behind the tagger and release the card early; pods are only ever read.
+# Read-only: the isvc get feeds gpuscale's state(), pods get/list lets the
+# idle-timer loop see the swarmui-backend worker Pending behind the tagger.
+# The scale verbs moved to the gpu-gate serviceAccount below - it is the
+# only thing allowed to wake or park imgtagger.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: imgtagger-scaler
+  name: imgtagger-viewer
+rules:
+  - apiGroups: ["inference.llmkube.dev"]
+    resources: ["inferenceservices"]
+    resourceNames: ["imgtagger"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: prompt2tags-imgtagger-viewer
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: imgtagger-viewer
+subjects:
+  - kind: ServiceAccount
+    name: prompt2tags
+    namespace: llm
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: gpu-gate
+automountServiceAccountToken: true
+---
+# The one writer. gpu-gate reads the isvc to see whether imgtagger is
+# already resident, writes only its scale subresource (wake/park), and
+# keeps the coordination.k8s.io Lease that records who holds the card.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: imgtagger-gate
 rules:
   - apiGroups: ["inference.llmkube.dev"]
     resources: ["inferenceservices"]
@@ -19,6 +57,10 @@ rules:
     resources: ["inferenceservices/scale"]
     resourceNames: ["imgtagger"]
     verbs: ["get", "update", "patch"]
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    resourceNames: ["imgtagger-gpu"]
+    verbs: ["get", "create", "update"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list"]
@@ -26,12 +68,12 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: prompt2tags-imgtagger-scaler
+  name: gpu-gate-imgtagger-gate
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: imgtagger-scaler
+  name: imgtagger-gate
 subjects:
   - kind: ServiceAccount
-    name: prompt2tags
+    name: gpu-gate
     namespace: llm
