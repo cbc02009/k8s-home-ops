@@ -10,6 +10,6 @@ spec:
     mediaType: application/vnd.cncf.helm.chart.content.v1.tar+gzip
     operation: copy
   ref:
-    tag: 9.1.0
+    tag: 9.2.0
   url: oci://ghcr.io/recyclarr/charts/recyclarr
   # No verify block: the recyclarr project does not cosign-sign its chart OCI artifacts (no signature/attestation/referrers objects in GHCR).
