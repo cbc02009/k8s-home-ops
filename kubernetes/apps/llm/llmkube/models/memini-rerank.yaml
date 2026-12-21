@@ -21,7 +21,7 @@ metadata:
 spec:
   modelRef: memini-rerank
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:ab99642c0973d2fd4ba23b8ebfd3431b68f3008fcb2ba0273ef26958828b7131
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
@@ -98,7 +98,7 @@ metadata:
 spec:
   modelRef: memini-rerank
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:e3f7294ef852457f7eaebcd34bf021e26a5d3433d5f8f01183787debd3e109ca
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:ab99642c0973d2fd4ba23b8ebfd3431b68f3008fcb2ba0273ef26958828b7131
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
