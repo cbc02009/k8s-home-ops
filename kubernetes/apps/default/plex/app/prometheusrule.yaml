@@ -1,0 +1,24 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/monitoring.coreos.com/prometheusrule_v1.json
+# Working-set pressure alarm for plex: its OOM bursts outrun the scrape interval, so fire on any scrape >80% of the limit.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: plex
+spec:
+  groups:
+    - name: plex.rules
+      rules:
+        - alert: PlexMemoryPressure
+          expr: |-
+            container_memory_working_set_bytes{namespace="default", pod=~"plex-.*", container="app"}
+              /
+            on(namespace, pod, container)
+            kube_pod_container_resource_limits{namespace="default", pod=~"plex-.*", container="app", resource="memory", unit="byte"}
+              > 0.8
+          annotations:
+            summary: >-
+              plex app container is over 80% of its memory limit — a
+              thumbnail or transcode burst is likely in progress
+          labels:
+            severity: warning
