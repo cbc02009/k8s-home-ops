@@ -3,6 +3,7 @@
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
+# $8 of the $30/mo deepseek cash ceiling - the floor every non-zdr chain ends on.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -20,6 +21,8 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      max_budget: 8
+      budget_duration: "30d"
   info:
     mode: chat
     maxInputTokens: 1000000

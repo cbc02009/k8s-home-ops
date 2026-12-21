@@ -101,6 +101,7 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 3 (w1): deepseek-flash DIRECT - cash at list instead of a burn multiplier, 12x cheaper on the cache axis that dominates this lane; keeps DEFAULT thinking because overflow wants the reasoning. Trains per DeepSeek's policy - acceptable here, order 1 already carries Z.AI terms.
+# $3 of the $30/mo deepseek cash ceiling - order 3, the Go and zai rungs carry when it dries.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -118,6 +119,8 @@ spec:
       order: 3
       weight: 1
       max_parallel_requests: 2
+      max_budget: 3
+      budget_duration: "30d"
   info:
     mode: chat
     maxInputTokens: 1000000

@@ -67,7 +67,7 @@ spec:
       cache_read_input_token_cost: 3e-08
 
 ---
-# Order 1 (w1 of 6): deepseek-flash DIRECT - the only order-1 member that CANNOT dry (prepaid cash at list, no window); it keeps the lane alive when both prepaid plans are empty. Trains per DeepSeek's published policy (deepseek-pool.yaml).
+# Order 1 (w1 of 6): deepseek-flash DIRECT - keeps the lane alive when both prepaid plans are empty; $10/30d under the deepseek cash ceiling is the window it now has. Trains per DeepSeek's published policy (deepseek-pool.yaml).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -85,6 +85,8 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      max_budget: 10
+      budget_duration: "30d"
       thinking:
         type: disabled
   info:
