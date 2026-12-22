@@ -22,14 +22,18 @@ spec:
   values:
     defaultPodOptions:
       securityContext:
-        runAsUser: 2000
-        runAsGroup: 2000
         seccompProfile: { type: RuntimeDefault }
     fullnameOverride: memini
     controllers:
       main:
         # postgres backend: no PVC; replicas > 1 possible if ever needed
         type: deployment
+        # The chart pins controller-level pod securityContext (runAsUser/fsGroup 65532), which wins per-key over defaultPodOptions - override it here.
+        pod:
+          securityContext:
+            runAsUser: 2000
+            runAsGroup: 2000
+            fsGroup: 2000
         annotations:
           reloader.stakater.com/auto: "true"
         # Provisioning (postgres backend): postgres-init runs as the cluster superuser with the INIT_POSTGRES_* keys, creates the memini role and database, then executes /initdb/memini.sql - vchord is not a trusted extension, so only a superuser can create it (the app's own CREATE EXTENSION then no-ops); idempotent.
@@ -124,6 +128,11 @@ spec:
                 memory: 512Mi
       fsck:
         enabled: true
+        # chart pins controller-level runAsUser 65532 - override as with main
+        pod:
+          securityContext:
+            runAsUser: 2000
+            runAsGroup: 2000
         cronjob:
           schedule: "0 5 * * *"
         containers:
