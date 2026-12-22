@@ -55,3 +55,41 @@ spec:
         ports:
           http:
             port: *port
+    route:
+      app:
+        hostnames:
+          - ${HOSTNAME}
+        parentRefs:
+          - name: envoy-internal
+            namespace: network
+            sectionName: https
+        rules:
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /ix
+            filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplacePrefixMatch
+                    replacePrefixMatch: /
+            backendRefs:
+              - name: image-index
+                port: 8080
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /dec
+            filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplacePrefixMatch
+                    replacePrefixMatch: /
+            backendRefs:
+              - name: image-decisions
+                port: 8081
+          - backendRefs:
+              - identifier: app
+                port: *port

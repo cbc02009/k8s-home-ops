@@ -10,6 +10,33 @@ spec:
     name: *app
   interval: 1h
   values:
+    externalSecrets:
+      image-decisions:
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: *app
+          creationPolicy: Owner
+          template:
+            engineVersion: v2
+            data:
+              IMAGE_DECISIONS_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_decisions?sslmode=disable"
+              INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
+              INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
+              INIT_POSTGRES_USER: "{{ .pg_user }}"
+              INIT_POSTGRES_PASS: "{{ .pg_pass }}"
+              INIT_POSTGRES_HOST: "postgres-ai-rw.databases.svc.cluster.local"
+              INIT_POSTGRES_DBNAME: "image_decisions"
+        dataFrom:
+          - extract:
+              key: image-decisions
+          - extract:
+              key: postgres
+            rewrite:
+              - regexp:
+                  source: "(.*)"
+                  target: "postgres_$1"
     defaultPodOptions:
       securityContext:
         runAsUser: 568
