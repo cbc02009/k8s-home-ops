@@ -10,6 +10,13 @@ spec:
     name: &app open-webui
   interval: 30m
   values:
+    defaultPodOptions:
+      securityContext:
+        runAsUser: 2000
+        runAsGroup: 2000
+        fsGroup: 2000
+        fsGroupChangePolicy: OnRootMismatch
+        seccompProfile: { type: RuntimeDefault }
     controllers:
       open-webui:
         annotations:
