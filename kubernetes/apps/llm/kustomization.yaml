@@ -10,6 +10,10 @@ resources:
   - ./camofox/ks.yaml
   - ./coder/ks.yaml
   - ./hermes/ks.yaml
+  - ./image-decisions/ks.yaml
+  - ./image-gallery/ks.yaml
+  - ./image-index/ks.yaml
+  - ./image-review/ks.yaml
   - ./litellm/ks.yaml
   - ./litellm-operator/ks.yaml
   - ./lens/ks.yaml

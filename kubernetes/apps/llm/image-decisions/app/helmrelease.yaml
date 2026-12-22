@@ -1,0 +1,97 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app image-decisions
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  interval: 1h
+  values:
+    externalSecrets:
+      image-decisions:
+        secretStoreRef:
+          kind: ClusterSecretStore
+          name: onepassword-connect
+        target:
+          name: *app
+          creationPolicy: Owner
+          template:
+            engineVersion: v2
+            data:
+              IMAGE_DECISIONS_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_decisions?sslmode=disable"
+              INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
+              INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
+              INIT_POSTGRES_USER: "{{ .pg_user }}"
+              INIT_POSTGRES_PASS: "{{ .pg_pass }}"
+              INIT_POSTGRES_HOST: "postgres-ai-rw.databases.svc.cluster.local"
+              INIT_POSTGRES_DBNAME: "image_decisions"
+        dataFrom:
+          - extract:
+              key: image-decisions
+          - extract:
+              key: postgres
+            rewrite:
+              - regexp:
+                  source: "(.*)"
+                  target: "postgres_$1"
+    defaultPodOptions:
+      securityContext:
+        runAsUser: 568
+        runAsGroup: 568
+        seccompProfile: { type: RuntimeDefault }
+    controllers:
+      image-decisions:
+        annotations:
+          reloader.stakater.com/auto: "true"
+        initContainers:
+          01-init-db:
+            image:
+              repository: ghcr.io/home-operations/postgres-init
+              tag: "19.0.0"
+            envFrom:
+              - secretRef:
+                  name: image-decisions
+        containers:
+          app:
+            image:
+              repository: git.ctec.run/idea-forge/image-decisions
+              tag: 0.1.0@sha256:0d2872ee495632e087be33a53e596ddef16e50ca359f68c5c425c5660707903d
+            env:
+              RUST_LOG: info
+            envFrom:
+              - secretRef:
+                  name: image-decisions
+            probes:
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: &port 8081
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /api/health
+                    port: *port
+            resources:
+              requests:
+                cpu: 20m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              allowPrivilegeEscalation: false
+              capabilities:
+                drop:
+                  - ALL
+    service:
+      app:
+        ports:
+          http:
+            port: *port
