@@ -19,4 +19,4 @@
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `imgtagger-pool` | `openai/imgtagger` | 8K | 2K | - | 4 | 0.00 | 0.00 | 0.00 |
-| 2 | `cpu` | `openai/imgtagger` | 8K | 2K | - | 1 | 0.00 | 0.00 | 0.00 |
+| 2 | `cpu` | `openai/imgtagger` | 8K | 2K | - | 2 | 0.00 | 0.00 | 0.00 |
