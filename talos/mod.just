@@ -11,10 +11,20 @@ nodes := `talosctl config info -o yaml | yq -e '.nodes | join (",")'`
 default:
   just -l talos
 
-[doc('Apply Talos config to a node')]
+[doc('Render Talos machine configs for all nodes (topf -> output/<node>.yaml)')]
+render *args:
+  just log info "Rendering Talos machine configs" "output" "{{ talos_dir }}/output";
+  topf render {{ args }}
+
+[doc('Apply Talos config to a single node via topf (no intermediary file)')]
 apply-node node *args:
   just log info "Applying Talos machineconfig" "node" "{{ node }}";
-  talosctl apply-config -n "{{ node }}" --file {{ talos_dir }}/output/{{ node }}.yaml {{ args }}
+  topf apply --confirm=false --nodes-filter "{{ node }}" {{ args }}
+
+[doc('Apply Talos config to all nodes via topf')]
+apply-all *args:
+  just log info "Applying Talos machineconfig to all nodes";
+  topf apply {{ args }}
 
 [doc('Reboot a node')]
 reboot-node node:
