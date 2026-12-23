@@ -12,3 +12,4 @@ resources:
   - ./postgres-immich.yaml
   - ./postgres.yaml
   - ./prometheusrule.yaml
+  - ./postgres-garage-pg19-gc.yaml

@@ -1,0 +1,65 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kubernetes
+# One-shot Garage GC for the pg19 endgame: purge the two throwaway rehearsal
+# serverNames from bucket postgres. Delete this file once the log is recorded.
+# docs: outline Homelab/home-ops-agent-docs/pg18-to-19
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: postgres-garage-pg19-gc
+spec:
+  backoffLimit: 0
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: postgres-garage-pg19-gc
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: rclone
+          image: ghcr.io/rclone/rclone:1.69.1@sha256:7fe21a46326000f54b0321949d34a58d7503cac1cffcc4b4e284513cfb76f1de
+          env:
+            - name: RCLONE_CONFIG_POSTGRES_TYPE
+              value: s3
+            - name: RCLONE_CONFIG_POSTGRES_ENDPOINT
+              value: https://s3.cnas.dev
+            - name: RCLONE_CONFIG_POSTGRES_REGION
+              value: us-east-1
+            - name: RCLONE_CONFIG_POSTGRES_ADDRESSING_STYLE
+              value: Path
+            - name: RCLONE_CONFIG_POSTGRES_ACCESS_KEY_ID
+              valueFrom:
+                secretKeyRef:
+                  name: cloudnative-pg
+                  key: garage-access-key-id
+            - name: RCLONE_CONFIG_POSTGRES_SECRET_ACCESS_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: cloudnative-pg
+                  key: garage-secret-access-key
+          command: ["/bin/sh", "-ec"]
+          args:
+            - |
+              echo '--- before: target prefixes (throwaway serverNames) ---'
+              rclone size postgres:base/postgres-pg19-test3-pg19 || echo absent
+              rclone size postgres:wals/postgres-pg19-test3-pg19 || echo absent
+              rclone size postgres:base/postgres-vchord-test-pg19 || echo absent
+              rclone size postgres:wals/postgres-vchord-test-pg19 || echo absent
+              echo '--- before: production sanity (sizes must be non-zero) ---'
+              rclone size postgres:base/postgres-immich
+              rclone size postgres:wals/postgres
+              echo '--- deleting target prefixes only ---'
+              rclone delete postgres:base/postgres-pg19-test3-pg19 || echo absent
+              rclone delete postgres:wals/postgres-pg19-test3-pg19 || echo absent
+              rclone delete postgres:base/postgres-vchord-test-pg19 || echo absent
+              rclone delete postgres:wals/postgres-vchord-test-pg19 || echo absent
+              echo '--- after: target key counts (all must be 0) ---'
+              printf 'base/postgres-pg19-test3-pg19: '
+              rclone lsf postgres:base/postgres-pg19-test3-pg19 | wc -l
+              printf 'wals/postgres-pg19-test3-pg19: '
+              rclone lsf postgres:wals/postgres-pg19-test3-pg19 | wc -l
+              printf 'base/postgres-vchord-test-pg19: '
+              rclone lsf postgres:base/postgres-vchord-test-pg19 | wc -l
+              printf 'wals/postgres-vchord-test-pg19: '
+              rclone lsf postgres:wals/postgres-vchord-test-pg19 | wc -l
+              echo GC_DONE
