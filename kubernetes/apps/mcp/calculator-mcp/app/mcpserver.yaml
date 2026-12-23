@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: calculator
 spec:
-  image: git.ctec.run/idea-forge/calculator-mcp:0.1.0
+  image: git.ctec.run/idea-forge/calculator-mcp:0.1.0@sha256:71c45eec34d2be326857149ff72126bb9b19e19d7c78683651e00ddf861a78e4
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
@@ -22,7 +22,7 @@ spec:
     spec:
       containers:
         - name: mcp
-          image: git.ctec.run/idea-forge/calculator-mcp:0.1.0
+          image: git.ctec.run/idea-forge/calculator-mcp:0.1.0@sha256:71c45eec34d2be326857149ff72126bb9b19e19d7c78683651e00ddf861a78e4
           # FROM-scratch static musl binary; no command override (image ENTRYPOINT is /calculator-mcp); the /tmp emptyDir stays for the operator's readOnlyRootFilesystem convention.
           volumeMounts:
             - name: tmp
