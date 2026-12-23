@@ -6,11 +6,11 @@ metadata:
   name: calculator-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/calculator-mcp
+  path: ./kubernetes/apps/mcp/calculator-mcp/app
   wait: false
   prune: true
   sourceRef:

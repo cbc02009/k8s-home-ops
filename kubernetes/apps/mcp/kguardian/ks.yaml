@@ -6,11 +6,11 @@ metadata:
   name: &app kguardian-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/kguardian
+  path: ./kubernetes/apps/mcp/kguardian/app
   postBuild:
     substitute:
       APP: *app

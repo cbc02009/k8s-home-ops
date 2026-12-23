@@ -6,13 +6,13 @@ metadata:
   name: grafana-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     - name: grafana-operator
       namespace: observability
   interval: 1h
-  path: ./kubernetes/apps/mcp/grafana-mcp
+  path: ./kubernetes/apps/mcp/grafana-mcp/app
   wait: false
   prune: true
   sourceRef:

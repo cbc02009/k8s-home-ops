@@ -10,7 +10,7 @@ spec:
     - name: outline
       namespace: llm
   interval: 1h
-  path: ./kubernetes/apps/mcp/outline-mcp
+  path: ./kubernetes/apps/mcp/outline-mcp/app
   wait: false
   prune: true
   sourceRef:

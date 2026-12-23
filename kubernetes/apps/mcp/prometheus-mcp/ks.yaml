@@ -6,13 +6,13 @@ metadata:
   name: prometheus-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     - name: kube-prometheus-stack
       namespace: observability
   interval: 1h
-  path: ./kubernetes/apps/mcp/prometheus-mcp
+  path: ./kubernetes/apps/mcp/prometheus-mcp/app
   wait: false
   prune: true
   sourceRef:

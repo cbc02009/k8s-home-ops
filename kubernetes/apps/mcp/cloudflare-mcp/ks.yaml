@@ -6,11 +6,11 @@ metadata:
   name: cloudflare-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/cloudflare-mcp
+  path: ./kubernetes/apps/mcp/cloudflare-mcp/app
   wait: false
   prune: true
   sourceRef:

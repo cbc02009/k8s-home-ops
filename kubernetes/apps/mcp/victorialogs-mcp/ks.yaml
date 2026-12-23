@@ -6,13 +6,13 @@ metadata:
   name: victorialogs-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     - name: victoria-logs
       namespace: observability
   interval: 1h
-  path: ./kubernetes/apps/mcp/victorialogs-mcp
+  path: ./kubernetes/apps/mcp/victorialogs-mcp/app
   wait: false
   prune: true
   sourceRef:

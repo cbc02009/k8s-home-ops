@@ -6,7 +6,7 @@ metadata:
   name: arr-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     - name: radarr
@@ -16,7 +16,7 @@ spec:
     - name: prowlarr
       namespace: default
   interval: 1h
-  path: ./kubernetes/apps/mcp/arr-mcp
+  path: ./kubernetes/apps/mcp/arr-mcp/app
   wait: false
   prune: true
   sourceRef:

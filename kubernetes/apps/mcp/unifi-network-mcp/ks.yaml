@@ -6,11 +6,11 @@ metadata:
   name: unifi-network-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/unifi-network-mcp
+  path: ./kubernetes/apps/mcp/unifi-network-mcp/app
   wait: false
   prune: true
   sourceRef:

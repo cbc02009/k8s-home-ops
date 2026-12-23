@@ -6,13 +6,13 @@ metadata:
   name: flux-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     # ClusterRoleBinding reuses the kubectl-mcp-readonly ClusterRole
     - name: kubectl-mcp
   interval: 1h
-  path: ./kubernetes/apps/mcp/flux-mcp
+  path: ./kubernetes/apps/mcp/flux-mcp/app
   wait: false
   prune: true
   sourceRef:

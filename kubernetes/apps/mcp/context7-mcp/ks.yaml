@@ -6,13 +6,13 @@ metadata:
   name: context7-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: litellm-operator
       namespace: llm
     - name: toolhive
   interval: 1h
-  path: "./kubernetes/apps/mcp/context7-mcp"
+  path: ./kubernetes/apps/mcp/context7-mcp/app
   prune: true
   sourceRef:
     kind: GitRepository

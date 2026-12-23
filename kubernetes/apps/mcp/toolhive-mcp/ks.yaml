@@ -6,11 +6,11 @@ metadata:
   name: toolhive-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/toolhive-mcp
+  path: ./kubernetes/apps/mcp/toolhive-mcp/app
   wait: false
   prune: true
   sourceRef:

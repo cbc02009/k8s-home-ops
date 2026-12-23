@@ -6,11 +6,11 @@ metadata:
   name: truenas-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
   interval: 1h
-  path: ./kubernetes/apps/mcp/truenas-mcp
+  path: ./kubernetes/apps/mcp/truenas-mcp/app
   wait: false
   prune: true
   sourceRef:

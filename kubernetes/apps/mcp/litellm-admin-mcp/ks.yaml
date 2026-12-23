@@ -6,13 +6,13 @@ metadata:
   name: litellm-admin-mcp
 spec:
   components:
-    - ../../../components/mcp-spread
+    - ../../../../components/mcp-spread
   dependsOn:
     - name: toolhive
     - name: litellm
       namespace: llm
   interval: 1h
-  path: ./kubernetes/apps/mcp/litellm-admin-mcp
+  path: ./kubernetes/apps/mcp/litellm-admin-mcp/app
   wait: false
   prune: true
   sourceRef:
