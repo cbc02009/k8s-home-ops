@@ -14,3 +14,5 @@ resources:
   - ./postgres-vchord-test.yaml
   - ./postgres.yaml
   - ./prometheusrule.yaml
+  - ./postgres-immich-pg19-verify.yaml
+  - ./postgres-ai-pg19-verify.yaml
