@@ -41,6 +41,29 @@ spec:
               limits:
                 cpu: "3"
                 memory: 8Gi
+          # DoBackendDataCache re-asserted per boot: every /object_info re-query stalls a UI load for seconds, and Settings.fds lives on the PVC, not in git
+          seed-settings:
+            image:
+              repository: ghcr.io/cbc02009/swarmui
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+            command:
+              - sh
+              - -c
+              - |
+                if [ ! -f /SwarmUI/Data/Settings.fds ]; then
+                  printf 'Performance:\n\tDoBackendDataCache: true\n' > /SwarmUI/Data/Settings.fds
+                elif grep -q '^[[:space:]]*DoBackendDataCache:' /SwarmUI/Data/Settings.fds; then
+                  sed -i 's|^\([[:space:]]*\)DoBackendDataCache:.*|\1DoBackendDataCache: true|' /SwarmUI/Data/Settings.fds
+                else
+                  echo 'seed-settings: DoBackendDataCache key absent, Settings.fds left untouched' >&2
+                fi
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: 100m
+                memory: 64Mi
         pod:
           securityContext:
             runAsUser: ${APP_UID}
