@@ -19,7 +19,7 @@ spec:
     image:
       repository: data.forgejo.org/forgejo/runner
       tag: "13.3.0@sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015"
-      digest: "sha256:c4af85fd9f0dd03788676a534781a87c71aa2c6a37737143e017eb94d4312952"
+      digest: "sha256:99467ac759767c1e47088d766dc452d70a64cd737b077e9a374cf97927c2f015"
     plugin:
       image:
         repository: registry.erwanleboucher.dev/eleboucher/runner-k8s-plugin
