@@ -1,0 +1,83 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/model_v1alpha1.json
+# docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: Model
+metadata:
+  name: imgtagger-cpu
+spec:
+  source: hf://SC117/Gemma-4-12B-it-heretic-GGUF@989de3268631b746bf48ed7d520a97e8f648fc3c
+  files:
+    - Gemma-4-12B-it-heretic-Q6_K.gguf
+  mmproj: mmproj-Gemma-4-12B-it-BF16.gguf
+  format: gguf
+  quantization: Q6_K
+  hardware:
+    accelerator: cpu
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/inference.llmkube.dev/inferenceservice_v1alpha1.json
+apiVersion: inference.llmkube.dev/v1alpha1
+kind: InferenceService
+metadata:
+  name: imgtagger-cpu
+  labels:
+    krr/ignore: "true"
+spec:
+  modelRef: imgtagger-cpu
+  runtime: llamacpp
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:ab99642c0973d2fd4ba23b8ebfd3431b68f3008fcb2ba0273ef26958828b7131
+  rolloutPolicy:
+    waitForIdle: true
+    idleTimeoutSeconds: 86400
+  replicas: 1
+  priority: normal
+  podLabels:
+    cpu-inference: "true"
+  contextSize: 16384
+  parallelSlots: 2
+  batchSize: 2048
+  uBatchSize: 2048
+  env:
+    - name: GOMP_CPU_AFFINITY
+      value: "0-11"
+    - name: KMP_AFFINITY
+      value: "granularity=fine,proc_list=[0-11],explicit"
+  resources:
+    cpu: "4"
+    memory: 16Gi
+  jinja: true
+  extraArgs:
+    - --alias
+    - imgtagger
+    - --reasoning-budget
+    - "0"
+    - --threads
+    - "6"
+    - --threads-batch
+    - "12"
+    - --load-mode
+    - mmap
+  endpoint:
+    port: 8080
+    type: ClusterIP
+  probeOverrides:
+    startup:
+      httpGet:
+        path: /health
+        port: 8080
+      periodSeconds: 10
+      failureThreshold: 360
+    liveness:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 30
+      periodSeconds: 30
+      failureThreshold: 6
+    readiness:
+      httpGet:
+        path: /health
+        port: 8080
+      initialDelaySeconds: 20
+      periodSeconds: 10
+      failureThreshold: 6

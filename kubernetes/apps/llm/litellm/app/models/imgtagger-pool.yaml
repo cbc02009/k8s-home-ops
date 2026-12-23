@@ -1,6 +1,4 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# The image-prompt tagging lane: the Gemma 4 12B Q6_K llama.cpp rung on the dGPU; scoped to the imgtags virtual key only (prompt2tags reaches it as --local); the 300s timeout covers a cold start after the nvidia pool parks the tagger.
-# apiBase is gpu-gate, not the router: the router activates the pool on request, and that activation is a wake.
 # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 
 ---
@@ -19,8 +17,41 @@ spec:
     apiBase: http://gpu-gate.llm.svc.cluster.local:8770/v1
     apiKey: sk-llmkube-noauth
     additional:
+      order: 1
       timeout: 300
       max_parallel_requests: 4
+      num_retries: 0
+      disable_fallbacks: true
+  info:
+    mode: chat
+    maxInputTokens: 8192
+    maxOutputTokens: 2048
+    supportsFunctionCalling: false
+    supportsVision: true
+    extra:
+      input_cost_per_token: 0.0
+      output_cost_per_token: 0.0
+      cache_read_input_token_cost: 0.0
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: imgtagger-pool-cpu
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: imgtagger-pool
+  proxyRef: litellm
+  params:
+    model: openai/imgtagger
+    apiBase: http://imgtagger-cpu.llm.svc.cluster.local:8080/v1
+    apiKey: sk-llmkube-noauth
+    additional:
+      order: 2
+      timeout: 600
+      max_parallel_requests: 1
       num_retries: 0
       disable_fallbacks: true
   info:
