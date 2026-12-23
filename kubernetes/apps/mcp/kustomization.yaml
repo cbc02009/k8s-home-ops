@@ -15,6 +15,7 @@ resources:
   - ./forgejo-mcp/ks.yaml
   - ./github-mcp/ks.yaml
   - ./grafana-mcp/ks.yaml
+  - ./immich-mcp/ks.yaml
   - ./kguardian/ks.yaml
   - ./kubectl-mcp/ks.yaml
   - ./kubectl-nas-mcp/ks.yaml
