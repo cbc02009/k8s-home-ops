@@ -1,0 +1,39 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: immich
+spec:
+  # barryw/ImmichMCP: album/asset/people/search over Immich REST; amd64 image, MCP at :5000/mcp
+  image: ghcr.io/barryw/immichmcp:v3.3.5@sha256:45acbcd7fb7ab766e1edad00cb5d3a2b849f1f6ecbadeb14771d1413bb241187
+  transport: streamable-http
+  mcpPort: 5000
+  proxyPort: 8080
+  env:
+    - name: IMMICH_BASE_URL
+      value: http://immich-server.default.svc.cluster.local:2283
+    - name: IMMICH_TOOL_MODE
+      value: static
+    # asset bytes come back inline so the agent can relay them (Skylight screensaver pipeline)
+    - name: DOWNLOAD_MODE
+      value: base64
+  secrets:
+    - name: toolhive-immich
+      key: IMMICH_API_KEY
+      targetEnvName: IMMICH_API_KEY
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 512Mi
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    spec:
+      # server only talks to in-cluster Immich; no Kubernetes API use
+      automountServiceAccountToken: false
+  groupRef:
+    name: mcp-tools-dev
