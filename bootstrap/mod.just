@@ -14,18 +14,13 @@ nodes := `talosctl config info -o yaml | yq -r -e '.nodes | join (" ")'`
 [doc('Bootstrap a Talos & Kubernetes cluster end-to-end')]
 cluster: k8s (kubeconfig "node") base apps kubeconfig
 
-[doc('Install Talos')]
+[doc('Install Talos and bootstrap etcd')]
 talos:
   just log info "Running stage..." "stage" "$0"
-  for n in {{ nodes }}; do \
-    if ! op=$(just talos::apply-node "$n" 2>&1); then \
-      if [[ "$op" == *"certificate required"* ]]; then \
-        just log info "Talos already configured, skipping apply of config" "stage" "$0" "node" "$n"; \
-        continue; \
-      fi; \
-      just log fatal "Failed to apply Talos configuration" "stage" "$0" "node" "$n" "output" "$op"; \
-    fi; \
-  done
+  if ! topf apply --auto-bootstrap --confirm=false; then \
+    just log fatal "Failed to apply Talos configuration" "stage" "$0"; \
+    exit 1; \
+  fi
 
 [doc('Install Kubernetes')]
 k8s:
