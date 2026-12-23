@@ -33,6 +33,9 @@ configMapGenerator:
   - name: vllm-public
     files:
       - vllm-public.json
+  - name: gpu-lease
+    files:
+      - gpu-lease.json
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
