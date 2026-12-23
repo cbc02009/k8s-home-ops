@@ -140,6 +140,9 @@ data:
       toolhive-dev:
         url: http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp
         connect_timeout: 90
+    tools:
+      connectors:
+        enabled: false
     auxiliary:
       # Always-on cheap cloud vision (no-training Go lane).
       vision:
@@ -176,4 +179,4 @@ data:
         fallback_chain:
           - provider: litellm
             model: cheap-pool
-    _config_version: 60
+    _config_version: 61
