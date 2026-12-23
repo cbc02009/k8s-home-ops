@@ -10,9 +10,5 @@ resources:
   - ./postgres-ai.yaml
   - ./postgres-forgejo.yaml
   - ./postgres-immich.yaml
-  - ./postgres-pg19-test3.yaml
-  - ./postgres-vchord-test.yaml
   - ./postgres.yaml
   - ./prometheusrule.yaml
-  - ./postgres-immich-pg19-verify.yaml
-  - ./postgres-ai-pg19-verify.yaml
