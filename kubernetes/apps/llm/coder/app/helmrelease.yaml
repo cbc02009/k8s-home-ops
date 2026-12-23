@@ -53,8 +53,7 @@ spec:
         # Authentik OIDC is the only way in: disable built-in email/password login.
         - name: CODER_PASSWORD_ENABLE
           value: "false"
-        # uid 2000 (not the image's 1000) cannot write /home/coder/.cache - the documented
-        # non-root cache override; /tmp is 1777 in the image and writable by any uid.
+        # uid 2000 (image ships 1000) cannot write /home/coder/.cache; documented non-root cache override, /tmp is 1777
         - name: CODER_CACHE_DIRECTORY
           value: /tmp/coder
       replicaCount: 1
