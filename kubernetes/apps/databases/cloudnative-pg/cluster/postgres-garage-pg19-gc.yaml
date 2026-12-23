@@ -16,23 +16,15 @@ spec:
     spec:
       restartPolicy: Never
       containers:
-        - name: rclone
-          image: ghcr.io/rclone/rclone:1.69.1@sha256:7fe21a46326000f54b0321949d34a58d7503cac1cffcc4b4e284513cfb76f1de
+        - name: gc
+          image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
           env:
-            - name: RCLONE_CONFIG_POSTGRES_TYPE
-              value: s3
-            - name: RCLONE_CONFIG_POSTGRES_ENDPOINT
-              value: https://s3.cnas.dev
-            - name: RCLONE_CONFIG_POSTGRES_REGION
-              value: us-east-1
-            - name: RCLONE_CONFIG_POSTGRES_ADDRESSING_STYLE
-              value: Path
-            - name: RCLONE_CONFIG_POSTGRES_ACCESS_KEY_ID
+            - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
                   name: cloudnative-pg
                   key: garage-access-key-id
-            - name: RCLONE_CONFIG_POSTGRES_SECRET_ACCESS_KEY
+            - name: AWS_SECRET_ACCESS_KEY
               valueFrom:
                 secretKeyRef:
                   name: cloudnative-pg
@@ -40,26 +32,50 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              echo '--- before: target prefixes (throwaway serverNames) ---'
-              rclone size postgres:base/postgres-pg19-test3-pg19 || echo absent
-              rclone size postgres:wals/postgres-pg19-test3-pg19 || echo absent
-              rclone size postgres:base/postgres-vchord-test-pg19 || echo absent
-              rclone size postgres:wals/postgres-vchord-test-pg19 || echo absent
-              echo '--- before: production sanity (sizes must be non-zero) ---'
-              rclone size postgres:base/postgres-immich
-              rclone size postgres:wals/postgres
-              echo '--- deleting target prefixes only ---'
-              rclone delete postgres:base/postgres-pg19-test3-pg19 || echo absent
-              rclone delete postgres:wals/postgres-pg19-test3-pg19 || echo absent
-              rclone delete postgres:base/postgres-vchord-test-pg19 || echo absent
-              rclone delete postgres:wals/postgres-vchord-test-pg19 || echo absent
-              echo '--- after: target key counts (all must be 0) ---'
-              printf 'base/postgres-pg19-test3-pg19: '
-              rclone lsf postgres:base/postgres-pg19-test3-pg19 | wc -l
-              printf 'wals/postgres-pg19-test3-pg19: '
-              rclone lsf postgres:wals/postgres-pg19-test3-pg19 | wc -l
-              printf 'base/postgres-vchord-test-pg19: '
-              rclone lsf postgres:base/postgres-vchord-test-pg19 | wc -l
-              printf 'wals/postgres-vchord-test-pg19: '
-              rclone lsf postgres:wals/postgres-vchord-test-pg19 | wc -l
-              echo GC_DONE
+              apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq python3-boto3 >/dev/null 2>&1
+              python3 - <<'PY'
+              import sys, boto3
+              from botocore.config import Config
+              BUCKET = "postgres"
+              TARGETS = [
+                  "base/postgres-pg19-test3-pg19",
+                  "wals/postgres-pg19-test3-pg19",
+                  "base/postgres-vchord-test-pg19",
+                  "wals/postgres-vchord-test-pg19",
+              ]
+              SANITY = ["base/postgres-immich", "wals/postgres"]
+              s3 = boto3.client(
+                  "s3",
+                  endpoint_url="https://s3.cnas.dev",
+                  region_name="us-east-1",
+                  config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
+              )
+              def count(prefix):
+                  keys = [o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix).get("Contents", [])]
+                  return keys
+              def size(prefix):
+                  return sum(o["Size"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix).get("Contents", []))
+              print("--- before: target prefixes ---")
+              for p in TARGETS:
+                  print(p, len(count(p)), "keys")
+              print("--- before: production sanity (must be non-zero) ---")
+              for p in SANITY:
+                  n = len(count(p))
+                  if n == 0:
+                      sys.exit("FATAL: production prefix %s is empty - aborting" % p)
+                  print(p, n, "keys", size(p), "bytes")
+              print("--- deleting target prefixes only ---")
+              for p in TARGETS:
+                  resp = s3.list_objects_v2(Bucket=BUCKET, Prefix=p)
+                  keys = [o["Key"] for o in resp.get("Contents", [])]
+                  if keys:
+                      s3.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": k} for k in keys]})
+                  print(p, "deleted", len(keys), "keys")
+              print("--- after: target key counts (all must be 0) ---")
+              for p in TARGETS:
+                  n = len(count(p))
+                  print(p, n)
+                  if n != 0:
+                      sys.exit("FATAL: %s still has %d keys" % (p, n))
+              print("GC_DONE")
+              PY
