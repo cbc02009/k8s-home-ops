@@ -51,7 +51,7 @@ spec:
     additional:
       order: 2
       timeout: 600
-      max_parallel_requests: 1
+      max_parallel_requests: 2
       num_retries: 0
       disable_fallbacks: true
   info:
