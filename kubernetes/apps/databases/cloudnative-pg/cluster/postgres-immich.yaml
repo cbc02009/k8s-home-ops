@@ -18,9 +18,9 @@ spec:
     - enabled: true
       isWALArchiver: true
       name: barman-cloud.cloudnative-pg.io
-      parameters: &barmanParameters
+      parameters:
         barmanObjectName: garage
-        serverName: postgres-immich
+        serverName: postgres-immich-pg19
   postgresql:
     extensions:
       - name: vchord
@@ -89,7 +89,9 @@ spec:
         enabled: true
         isWALArchiver: true
         name: barman-cloud.cloudnative-pg.io
-        parameters: *barmanParameters
+        parameters:
+          barmanObjectName: garage
+          serverName: postgres-immich
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
