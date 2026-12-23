@@ -12,7 +12,7 @@ spec:
       app.kubernetes.io/name: virtualmcpserver
       app.kubernetes.io/instance: mcp-gateway-dev
   podMetricsEndpoints:
-    - port: "8080"
+    - port: metrics
       path: /metrics
       interval: 15s
 ---
@@ -29,6 +29,6 @@ spec:
       app.kubernetes.io/name: virtualmcpserver
       app.kubernetes.io/instance: mcp-gateway-ops
   podMetricsEndpoints:
-    - port: "8080"
+    - port: metrics
       path: /metrics
       interval: 15s
