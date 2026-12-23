@@ -6,19 +6,26 @@
 apiVersion: batch/v1
 kind: Job
 metadata:
-  name: postgres-garage-pg19-gc
+  name: postgres-garage-pg19-gc-boto3
 spec:
   backoffLimit: 0
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: postgres-garage-pg19-gc
+        app.kubernetes.io/name: postgres-garage-pg19-gc-boto3
     spec:
       restartPolicy: Never
       containers:
         - name: gc
-          image: ghcr.io/cloudnative-pg/postgresql:19.0-standard-trixie@sha256:3cf030e4f55fe5cc8f1ca8b8cd8ae0de8f6a3e532500a6d6e4c13131e99f559c
+          image: mirror.gcr.io/library/python:3.13-slim@sha256:8ecf205d1da0963036b80808e1d91b2a92c6eb305ecf9e663b5b4934e33d0f1f
+          securityContext:
+            runAsUser: 1000
+            runAsGroup: 1000
           env:
+            - name: HOME
+              value: /tmp
+            - name: PYTHONPATH
+              value: /tmp/pylibs
             - name: AWS_ACCESS_KEY_ID
               valueFrom:
                 secretKeyRef:
@@ -32,10 +39,12 @@ spec:
           command: ["/bin/sh", "-ec"]
           args:
             - |
-              apt-get update -qq >/dev/null 2>&1 && apt-get install -y -qq python3-boto3 >/dev/null 2>&1
+              python3 -m pip install --quiet --no-cache-dir --target /tmp/pylibs "boto3==1.45.8"
               python3 - <<'PY'
-              import sys, boto3
+              import sys
+              import boto3
               from botocore.config import Config
+
               BUCKET = "postgres"
               TARGETS = [
                   "base/postgres-pg19-test3-pg19",
@@ -44,38 +53,45 @@ spec:
                   "wals/postgres-vchord-test-pg19",
               ]
               SANITY = ["base/postgres-immich", "wals/postgres"]
+
               s3 = boto3.client(
                   "s3",
                   endpoint_url="https://s3.cnas.dev",
                   region_name="us-east-1",
                   config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
               )
-              def count(prefix):
-                  keys = [o["Key"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix).get("Contents", [])]
-                  return keys
-              def size(prefix):
-                  return sum(o["Size"] for o in s3.list_objects_v2(Bucket=BUCKET, Prefix=prefix).get("Contents", []))
+
+              def list_objects(prefix):
+                  out = []
+                  for page in s3.get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=prefix):
+                      out.extend(page.get("Contents", []))
+                  return out
+
               print("--- before: target prefixes ---")
               for p in TARGETS:
-                  print(p, len(count(p)), "keys")
+                  print(p, len(list_objects(p)), "keys")
+
               print("--- before: production sanity (must be non-zero) ---")
               for p in SANITY:
-                  n = len(count(p))
-                  if n == 0:
+                  objs = list_objects(p)
+                  if not objs:
                       sys.exit("FATAL: production prefix %s is empty - aborting" % p)
-                  print(p, n, "keys", size(p), "bytes")
+                  print(p, len(objs), "keys", sum(o["Size"] for o in objs), "bytes")
+
               print("--- deleting target prefixes only ---")
               for p in TARGETS:
-                  resp = s3.list_objects_v2(Bucket=BUCKET, Prefix=p)
-                  keys = [o["Key"] for o in resp.get("Contents", [])]
-                  if keys:
-                      s3.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": k} for k in keys]})
+                  keys = [o["Key"] for o in list_objects(p)]
+                  for i in range(0, len(keys), 1000):
+                      batch = keys[i:i + 1000]
+                      s3.delete_objects(Bucket=BUCKET, Delete={"Objects": [{"Key": k} for k in batch]})
                   print(p, "deleted", len(keys), "keys")
+
               print("--- after: target key counts (all must be 0) ---")
               for p in TARGETS:
-                  n = len(count(p))
+                  n = len(list_objects(p))
                   print(p, n)
                   if n != 0:
                       sys.exit("FATAL: %s still has %d keys" % (p, n))
+
               print("GC_DONE")
               PY
