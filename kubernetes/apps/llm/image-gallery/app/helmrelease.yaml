@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-gallery
-              tag: 0.2.0@sha256:94afddd7286abc064e760bf45bac193b7681b2e3ceca3e23c048a19b1712bfc7
+              tag: 0.2.1@sha256:4e6f088f6af3f5069414f2f757872eb6e1be7d3c33c782fc4735a7fec5fb51f1
             probes:
               readiness:
                 enabled: true
