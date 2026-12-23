@@ -1,0 +1,36 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1alpha1.json
+apiVersion: toolhive.stacklok.dev/v1alpha1
+kind: MCPServer
+metadata:
+  name: spoolman
+spec:
+  image: git.ctec.run/idea-forge/spoolman-mcp:0.1.0@sha256:e5c8f8f58524554c84178d6a804c7d103ff4cbca155f8a216cf9d3015edcce38
+  transport: stdio
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    - name: SPOOLMAN_URL
+      value: http://spoolman.default.svc.cluster.local:8000
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    spec:
+      containers:
+        - name: mcp
+          image: git.ctec.run/idea-forge/spoolman-mcp:0.1.0@sha256:e5c8f8f58524554c84178d6a804c7d103ff4cbca155f8a216cf9d3015edcce38
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  groupRef:
+    name: mcp-tools-ops
