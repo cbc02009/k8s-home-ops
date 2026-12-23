@@ -45,6 +45,26 @@ spec:
       frigate:
         annotations:
           reloader.stakater.com/auto: 'true'
+        # Frigate runs privileged as root (image ships no User); chown the config volume to the kopiur mover uid so hourly snapshots can read root-owned files.
+        initContainers:
+          fix-perms:
+            image:
+              repository: ghcr.io/blakeblackshear/frigate
+              tag: 0.18.4
+            command:
+              - chown
+              - -R
+              - "2000:2000"
+              - /config
+            securityContext:
+              runAsUser: 0
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                cpu: "1"
+                memory: 256Mi
         containers:
           app:
             image:
