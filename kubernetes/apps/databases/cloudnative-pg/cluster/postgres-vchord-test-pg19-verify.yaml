@@ -33,30 +33,38 @@ spec:
               psql -d postgres -At -c "SHOW shared_preload_libraries;"
               echo '--- vchord available version (image layer) ---'
               latest=$(psql -d postgres -At -c "SELECT default_version FROM pg_available_extensions WHERE extname = 'vchord';" || true)
-              echo "${latest:-<not listed by pg_available_extensions>}"
+              if [ -n "$latest" ]; then
+                echo "$latest"
+              else
+                echo '<not listed by pg_available_extensions>'
+              fi
               echo '--- databases ---'
               DBS=$(psql -d postgres -At -c "SELECT datname FROM pg_database WHERE datallowconn AND datistemplate = false ORDER BY 1;")
               echo "$DBS"
               echo '--- vchord extension before update ---'
               for db in $DBS; do
                 ver=$(psql -d "$db" -At -c "SELECT extversion FROM pg_extension WHERE extname = 'vchord';" || true)
-                echo "$db: ${ver:-not installed}"
+                if [ -n "$ver" ]; then
+                  echo "$db: $ver"
+                else
+                  echo "$db: not installed"
+                fi
               done
               echo '--- ALTER EXTENSION vchord UPDATE ---'
-              updated=0
+              updated=no
               for db in $DBS; do
                 ver=$(psql -d "$db" -At -c "SELECT extversion FROM pg_extension WHERE extname = 'vchord';" || true)
                 if [ -n "$ver" ]; then
                   echo "updating $db from $ver"
                   if psql -d "$db" -c "ALTER EXTENSION vchord UPDATE;"; then
-                    updated=$((updated + 1))
+                    updated=yes
                   else
                     echo "UPDATE FAILED in $db"
                     fail=1
                   fi
                 fi
               done
-              if [ "$updated" -eq 0 ]; then
+              if [ "$updated" = "no" ]; then
                 echo 'FATAL: vchord extension not found or not updated in any database'
                 fail=1
               fi
@@ -64,10 +72,14 @@ spec:
               for db in $DBS; do
                 ver=$(psql -d "$db" -At -c "SELECT extversion FROM pg_extension WHERE extname = 'vchord';" || true)
                 if [ -n "$ver" ]; then
-                  echo "$db: vchord $ver (layer default ${latest:-<unknown>})"
-                  if [ -n "$latest" ] && [ "$ver" != "$latest" ]; then
-                    echo "MISMATCH: $db vchord at $ver, expected $latest"
-                    fail=1
+                  if [ -n "$latest" ]; then
+                    echo "$db: vchord $ver (layer default $latest)"
+                    if [ "$ver" != "$latest" ]; then
+                      echo "MISMATCH: $db vchord at $ver, expected $latest"
+                      fail=1
+                    fi
+                  else
+                    echo "$db: vchord $ver (layer default unknown)"
                   fi
                   echo "== $db extension inventory =="
                   psql -d "$db" -At -c "SELECT extname || '=' || extversion FROM pg_extension ORDER BY 1;"
@@ -114,13 +126,10 @@ spec:
                   echo "$db: no non-array vector column found"
                   continue
                 fi
-                tbl=${target%%|*}
-                rest=${target#*|}
-                col=${rest%%|*}
-                rest=${rest#*|}
-                typoid=${rest%%|*}
-                typname=${rest#*|}
-                typbase=${typname%%(*}
+                tbl=$(echo "$target" | cut -d'|' -f1)
+                col=$(echo "$target" | cut -d'|' -f2)
+                typoid=$(echo "$target" | cut -d'|' -f3)
+                typname=$(echo "$target" | cut -d'|' -f4)
                 op=$(psql -d "$db" -At -c "SELECT oprname FROM pg_operator WHERE oprleft = $typoid AND oprright = $typoid AND oprkind = 'b' ORDER BY CASE WHEN oprname IN ('<=>', '<->', '<#>') THEN 0 ELSE 1 END, oprname LIMIT 1;")
                 if [ -z "$op" ]; then
                   echo "$db: no binary operator on vector type $typoid"
@@ -132,8 +141,8 @@ spec:
                   echo "$db $tbl.$col: table empty, skipping distance probe"
                   continue
                 fi
-                echo "$db $tbl.$col operator $op type $typbase"
-                if psql -d "$db" -c "SET enable_seqscan = off; EXPLAIN (COSTS OFF) SELECT \"$col\" FROM $tbl WHERE \"$col\" IS NOT NULL ORDER BY \"$col\" $op ('$sample')::$typbase LIMIT 5; SELECT count(*) FROM (SELECT \"$col\" FROM $tbl WHERE \"$col\" IS NOT NULL ORDER BY \"$col\" $op ('$sample')::$typbase LIMIT 5) s;"; then
+                echo "$db $tbl.$col operator $op type $typname"
+                if psql -d "$db" -c "SET enable_seqscan = off; EXPLAIN (COSTS OFF) SELECT \"$col\" FROM $tbl WHERE \"$col\" IS NOT NULL ORDER BY \"$col\" $op ('$sample')::$typname LIMIT 5; SELECT count(*) FROM (SELECT \"$col\" FROM $tbl WHERE \"$col\" IS NOT NULL ORDER BY \"$col\" $op ('$sample')::$typname LIMIT 5) s;"; then
                   echo "probe OK"
                 else
                   echo "PROBE FAILED in $db.$tbl.$col"
