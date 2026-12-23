@@ -20,8 +20,8 @@ spec:
     - name: LITELLM_ADMIN_READ_ONLY
       value: "true"
   secrets:
-    # The gateway master key carries the proxy_admin role; the connector re-checks the role on every call and redacts credentials from results. Reuses the existing litellm Secret - no new secret needed.
-    - name: litellm
+    # The gateway master key carries the proxy_admin role; the connector re-checks the role on every call and redacts credentials from results. Projected by the toolhive-litellm-admin ExternalSecret in this namespace - the litellm Secret stays in llm.
+    - name: toolhive-litellm-admin
       key: LITELLM_MASTER_KEY
       targetEnvName: LITELLM_API_KEY
   resources:
