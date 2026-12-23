@@ -24,6 +24,7 @@ resources:
   - ./mtg-mcp/ks.yaml
   - ./outline-mcp/ks.yaml
   - ./prometheus-mcp/ks.yaml
+  - ./spoolman-mcp/ks.yaml
   - ./talos-mcp/ks.yaml
   - ./toolhive/ks.yaml
   - ./toolhive-mcp/ks.yaml
