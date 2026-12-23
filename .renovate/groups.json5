@@ -114,6 +114,15 @@
       },
     },
     {
+      description: "llama.cpp Group",
+      groupName: "llama.cpp",
+      matchDatasources: ["docker"],
+      matchPackageNames: ["ghcr.io/ggml-org/llama.cpp"],
+      group: {
+        commitMessageTopic: "{{{groupName}}} group",
+      },
+    },
+    {
       description: "Recyclarr Group",
       groupName: "Recyclarr",
       matchDatasources: ["docker"],
