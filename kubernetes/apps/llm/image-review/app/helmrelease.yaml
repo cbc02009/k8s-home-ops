@@ -12,8 +12,8 @@ spec:
   values:
     defaultPodOptions:
       securityContext:
-        runAsUser: 101
-        runAsGroup: 101
+        runAsUser: 2000
+        runAsGroup: 2000
         seccompProfile: { type: RuntimeDefault }
     controllers:
       image-review:
