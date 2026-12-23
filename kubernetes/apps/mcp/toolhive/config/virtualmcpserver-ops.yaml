@@ -1,0 +1,38 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
+# Split gateway for the mcp-tools-ops group; tool optimizer is OFF on purpose: the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
+# docs: outline Homelab/home-ops-agent-docs/toolhive
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: VirtualMCPServer
+metadata:
+  name: mcp-gateway-ops
+spec:
+  groupRef:
+    name: mcp-tools-ops
+  config:
+    aggregation:
+      conflictResolution: prefix
+      conflictResolutionConfig:
+        prefixFormat: "{workload}_"
+  incomingAuth:
+    type: anonymous
+  outgoingAuth:
+    source: discovered
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    spec:
+      containers:
+        - name: vmcp
+          resources:
+            requests:
+              memory: 256Mi
+            limits:
+              # 14d peak 869Mi on ops gateway
+              memory: 1.25Gi
+  sessionStorage:
+    address: toolhive-config-dragonfly-db.mcp.svc.cluster.local:6379
+    db: 0
+    keyPrefix: "toolhive:vmcp-ops:"
+    provider: redis

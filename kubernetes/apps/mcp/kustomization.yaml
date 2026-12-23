@@ -1,0 +1,32 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: mcp
+components:
+  - ../../components/common
+resources:
+  - ./namespace.yaml
+  - ./arr-mcp/ks.yaml
+  - ./calculator-mcp/ks.yaml
+  - ./cloudflare-mcp/ks.yaml
+  - ./context7-mcp/ks.yaml
+  - ./flux-mcp/ks.yaml
+  - ./forgejo-mcp/ks.yaml
+  - ./github-mcp/ks.yaml
+  - ./grafana-mcp/ks.yaml
+  - ./kguardian/ks.yaml
+  - ./kubectl-mcp/ks.yaml
+  - ./kubectl-nas-mcp/ks.yaml
+  - ./kubesearch-mcp/ks.yaml
+  - ./litellm-admin-mcp/ks.yaml
+  - ./mikrotik-mcp/ks.yaml
+  - ./mtg-mcp/ks.yaml
+  - ./outline-mcp/ks.yaml
+  - ./prometheus-mcp/ks.yaml
+  - ./talos-mcp/ks.yaml
+  - ./toolhive/ks.yaml
+  - ./toolhive-mcp/ks.yaml
+  - ./truenas-mcp/ks.yaml
+  - ./unifi-network-mcp/ks.yaml
+  - ./victorialogs-mcp/ks.yaml

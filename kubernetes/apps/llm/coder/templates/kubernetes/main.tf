@@ -365,11 +365,11 @@ PY
         "servers": {
           "toolhive-ops": {
             "type": "remote",
-            "url": "http://vmcp-mcp-gateway-ops.llm.svc.cluster.local:4483/mcp"
+            "url": "http://vmcp-mcp-gateway-ops.mcp.svc.cluster.local:4483/mcp"
           },
           "toolhive-dev": {
             "type": "remote",
-            "url": "http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp"
+            "url": "http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp"
           }
         }
       }

@@ -1,0 +1,43 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/virtualmcpserver_v1beta1.json
+# Split gateway for the mcp-tools-dev group; tool optimizer is OFF on purpose: the flat {workload}_-prefixed tool list is what the Hermes tool index searches.
+# docs: outline Homelab/home-ops-agent-docs/toolhive
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: VirtualMCPServer
+metadata:
+  name: mcp-gateway-dev
+spec:
+  groupRef:
+    name: mcp-tools-dev
+  config:
+    aggregation:
+      conflictResolution: prefix
+      conflictResolutionConfig:
+        prefixFormat: "{workload}_"
+    operational:
+      failureHandling:
+        # One shared Outline identity health-checks at ~5 calls per check (~600 req/hour); the stock 30s interval holds easily inside Outline's /mcp IP bucket (1000/hr x RATE_LIMITER_MULTIPLIER=2).
+        healthCheckInterval: 30s
+        unhealthyThreshold: 3
+  incomingAuth:
+    type: anonymous
+  outgoingAuth:
+    source: discovered
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    spec:
+      containers:
+        - name: vmcp
+          resources:
+            requests:
+              memory: 256Mi
+            limits:
+              # Every client session injects the full 162-tool registry in-process and context7 health flaps force repeated full capability re-aggregations (peaks 265-268Mi vs ~35-90Mi steady); matches the ops gateway, right-sized for the same workload pattern.
+              memory: 512Mi
+  sessionStorage:
+    address: toolhive-config-dragonfly-db.mcp.svc.cluster.local:6379
+    db: 0
+    keyPrefix: "toolhive:vmcp-dev:"
+    provider: redis

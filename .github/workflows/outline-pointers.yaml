@@ -34,5 +34,5 @@ jobs:
 
       - name: Check pointers resolve
         env:
-          OUTLINE_MCP_URL: http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+          OUTLINE_MCP_URL: http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp
         run: python3 tools/check-outline-pointers.py

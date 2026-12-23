@@ -135,10 +135,10 @@ data:
     mcp_servers:
       # connect_timeout must exceed the gateways' cold tools/list: vMCP cold-connects each backend per session, and slow ones silently drop from the session catalog past the default discovery timeout.
       toolhive-ops:
-        url: http://vmcp-mcp-gateway-ops.llm.svc.cluster.local:4483/mcp
+        url: http://vmcp-mcp-gateway-ops.mcp.svc.cluster.local:4483/mcp
         connect_timeout: 90
       toolhive-dev:
-        url: http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+        url: http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp
         connect_timeout: 90
     auxiliary:
       # Always-on cheap cloud vision (no-training Go lane).
