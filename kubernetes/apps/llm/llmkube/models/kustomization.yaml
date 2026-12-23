@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - ./embed.yaml
   - ./imgtagger.yaml
+  - ./imgtagger-cpu.yaml
   - ./memini-rerank.yaml
   - ./nvidia-pool.yaml
