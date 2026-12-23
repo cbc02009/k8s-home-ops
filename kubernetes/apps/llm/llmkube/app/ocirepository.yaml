@@ -11,5 +11,5 @@ spec:
     operation: copy
   ref:
     # 0.11.0 introduces ModelPool swapPolicy reclaim-down (releases the GPU slot to zero on member idle) - the parking primitive behind the swarmui GPU split (../swarmui-backend); 0.10.17 only knows sticky|reclaim and would reject the pool manifest.
-    tag: 0.11.0
+    tag: 0.11.3
   url: oci://ghcr.io/home-operations/charts-mirror/llmkube
