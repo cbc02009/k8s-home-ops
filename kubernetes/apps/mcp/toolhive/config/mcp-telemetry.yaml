@@ -4,7 +4,7 @@ apiVersion: toolhive.stacklok.dev/v1alpha1
 kind: MCPTelemetryConfig
 metadata:
   name: prometheus
-  namespace: llm
+  namespace: mcp
 spec:
   prometheus:
     enabled: true

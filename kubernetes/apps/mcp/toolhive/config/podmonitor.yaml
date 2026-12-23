@@ -11,9 +11,6 @@ spec:
     matchLabels:
       app.kubernetes.io/name: virtualmcpserver
       app.kubernetes.io/instance: mcp-gateway-dev
-  namespaceSelector:
-    matchNames:
-      - llm
   podMetricsEndpoints:
     - port: "8080"
       path: /metrics
@@ -31,9 +28,6 @@ spec:
     matchLabels:
       app.kubernetes.io/name: virtualmcpserver
       app.kubernetes.io/instance: mcp-gateway-ops
-  namespaceSelector:
-    matchNames:
-      - llm
   podMetricsEndpoints:
     - port: "8080"
       path: /metrics

@@ -2,7 +2,7 @@ apiVersion: toolhive.stacklok.dev/v1beta1
 kind: MCPServer
 metadata:
   name: grafana
-  namespace: llm
+  namespace: mcp
 spec:
   image: docker.io/grafana/mcp-grafana:2.10.0
   transport: streamable-http

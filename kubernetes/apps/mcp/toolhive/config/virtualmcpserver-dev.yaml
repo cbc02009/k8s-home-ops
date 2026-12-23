@@ -37,7 +37,7 @@ spec:
               # Every client session injects the full 162-tool registry in-process and context7 health flaps force repeated full capability re-aggregations (peaks 265-268Mi vs ~35-90Mi steady); matches the ops gateway, right-sized for the same workload pattern.
               memory: 512Mi
   sessionStorage:
-    address: toolhive-config-dragonfly-db.llm.svc.cluster.local:6379
+    address: toolhive-config-dragonfly-db.mcp.svc.cluster.local:6379
     db: 0
     keyPrefix: "toolhive:vmcp-dev:"
     provider: redis

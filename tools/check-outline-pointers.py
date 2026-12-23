@@ -12,7 +12,7 @@ Usage:
     python3 tools/check-outline-pointers.py FILE ...   # scan specific files
 
 Environment:
-    OUTLINE_MCP_URL   default http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp
+    OUTLINE_MCP_URL   default http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp
 
 The first path segment names an Outline collection; the remaining segments walk
 that collection's document tree by exact title. No credential lives in CI: the
@@ -37,7 +37,7 @@ import sys
 import urllib.error
 import urllib.request
 
-DEFAULT_URL = "http://vmcp-mcp-gateway-dev.llm.svc.cluster.local:4483/mcp"
+DEFAULT_URL = "http://vmcp-mcp-gateway-dev.mcp.svc.cluster.local:4483/mcp"
 DEFAULT_ROOTS = ("kubernetes", "talos", "terraform", "bootstrap", "docker")
 SCAN_SUFFIXES = {".yaml", ".yml", ".md", ".j2"}
 SKIP_DIRS = {".git", "node_modules", ".terraform", ".venv", "__pycache__", ".archive"}

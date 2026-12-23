@@ -9,6 +9,9 @@ spec:
     - ../../../../components/kopiur
   dependsOn:
     - name: litellm
+    # gate the hermes roll until the gateways exist in mcp so the new URLs resolve
+    - name: toolhive-config
+      namespace: mcp
   interval: 1h
   path: ./kubernetes/apps/llm/hermes/app
   postBuild:

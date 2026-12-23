@@ -6,6 +6,7 @@ metadata:
   name: toolhive
 spec:
   proxyRef: litellm
+  proxyNamespace: llm
   keyAlias: ToolHive
   secretName: litellm-key-toolhive
   secretKey: api-key
