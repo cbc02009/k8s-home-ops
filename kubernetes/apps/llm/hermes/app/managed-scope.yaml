@@ -51,7 +51,15 @@ data:
       search_backend: keenable
       extract_backend: keenable
     agent:
+      clarify_timeout: 600
       disabled_toolsets:
         - browser
         # pixel rule: imgtagger-pool is the only image viewer; no agent/cloud vision
         - vision
+    tool_loop_guardrails:
+      warn_after:
+        exact_failure: 1
+        idempotent_no_progress: 1
+      hard_stop_after:
+        exact_failure: 3
+        idempotent_no_progress: 3
