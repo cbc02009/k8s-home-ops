@@ -35,7 +35,7 @@ spec:
             image:
               repository: git.ctec.run/idea-forge/gpu-arbiter
               # Baked by idea-forge/container-images; bump = the VERSION ref there.
-              tag: 0.1.0@sha256:d9e9a0d0e965f9f46a19652dec697764ed8bea48200441968f31c731ead3c907
+              tag: 0.1.1@sha256:8ec14bea3b28139a7e88f85cc302f169d8df93915a1fdbb00332654981516ba6
             # Writes imgtagger's pool state and owns the gpu-slot Lease.
             env:
               TZ: "America/New_York"
