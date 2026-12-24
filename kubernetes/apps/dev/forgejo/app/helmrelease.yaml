@@ -42,7 +42,7 @@ spec:
             nameOverride: *app
             image:
               repository: codeberg.org/forgejo/forgejo
-              tag: 17.0.4-rootless
+              tag: 17.0.5-rootless
             env:
               TZ: ${CONFIG_TZ}
               UMASK: "002"
