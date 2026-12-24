@@ -5,7 +5,7 @@ terraform {
   required_providers {
     routeros = {
       source  = "registry.terraform.io/ebogdum/routeros"
-      version = "~> 4.0"
+      version = "~> 5.0"
     }
   }
 }
