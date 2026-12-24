@@ -1,0 +1,70 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/helm.toolkit.fluxcd.io/helmrelease_v2.json
+# Prometheus cannot read VictoriaLogs, so gateway log alerts evaluate in vmalert.
+# docs: outline Homelab/home-ops-agent-docs/observability
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: vmalert
+spec:
+  chartRef:
+    kind: OCIRepository
+    name: vmalert
+  interval: 1h
+  values:
+    server:
+      image:
+        registry: quay.io
+        repository: victoriametrics/vmalert
+        tag: v1.159.0@sha256:def50f99c54475118ef0d03f0f06e0675fed67a90e7eb5bcf9ead2f12a0c795c
+      datasource:
+        url: http://victoria-logs.observability.svc.cluster.local:9428
+      notifier:
+        url: http://alertmanager-operated.observability.svc.cluster.local:9093
+      extraArgs:
+        rule:
+          - /config/alert-rules.yaml
+        rule.defaultRuleType: vlogs
+      resources:
+        requests:
+          cpu: 10m
+          memory: 64Mi
+        limits:
+          memory: 256Mi
+      config:
+        alerts:
+          groups:
+            - name: hermes-gateway
+              type: vlogs
+              interval: 1m
+              rules:
+                - alert: HermesGatewayRespawnStorm
+                  expr: '{kubernetes.pod_name=~"hermes-.*"} | filter _msg:"Hermes Gateway Starting" | stats count() as starts | filter starts:>2'
+                  for: 1m
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: hermes gateway restarting repeatedly (>=3 starts in one minute for 1m)
+                    description: >-
+                      the multiplexed gateway process is being replaced in a loop, so every
+                      profile's bot is silent. Check /opt/data/logs/gateway.log and the s6
+                      slots under /run/hermes-service/ - a profile slot started with
+                      `gateway run --replace` kills the host gateway.
+                - alert: HermesGatewayStandaloneTakeover
+                  expr: '{kubernetes.pod_name=~"hermes-.*"} _time:10m | filter _msg:"is STANDALONE" | stats count() as takeovers | filter takeovers:>0'
+                  labels:
+                    severity: critical
+                  annotations:
+                    summary: a hermes profile started its own gateway (standalone takeover)
+                    description: >-
+                      a per-profile gateway came up in standalone mode, which replaces the
+                      host multiplexer and silences every other profile.
+                - alert: HermesGatewayUncleanExit
+                  expr: '{kubernetes.pod_name=~"hermes-.*"} _time:10m | filter _msg:"exited UNCLEANLY" | stats count() as exits | filter exits:>0'
+                  labels:
+                    severity: warning
+                  annotations:
+                    summary: hermes gateway exited without a clean shutdown
+                    description: >-
+                      the gateway died without running its shutdown path (SIGKILL/OOM-class
+                      death); check gateway-shutdown-diag.log in /opt/data/logs.
