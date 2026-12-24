@@ -9,6 +9,9 @@ metadata:
 spec:
   groupRef:
     name: mcp-tools-ops
+  telemetryConfigRef:
+    name: prometheus
+    serviceName: mcp-gateway-ops
   config:
     aggregation:
       conflictResolution: prefix
@@ -25,6 +28,9 @@ spec:
     spec:
       containers:
         - name: vmcp
+          ports:
+            - containerPort: 9464
+              name: metrics
           resources:
             requests:
               memory: 256Mi
