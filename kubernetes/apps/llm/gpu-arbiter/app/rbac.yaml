@@ -5,8 +5,7 @@ metadata:
   name: gpu-arbiter
 automountServiceAccountToken: true
 ---
-# Shadow phase is read-only by design: isvc, worker pods, worker deployment and the
-# gpu-slot Lease. The write verbs arrive with the cutover plan.
+# Read-only shadow: write verbs (scale patch, lease writes) arrive with the cutover plan.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
