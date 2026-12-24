@@ -5,20 +5,24 @@ metadata:
   name: gpu-arbiter
 automountServiceAccountToken: true
 ---
-# Read-only shadow: write verbs (scale patch, lease writes) arrive with the cutover plan.
+# Single writer of imgtagger's pool state, and keeper of the gpu-slot Lease.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
-  name: gpu-arbiter-observer
+  name: gpu-arbiter-gate
 rules:
   - apiGroups: ["inference.llmkube.dev"]
     resources: ["inferenceservices"]
     resourceNames: ["imgtagger"]
-    verbs: ["get"]
+    verbs: ["get", "patch"]
+  - apiGroups: ["inference.llmkube.dev"]
+    resources: ["inferenceservices/scale"]
+    resourceNames: ["imgtagger"]
+    verbs: ["get", "update"]
   - apiGroups: ["coordination.k8s.io"]
     resources: ["leases"]
     resourceNames: ["gpu-slot"]
-    verbs: ["get"]
+    verbs: ["get", "create", "update"]
   - apiGroups: [""]
     resources: ["pods"]
     verbs: ["get", "list"]
@@ -30,11 +34,11 @@ rules:
 apiVersion: rbac.authorization.k8s.io/v1
 kind: RoleBinding
 metadata:
-  name: gpu-arbiter-observer
+  name: gpu-arbiter-gate
 roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
-  name: gpu-arbiter-observer
+  name: gpu-arbiter-gate
 subjects:
   - kind: ServiceAccount
     name: gpu-arbiter
