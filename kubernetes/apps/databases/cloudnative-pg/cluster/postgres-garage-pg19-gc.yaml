@@ -17,7 +17,7 @@ spec:
       restartPolicy: Never
       containers:
         - name: rclone
-          image: ghcr.io/rclone/rclone:1.69.1@sha256:7fe21a46326000f54b0321949d34a58d7503cac1cffcc4b4e284513cfb76f1de
+          image: ghcr.io/rclone/rclone:1.76.1@sha256:4210019c0fae52884a114ea46cff9430ebe50adab4a093a10ee95941e7203417
           env:
             - name: RCLONE_CONFIG_POSTGRES_TYPE
               value: s3
