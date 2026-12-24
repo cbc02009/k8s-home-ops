@@ -5,7 +5,7 @@ metadata:
   name: prompt2tags
 automountServiceAccountToken: true
 ---
-# Read-only on purpose: waking and parking imgtagger belongs to the gpu-gate serviceAccount below.
+# Read-only on purpose: waking and parking imgtagger belongs to the gpu-arbiter serviceAccount.
 apiVersion: rbac.authorization.k8s.io/v1
 kind: Role
 metadata:
@@ -30,45 +30,4 @@ roleRef:
 subjects:
   - kind: ServiceAccount
     name: prompt2tags
-    namespace: llm
----
-apiVersion: v1
-kind: ServiceAccount
-metadata:
-  name: gpu-gate
-automountServiceAccountToken: true
----
-# The only writer of imgtagger's scale subresource, and keeper of the imgtagger-gpu Lease.
-apiVersion: rbac.authorization.k8s.io/v1
-kind: Role
-metadata:
-  name: imgtagger-gate
-rules:
-  - apiGroups: ["inference.llmkube.dev"]
-    resources: ["inferenceservices"]
-    resourceNames: ["imgtagger"]
-    verbs: ["get"]
-  - apiGroups: ["inference.llmkube.dev"]
-    resources: ["inferenceservices/scale"]
-    resourceNames: ["imgtagger"]
-    verbs: ["get", "update", "patch"]
-  - apiGroups: ["coordination.k8s.io"]
-    resources: ["leases"]
-    resourceNames: ["imgtagger-gpu"]
-    verbs: ["get", "create", "update"]
-  - apiGroups: [""]
-    resources: ["pods"]
-    verbs: ["get", "list"]
----
-apiVersion: rbac.authorization.k8s.io/v1
-kind: RoleBinding
-metadata:
-  name: gpu-gate-imgtagger-gate
-roleRef:
-  apiGroup: rbac.authorization.k8s.io
-  kind: Role
-  name: imgtagger-gate
-subjects:
-  - kind: ServiceAccount
-    name: gpu-gate
     namespace: llm

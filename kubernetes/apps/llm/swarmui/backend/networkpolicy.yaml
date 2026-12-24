@@ -1,5 +1,5 @@
 ---
-# Render-worker ingress is limited to the central dispatch and the gpu-gate probe: the worker runs SwarmUI with auth disabled, so any other client renders as the implicit local user with no account attribution.
+# Render-worker ingress is limited to the central dispatch and the gpu-arbiter probe: the worker runs SwarmUI with auth disabled, so any other client renders as the implicit local user with no account attribution.
 # docs: outline Homelab/k8s-home-ops/Apps/SwarmUI
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -23,9 +23,9 @@ spec:
               app.kubernetes.io/name: swarmui
         - podSelector:
             matchLabels:
-              app.kubernetes.io/controller: gpu-gate
-              app.kubernetes.io/instance: prompt2tags
-              app.kubernetes.io/name: prompt2tags
+              app.kubernetes.io/controller: gpu-arbiter
+              app.kubernetes.io/instance: gpu-arbiter
+              app.kubernetes.io/name: gpu-arbiter
       ports:
         - port: 7801
           protocol: TCP

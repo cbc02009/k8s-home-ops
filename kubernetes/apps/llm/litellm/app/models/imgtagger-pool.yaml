@@ -14,7 +14,7 @@ spec:
   proxyRef: litellm
   params:
     model: openai/imgtagger
-    apiBase: http://gpu-gate.llm.svc.cluster.local:8770/v1
+    apiBase: http://gpu-arbiter.llm.svc.cluster.local:8770/v1
     apiKey: sk-llmkube-noauth
     additional:
       order: 1
