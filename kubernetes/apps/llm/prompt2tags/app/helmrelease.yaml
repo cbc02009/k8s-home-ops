@@ -35,11 +35,11 @@ spec:
               repository: git.ctec.run/idea-forge/prompt2tags
               # Baked by idea-forge/container-images; bump = the VERSION ref there.
               tag: 2.13.1@sha256:d00cc606c3444f3d2de0ed1eca049f1ff1327e7349af379da9378bd7619ba5b0
-            # history.jsonl -> kopiur PVC at /data (P2T_HISTORY); wakes go through the gpu-gate Deployment below.
+            # history.jsonl -> kopiur PVC at /data (P2T_HISTORY); wakes go through the gpu-arbiter.
             env:
               TZ: "America/New_York"
               P2T_HISTORY: /data/history.jsonl
-              P2T_GPU_GATE_URL: http://gpu-gate.llm.svc.cluster.local:8770
+              P2T_GPU_GATE_URL: http://gpu-arbiter.llm.svc.cluster.local:8770
             envFrom:
               - secretRef:
                   name: *app
@@ -78,66 +78,12 @@ spec:
                 drop:
                   - ALL
 
-      # The one door onto the shared dGPU: refuses to wake imgtagger while SwarmUI is generating.
-      gpu-gate:
-        annotations:
-          reloader.stakater.com/auto: 'true'
-        serviceAccount:
-          name: gpu-gate
-
-        containers:
-          app:
-            nameOverride: gpu-gate
-            command: ["python", "-u", "-m", "p2t.gate", "--host", "0.0.0.0"]
-            ports:
-              - name: http
-                containerPort: 8770
-            image:
-              repository: git.ctec.run/idea-forge/prompt2tags
-              tag: 2.13.1@sha256:d00cc606c3444f3d2de0ed1eca049f1ff1327e7349af379da9378bd7619ba5b0
-            env:
-              TZ: "America/New_York"
-            probes:
-              liveness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /health
-                    port: http
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-              readiness:
-                enabled: true
-                custom: true
-                spec:
-                  httpGet:
-                    path: /health
-                    port: http
-                  initialDelaySeconds: 5
-                  periodSeconds: 10
-            resources:
-              requests:
-                cpu: 10m
-                memory: 32Mi
-              limits:
-                memory: 128Mi
-            securityContext:
-              runAsNonRoot: true
-              runAsUser: 2000
-              runAsGroup: 2000
-              allowPrivilegeEscalation: false
-              readOnlyRootFilesystem: true
-              capabilities:
-                drop:
-                  - ALL
-
-    # Both serviceAccounts come from rbac.yaml (kustomize-owned).
+    # The serviceAccount comes from rbac.yaml (kustomize-owned).
     global:
       createDefaultServiceAccount: false
 
     defaultPodOptions:
-      # app-template defaults this off at pod level; both pods need the token (repo precedent: alert-triage).
+      # app-template defaults this off at pod level; the pod needs the token (repo precedent: alert-triage).
       automountServiceAccountToken: true
       securityContext:
         fsGroup: 2000
@@ -149,12 +95,6 @@ spec:
         ports:
           http:
             port: 8765
-      gate:
-        controller: gpu-gate
-        forceRename: gpu-gate
-        ports:
-          http:
-            port: 8770
 
     route:
       app:
