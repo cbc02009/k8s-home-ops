@@ -36,7 +36,7 @@ spec:
       memory: 2Gi
   storage:
     size: 20Gi
-    storageClass: openebs-hostpath
+    storageClass: rawfile-localpv
   superuserSecret:
     name: cloudnative-pg
   # TLS from cert-manager (see ./pg-certificates.yaml); client auth stays on the scram-sha-256 default rule until apps migrate to client certs.
