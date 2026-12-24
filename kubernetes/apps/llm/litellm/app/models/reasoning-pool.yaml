@@ -106,7 +106,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 4 (w1, mp1): glm-5.3 NON-flash for the hardest tier, last before the global chain; fp4-quantized cheapest endpoint, cache-read ~= input - hard low-reuse turns, not bulk.
+# Order 4 (w1, mp1): glm-5.3 NON-flash for the hardest tier; fp4-quantized cheapest endpoint, cache-read ~= input - hard low-reuse turns, not bulk.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -141,7 +141,7 @@ spec:
       cache_read_input_token_cost: 6.89e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w1): qwen4-max - zdr premium for the hardest reasoning turns; 4.0x burn, 262k output.
+# Order 5 (w1): qwen4-max - zdr premium for the hardest reasoning turns; 4.0x burn, last stop behind every cash rail.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -153,7 +153,7 @@ spec:
     model: opencode_go/qwen4-max
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      order: 2
+      order: 5
       weight: 1
       max_parallel_requests: 1
   info:
@@ -169,7 +169,7 @@ spec:
       cache_read_input_token_cost: 7.5e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1): kimi-k3 - zdr flagship for max-effort asks; 4.0x burn, rationed by weight behind the cheaper rungs.
+# Order 5 (w1): kimi-k3 - zdr flagship for max-effort asks; 4.0x burn, reachable only once the cash rails are dry.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -181,7 +181,7 @@ spec:
     model: opencode_go/kimi-k3
     apiKey: "os.environ/OPENCODE_GO_API_KEY"
     additional:
-      order: 3
+      order: 5
       weight: 1
       max_parallel_requests: 1
   info:
@@ -195,3 +195,37 @@ spec:
       input_cost_per_token: 3e-06
       output_cost_per_token: 1.5e-05
       cache_read_input_token_cost: 3e-07
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 3 (w1, mp2): deepseek-flash DIRECT - the cash stop a dry prepaid plan reaches before the 4.0x Go rungs; keeps DEFAULT thinking because overflow wants the reasoning.
+# $4 of the $30/mo deepseek cash ceiling - order 3, sized so a dry prepaid plan lands on cash before the 4.0x Go rungs. Trains per DeepSeek's policy (deepseek-pool.yaml).
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: reasoning-pool-deepseek-paygo-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: reasoning-pool
+  proxyRef: litellm
+  params:
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
+    additional:
+      order: 3
+      weight: 1
+      max_parallel_requests: 2
+      max_budget: 4
+      budget_duration: "30d"
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 131072
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-09
