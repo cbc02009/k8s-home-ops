@@ -91,7 +91,7 @@ spec:
         name: barman-cloud.cloudnative-pg.io
         parameters:
           barmanObjectName: garage
-          serverName: postgres-ai
+          serverName: postgres-ai-pg19
 ---
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
