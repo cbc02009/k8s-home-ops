@@ -21,8 +21,7 @@ from pathlib import Path
 import httpx
 from pyskylight import SkylightClient
 
-# Formats the Skylight upload endpoint accepts; anything else in the source
-# album (RAW, video) is skipped rather than sent and rejected.
+# Skylight accepts only these; RAW/video in the album are skipped rather than sent and rejected.
 UPLOAD_EXTS = {".jpg", ".jpeg", ".png", ".gif", ".heic", ".heif", ".webp"}
 
 def log(msg: str) -> None:
@@ -198,8 +197,7 @@ def main() -> int:
         frame_id = SKYLIGHT_FRAME_ID
         target_album = skylight_album_id(sky, frame_id)
 
-        # The feed is newest-first, so a before/after diff identifies our uploads
-        # without depending on the upload call's (unverified) response shape.
+        # Feed is newest-first: a before/after diff finds our uploads without trusting the upload response.
         seen_before = set(feed_message_ids(sky, frame_id))
         for path in files:
             sky.upload_photo(frame_id, str(path))
