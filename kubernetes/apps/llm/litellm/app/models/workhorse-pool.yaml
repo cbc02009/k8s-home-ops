@@ -93,7 +93,7 @@ spec:
       cache_read_input_token_cost: 4.2e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 2 (w4): gpt-6-luna - the fast paid rung (4.0x burn); overflow when the order-1 rungs cool. $2 of the $10/wk Go 4x ceiling.
+# Order 2 (w4): gpt-6-luna - the fast paid rung (4.0x burn); overflow when the order-1 rungs cool. $2 of the $14/wk Go 4x ceiling.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
