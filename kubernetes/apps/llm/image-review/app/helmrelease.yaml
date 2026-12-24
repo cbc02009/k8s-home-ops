@@ -23,7 +23,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-review
-              tag: 0.2.0@sha256:4ddf2520275cad49356ffc8467892aa80e6ad526a591f69c480f0440bedd3259
+              tag: 0.3.0@sha256:fce477ec31af295abdb350566bad542ce0998d97897e65f0f4564fae6151e3ac
             probes:
               readiness:
                 enabled: true
