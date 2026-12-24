@@ -1,0 +1,92 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/bjw-s-labs/helm-charts/main/charts/other/app-template/schemas/helmrelease-helm-v2.schema.json
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: &app gpu-arbiter
+spec:
+  interval: 30m
+  chartRef:
+    kind: OCIRepository
+    name: *app
+  install:
+    remediation:
+      retries: -1
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+
+    controllers:
+      gpu-arbiter:
+        annotations:
+          reloader.stakater.com/auto: 'true'
+        serviceAccount:
+          name: gpu-arbiter
+
+        containers:
+          app:
+            nameOverride: *app
+            command: ["python", "-u", "-m", "gpu_arbiter", "--host", "0.0.0.0"]
+            ports:
+              - name: http
+                containerPort: 8770
+            image:
+              repository: git.ctec.run/idea-forge/gpu-arbiter
+              # Baked by idea-forge/container-images; bump = the VERSION ref there.
+              tag: 0.1.0@sha256:d9e9a0d0e965f9f46a19652dec697764ed8bea48200441968f31c731ead3c907
+            # Shadow phase: observe-only, zero cluster writes; write verbs come with cutover.
+            env:
+              TZ: "America/New_York"
+              GPU_ARBITER_OBSERVE_ONLY: "true"
+            probes:
+              liveness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+              readiness:
+                enabled: true
+                custom: true
+                spec:
+                  httpGet:
+                    path: /health
+                    port: http
+                  initialDelaySeconds: 5
+                  periodSeconds: 10
+            resources:
+              requests:
+                cpu: 10m
+                memory: 32Mi
+              limits:
+                memory: 128Mi
+            securityContext:
+              runAsNonRoot: true
+              runAsUser: 568
+              runAsGroup: 568
+              allowPrivilegeEscalation: false
+              readOnlyRootFilesystem: true
+              capabilities:
+                drop:
+                  - ALL
+
+    # The ServiceAccount comes from rbac.yaml (kustomize-owned).
+    global:
+      createDefaultServiceAccount: false
+
+    defaultPodOptions:
+      # The pod reads the Lease and cluster objects through the API.
+      automountServiceAccountToken: true
+
+    service:
+      app:
+        controller: gpu-arbiter
+        forceRename: gpu-arbiter
+        ports:
+          http:
+            port: 8770
