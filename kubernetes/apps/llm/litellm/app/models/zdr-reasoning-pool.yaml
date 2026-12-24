@@ -1,10 +1,11 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Strict-zdr REASONING tier (zdr-auto): mimo-v2.6-pro (order 1, best measured catalog agentic score) -> qwen4-max (order 2) -> kimi-k3 (order 3), all zdr=true at 4.0x burn - the 4x ids are rationed by order so a diagnosis burst cannot pin a whole allowance bucket. DATA POLICY: the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
+# Strict-zdr REASONING tier (zdr-auto): mimo-v2.6-pro (order 1, best measured catalog agentic score) -> qwen4-max (order 2) -> kimi-k3 (order 3), all zdr=true at 4.0x burn - each rung carries a share of the $10/wk Go 4x ceiling, since order rationing alone cannot bound a burst once the cheaper rails are dry. DATA POLICY: the chain terminates on zdr-batch-pool - fail closed, never onto a training-terms pool.
 # TEMP hold until the Jan 17 reset: tier re-pointed away (restore: revert #6593).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# $3 of the $10/wk Go 4x ceiling - largest zdr share, sized above measured draw so the cap only bites a burst.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -19,6 +20,8 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      max_budget: 3
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1048576
@@ -33,6 +36,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# $1 of the $10/wk Go 4x ceiling - reachable only behind the order-1 rung, so the share is a backstop.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -47,6 +51,8 @@ spec:
       order: 2
       weight: 1
       max_parallel_requests: 1
+      max_budget: 1
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1000000
@@ -61,6 +67,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# $1 of the $10/wk Go 4x ceiling - last rung of the zdr ladder, same backstop role.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -75,6 +82,8 @@ spec:
       order: 3
       weight: 1
       max_parallel_requests: 1
+      max_budget: 1
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1048576
