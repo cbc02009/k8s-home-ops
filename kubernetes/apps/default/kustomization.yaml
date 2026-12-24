@@ -12,6 +12,7 @@ resources:
   - ./atuin/ks.yaml
   - ./grimmory/ks.yaml
   - ./immich/ks.yaml
+  - ./immich-skylight/ks.yaml
   - ./it-tools/ks.yaml
   # - ./jellyfin/ks.yaml
   - ./karakeep/ks.yaml
