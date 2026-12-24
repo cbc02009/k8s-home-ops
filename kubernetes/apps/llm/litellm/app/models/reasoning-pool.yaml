@@ -142,6 +142,7 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 5 (w1): qwen4-max - zdr premium for the hardest reasoning turns; 4.0x burn, last stop behind every cash rail.
+# $3 of the $14/wk Go 4x ceiling - 4.0x is a markup buy that must not become the lane primary when the prepaid rails dry.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -156,6 +157,8 @@ spec:
       order: 5
       weight: 1
       max_parallel_requests: 1
+      max_budget: 3
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1000000
@@ -170,6 +173,7 @@ spec:
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
 # Order 5 (w1): kimi-k3 - zdr flagship for max-effort asks; 4.0x burn, reachable only once the cash rails are dry.
+# $2 of the $14/wk Go 4x ceiling - a tripped budget drops this rung to the level below for the rest of its rolling week.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -184,6 +188,8 @@ spec:
       order: 5
       weight: 1
       max_parallel_requests: 1
+      max_budget: 2
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1048576
