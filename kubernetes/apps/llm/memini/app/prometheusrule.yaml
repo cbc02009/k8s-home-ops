@@ -10,11 +10,22 @@ spec:
       rules:
         - alert: MeminiRecallDegraded
           expr: |-
-            sum(increase(memini_recall_degraded_total[30m])) > 0
+            sum(increase(memini_recall_degraded_total{reason!="embed_timeout"}[30m])) > 0
           annotations:
             summary: >-
-              Memini recall degraded — rerank or embed unavailable, results are falling back
-              to unranked order
+              Memini recall embed is failing — recalls are falling back to keyword-only
+              results
+          labels:
+            severity: warning
+        # An isolated embed timeout is normal tail latency behind a long write embed; a stalled embed backend produces them by the dozen.
+        - alert: MeminiRecallDegradedTail
+          expr: |-
+            sum(increase(memini_recall_degraded_total{reason="embed_timeout"}[30m])) > 5
+          for: 15m
+          annotations:
+            summary: >-
+              Memini lost {{ $value | printf "%.0f" }} recalls to embed timeouts in 30m —
+              the embed backend is not keeping up
           labels:
             severity: warning
         # memini_embed_errors_total counts benign caller-side cancels too (~1/h, so an error-count alert latches per event); the real signal is the repair queue - vectorless rows piling up faster than backfill drains means the embed backend is down. Recall impact has its own alert (MeminiRecallDegraded).
