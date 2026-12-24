@@ -5,7 +5,7 @@ kind: MCPServer
 metadata:
   name: github
 spec:
-  image: ghcr.io/github/github-mcp-server:v2.4.1
+  image: ghcr.io/github/github-mcp-server:v2.4.2
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
