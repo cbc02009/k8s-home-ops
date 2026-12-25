@@ -1,0 +1,40 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: moonraker
+spec:
+  image: ghcr.io/lexfrei/mcp-raker:0.2.0@sha256:cdfbb9b4ead2b3f8a253eb55c1996a69cfdbc17088cc111b7d265d8b71f7090e
+  transport: stdio
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    - name: MOONRAKER_URL
+      value: http://u1.ctec.internal:7125
+    - name: HOME
+      value: /tmp
+    - name: MOONRAKER_TOKEN_FILE
+      value: ""
+    - name: MOONRAKER_ENABLE_ADMIN
+      value: "false"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+  podTemplateSpec:
+    spec:
+      automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: mcp
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+  groupRef:
+    name: mcp-tools-ops
