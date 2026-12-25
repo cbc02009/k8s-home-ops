@@ -25,9 +25,12 @@ spec:
     # web front wedges as a process while :7125 stays healthy.
     - name: MOONRAKER_URL
       value: http://u1.ctec.internal:7125
-    # The operator hardens the container with readOnlyRootFilesystem and
-    # runAsUser 1000; HOME points at the writable emptyDir for the session
-    # token cache path (~/.mcp-raker/token.json) the server may otherwise touch.
+    # No creds are configured (U1 Moonraker is unauthenticated on the LAN), so
+    # the token cache path is never touched; HOME still points at the writable
+    # emptyDir so the operator's runAsUser 1000 + readOnlyRootFilesystem
+    # hardening doesn't break anything that resolves under $HOME.
+    - name: MOONRAKER_TOKEN_FILE
+      value: ""
     - name: HOME
       value: /tmp
     # The U1's Moonraker is unauthenticated on the LAN, so no API key is wired.
