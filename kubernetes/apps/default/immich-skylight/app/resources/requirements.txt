@@ -1,0 +1,6 @@
+# Pinned at the commit whose source this sync script was written against.
+# pyskylight is Alpha and its photo/album endpoints are unreleased on PyPI;
+# the commit sha IS the pin (the package is not version-tagged for this surface).
+pyskylight @ https://github.com/joshuaswarren/pyskylight/archive/e589baaa2792e95d9dee998c584ea341ec0a05ce.tar.gz
+httpx==0.29.0
+typer==0.29.5
