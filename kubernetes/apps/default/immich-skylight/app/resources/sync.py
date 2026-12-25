@@ -15,6 +15,7 @@ silently doing nothing.
 from __future__ import annotations
 
 import os
+import time
 import sys
 from pathlib import Path
 
@@ -181,6 +182,24 @@ def feed_message_ids(sky: SkylightClient, frame_id: str) -> list[str]:
 
 
 def main() -> int:
+    # Strong backoff: Skylight email-verification / lockout handling. Retry the
+    # entire run a few times with long, growing delays so a transient lockout or
+    # verification prompt is not hammered into a longer ban.
+    last_exc: BaseException | None = None
+    for attempt in range(1, 4):
+        try:
+            return _run_once()
+        except SystemExit:
+            raise
+        except Exception as exc:  # noqa: BLE001 - re-run on any runtime failure
+            last_exc = exc
+            delay = 30 * (2 ** (attempt - 1))
+            log(f"run failed ({exc!r}); backing off {delay}s before retry {attempt + 1}/3")
+            time.sleep(delay)
+    assert last_exc is not None
+    raise last_exc
+
+def _run_once() -> int:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
 
     with immich_client() as immich:
