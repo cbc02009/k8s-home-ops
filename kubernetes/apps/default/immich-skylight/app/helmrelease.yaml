@@ -48,7 +48,7 @@ spec:
               - name: IMMICH_URL
                 value: http://immich-server.default.svc.cluster.local:2283
               - name: IMMICH_ALBUM_NAME
-                value: troublemaker
+                value: Troublemakers
               - name: SKYLIGHT_ALBUM_TITLE
                 value: Immich Daily
               - name: PHOTOS_PER_DAY
