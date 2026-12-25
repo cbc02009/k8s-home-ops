@@ -43,7 +43,8 @@ spec:
     - name: KMP_AFFINITY
       value: "granularity=fine,proc_list=[0-11],explicit"
   resources:
-    cpu: "4"
+    # 7d p95 2.4 cores, max 6.5; a 4-core reservation blocked the 12-core nodes.
+    cpu: "2500m"
     memory: 16Gi
   jinja: true
   extraArgs:

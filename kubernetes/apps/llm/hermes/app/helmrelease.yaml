@@ -89,7 +89,8 @@ spec:
                   name: hermes
             resources:
               requests:
-                cpu: 100m
+                # 7d p95 1.9 cores; the 100m request understated the gateway.
+                cpu: "2"
                 # Steady-state RSS ~1Gi; concurrent sessions across profiles
                 # burst multi-GB. Sized to the observed peak band.
                 memory: 4Gi
