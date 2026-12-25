@@ -22,26 +22,12 @@ spec:
             engineVersion: v2
             data:
               IMMICH_API_KEY: "{{ .immich_api_key }}"
-              SKYLIGHT_EMAIL: "{{ .skylight_email }}"
-              SKYLIGHT_PASSWORD: "{{ .skylight_password }}"
-              SKYLIGHT_FRAME_ID: "{{ .skylight_frame_id }}"
-        data:
-          - secretKey: immich_api_key
-            remoteRef:
+              SKYLIGHT_EMAIL: "{{ .email }}"
+              SKYLIGHT_PASSWORD: "{{ .password }}"
+              SKYLIGHT_FRAME_ID: "{{ .frame_id }}"
+        dataFrom:
+          - extract:
               key: skylight
-              property: immich_api_key
-          - secretKey: skylight_email
-            remoteRef:
-              key: skylight
-              property: email
-          - secretKey: skylight_password
-            remoteRef:
-              key: skylight
-              property: password
-          - secretKey: skylight_frame_id
-            remoteRef:
-              key: skylight
-              property: frame_id
     controllers:
       main:
         type: cronjob
