@@ -59,7 +59,7 @@ spec:
                     port: *port
             resources:
               requests:
-                cpu: 250m
+                cpu: "2"
                 memory: 2Gi
               limits:
                 memory: 4Gi

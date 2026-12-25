@@ -90,7 +90,7 @@ spec:
               TZ: ${CONFIG_TZ}
             resources:
               requests:
-                cpu: 500m
+                cpu: 1750m
                 memory: 10.5Gi
                 nvidia.com/gpu: 1
               limits:
