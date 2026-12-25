@@ -1,0 +1,61 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: moonraker
+spec:
+  # lexfrei/mcp-raker: MCP server for Moonraker, the API in front of Klipper.
+  # Moonraker is the correct layer for the Snapmaker U1: Klipper itself only
+  # speaks a Unix socket + websocket (no REST, no auth, no file store), while
+  # Moonraker owns status, files, job control, history, sensors, the Spoolman
+  # proxy and the paxx12 fork's U1 extensions. Bump = release tag + digest from
+  # https://github.com/lexfrei/mcp-raker/releases (ghcr.io/lexfrei/mcp-raker).
+  image: ghcr.io/lexfrei/mcp-raker:0.2.0@sha256:cdfbb9b4ead2b3f8a253eb55c1996a69cfdbc17088cc111b7d265d8b71f7090e
+  # stdio transport: the server speaks MCP over stdin/stdout and is bridged to
+  # streamable-http by the ToolHive proxy -- the same shape as spoolman-mcp.
+  # The server's own HTTP transport is deliberately unused: it refuses a
+  # non-loopback bind without MCP_HTTP_TOKEN, which the proxy would need to
+  # present.
+  transport: stdio
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    # Moonraker's JSON API port. Do NOT use http://u1.ctec.internal (:80): that
+    # web front wedges as a process while :7125 stays healthy.
+    - name: MOONRAKER_URL
+      value: http://u1.ctec.internal:7125
+    # The operator hardens the container with readOnlyRootFilesystem and
+    # runAsUser 1000; HOME points at the writable emptyDir for the session
+    # token cache path (~/.mcp-raker/token.json) the server may otherwise touch.
+    - name: HOME
+      value: /tmp
+    # The U1's Moonraker is unauthenticated on the LAN, so no API key is wired.
+    # Admin tools (OS shutdown/reboot, systemd control, update manager,
+    # user/API-key management) stay disabled; the default set still has the
+    # printer actions (start/pause/cancel print, run G-code, restart Klipper).
+    - name: MOONRAKER_ENABLE_ADMIN
+      value: "false"
+  resources:
+    requests:
+      cpu: 10m
+      memory: 64Mi
+    limits:
+      memory: 128Mi
+  podTemplateSpec:
+    spec:
+      # The server only talks HTTP to the printer; no kube API access needed.
+      automountServiceAccountToken: false
+      volumes:
+        - name: tmp
+          emptyDir: {}
+      containers:
+        - name: mcp
+          image: ghcr.io/lexfrei/mcp-raker:0.2.0@sha256:cdfbb9b4ead2b3f8a253eb55c1996a69cfdbc17088cc111b7d265d8b71f7090e
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+  groupRef:
+    # Device-side homelab tool, alongside spoolman / unifi / arr in the ops
+    # gateway. (The dev gateway is git, docs and reference tools only.)
+    name: mcp-tools-ops

@@ -21,6 +21,7 @@ resources:
   - ./kubesearch-mcp/ks.yaml
   - ./litellm-admin-mcp/ks.yaml
   - ./mikrotik-mcp/ks.yaml
+  - ./moonraker-mcp/ks.yaml
   - ./mtg-mcp/ks.yaml
   - ./outline-mcp/ks.yaml
   - ./prometheus-mcp/ks.yaml
