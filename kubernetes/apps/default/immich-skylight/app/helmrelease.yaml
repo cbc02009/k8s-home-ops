@@ -32,7 +32,7 @@ spec:
       main:
         type: cronjob
         cronjob:
-          schedule: "0 7 * * *"
+          schedule: "@weekly"
           timeZone: ${CONFIG_TZ}
           concurrencyPolicy: Forbid
           ttlSecondsAfterFinished: 43200
