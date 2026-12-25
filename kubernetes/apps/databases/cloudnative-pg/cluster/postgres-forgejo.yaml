@@ -78,7 +78,6 @@ spec:
       source: source
       recoveryTarget:
         backupID: 20261224T050001
-        targetTime: "2026-12-24T23:15:00Z"
   externalClusters:
     - name: source
       plugin:
