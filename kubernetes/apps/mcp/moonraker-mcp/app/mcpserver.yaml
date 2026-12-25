@@ -5,24 +5,17 @@ kind: MCPServer
 metadata:
   name: moonraker
 spec:
-  # lexfrei/mcp-raker: MCP server for Moonraker, the JSON API in front of Klipper (status, files, job control, history, sensors, Spoolman proxy, paxx12 U1 extensions) - why Moonraker over Klipper and the full tool inventory are in the docs page; bump = release tag + manifest digest from https://github.com/lexfrei/mcp-raker/releases (ghcr.io/lexfrei/mcp-raker).
-  # docs: outline Homelab/home-ops-agent-docs/toolhive
   image: ghcr.io/lexfrei/mcp-raker:0.2.0@sha256:cdfbb9b4ead2b3f8a253eb55c1996a69cfdbc17088cc111b7d265d8b71f7090e
-  # stdio transport: the server speaks MCP over stdin/stdout and is bridged to streamable-http by the ToolHive proxy - its own HTTP transport is deliberately unused because it refuses a non-loopback bind without MCP_HTTP_TOKEN.
   transport: stdio
   proxyMode: streamable-http
   proxyPort: 8080
   env:
-    # Moonraker's JSON API port - do NOT use http://u1.ctec.internal (:80): that web front wedges as a process while :7125 stays healthy, and paxx12 serves the API only on :7125.
     - name: MOONRAKER_URL
       value: http://u1.ctec.internal:7125
-    # No creds are configured (the U1's Moonraker is unauthenticated on the LAN) so the token cache never runs; HOME points at the writable emptyDir so anything resolving under $HOME survives the operator's runAsUser 1000 + readOnlyRootFilesystem hardening.
     - name: HOME
       value: /tmp
-    # The image pins MOONRAKER_TOKEN_FILE to a path under the read-only rootfs and upstream honours a set value verbatim (HOME does not redirect it); "" disables the on-disk token cache explicitly.
     - name: MOONRAKER_TOKEN_FILE
       value: ""
-    # Admin tools (OS shutdown/reboot, systemd control, update manager, user/API-key management) stay disabled; printer actions (start/pause/cancel, G-code, restart Klipper) remain in the default set - mcp-raker has no tool-level allowlist, so further gating is a gateway-side/user decision.
     - name: MOONRAKER_ENABLE_ADMIN
       value: "false"
   resources:
@@ -34,9 +27,7 @@ spec:
       memory: 128Mi
   podTemplateSpec:
     spec:
-      # The server only talks HTTP to the printer; no kube API access needed.
       automountServiceAccountToken: false
-      # A writable emptyDir keeps /tmp writable despite the read-only root filesystem.
       volumes:
         - name: tmp
           emptyDir: {}
@@ -46,5 +37,4 @@ spec:
             - name: tmp
               mountPath: /tmp
   groupRef:
-    # Device-side homelab tool, alongside spoolman/unifi/arr in the ops gateway (the dev gateway is git/docs/reference only).
     name: mcp-tools-ops
