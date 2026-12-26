@@ -1,5 +1,5 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# COMPLEX tier: a five-ledger spread keeps the MiniMax M Plan wired into the router without becoming the whole lane. DATA POLICY: the zdr rungs (OR mimo-v2.6-pro, Go mimo-v2.6-flash) are no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
+# COMPLEX tier: a five-ledger spread keeps the MiniMax M Plan wired into the router without becoming the whole lane. DATA POLICY: the zdr rung (Go mimo-v2.6-flash) is no-training while the MiniMax/zai/deepseek-direct rungs train - this pool must never join a no-training-pool/memini-pool chain, no no-training-keyed consumer may gain a path here, and inbound is only the auto router + its own fallback entry.
 # TEMP hold until the Jan 17 reset: step-5 out (restore: revert #6593).
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
@@ -25,6 +25,40 @@ spec:
       max_parallel_requests: 2
       max_budget: 3
       budget_duration: "7d"
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 262144
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 8e-07
+      output_cost_per_token: 3.1e-06
+      cache_read_input_token_cost: 5e-08
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Order 1 (w1): MiniMax-M4 on the PAYGO key (cash, not the M Plan) - the pool top-quality model on its own cash ledger so the M Plan rung keeps its weekly bucket headroom; $25/30d cap at measured volume, order-1 siblings carry the lane when it trips.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: complex-pool-minimax-m4-paygo
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: complex-pool
+  proxyRef: litellm
+  params:
+    model: openai/MiniMax-M4
+    apiBase: https://api.minimax.io/v1
+    apiKey: "os.environ/MINIMAX_PAYGO_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+      max_budget: 25
+      budget_duration: "30d"
   info:
     mode: chat
     maxInputTokens: 1000000
@@ -134,38 +168,3 @@ spec:
       input_cost_per_token: 1.4e-07
       output_cost_per_token: 2.8e-07
       cache_read_input_token_cost: 2.8e-09
-
----
-# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): OR DeepInfra fp8 mimo-v2.6-pro - replaces the qwen3.7-plus rung, cheaper on every axis.
-apiVersion: litellm.home-operations.com/v1alpha1
-kind: LiteLLMModel
-metadata:
-  name: complex-pool-openrouter-mimo-v2.6-pro
-spec:
-  modelName: complex-pool
-  proxyRef: litellm
-  params:
-    model: openrouter/xiaomi/mimo-v2.6-pro
-    apiBase: https://openrouter.ai/api/v1
-    apiKey: "os.environ/OPENROUTER_API_KEY"
-    additional:
-      order: 1
-      weight: 1
-      max_parallel_requests: 2
-      extra_body:
-        provider:
-          zdr: true
-          order: ["deepinfra/fp8"]
-          allow_fallbacks: true
-  info:
-    mode: chat
-    maxInputTokens: 1048576
-    maxOutputTokens: 131072
-    supportsFunctionCalling: true
-    supportsVision: true
-    supportsPromptCaching: true
-    extra:
-      input_cost_per_token: 3.87e-07
-      output_cost_per_token: 7.83e-07
-      cache_read_input_token_cost: 3.24e-09

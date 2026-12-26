@@ -13,13 +13,13 @@
 ## Pool: `complex-pool`  (5 rungs)
 
 ```
-1 deepseek-paygo-flash(w1) · minimax-m4(w1) · openrouter-mimo-v2.6-pro(w1) · zai-glm-5.3-flash(w2) → 2 mimo-v2.6-flash(w1)
+1 deepseek-paygo-flash(w1) · minimax-m4(w1) · minimax-m4-paygo(w1) · zai-glm-5.3-flash(w2) → 2 mimo-v2.6-flash(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `deepseek-paygo-flash` | `deepseek/deepseek-flash` | 1M | 131K | 1 | 2 | 0.300 | 1.20 | 0.0060 |
 | 1 | `minimax-m4` | `openai/MiniMax-M4` | 1M | 262K | 1 | 2 | 0.800 | 3.10 | 0.0500 |
-| 1 | `openrouter-mimo-v2.6-pro` | `openrouter/xiaomi/mimo-v2.6-pro` | 1.05M | 131K | 1 | 2 | 0.387 | 0.783 | 0.0032 |
+| 1 | `minimax-m4-paygo` | `openai/MiniMax-M4` | 1M | 262K | 1 | 2 | 0.800 | 3.10 | 0.0500 |
 | 1 | `zai-glm-5.3-flash` | `zai/glm-5.3-flash` | 1.05M | 131K | 2 | 4 | 0.150 | 0.500 | 0.0300 |
 | 2 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 1 | 2 | 0.140 | 0.280 | 0.0028 |
