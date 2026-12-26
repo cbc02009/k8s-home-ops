@@ -5,7 +5,7 @@
 # docs: outline Homelab/home-ops-agent-docs/litellm-eval-cycle-log
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1 of 6): MiniMax-M4 direct on the $22/mo plan key; weights split REQUESTS, so re-check the M4 share weekly against the remains gauge; M4 is 5h-window-exempt (only the weekly bucket binds); thinking always-on (effort params inert).
+# Order 1 (w1 of 6): MiniMax-M4 direct on the $22/mo plan key; weights split REQUESTS, so re-check the M4 share weekly against the remains gauge; M4 is 5h-window-exempt (only the weekly bucket binds); thinking always-on (effort params inert); $3/7d deployment budget keeps an auto-lane burst from draining the weekly bucket, and the order-1 siblings keep serving when it trips.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -23,6 +23,8 @@ spec:
       order: 1
       weight: 1
       max_parallel_requests: 2
+      max_budget: 3
+      budget_duration: "7d"
   info:
     mode: chat
     maxInputTokens: 1000000
