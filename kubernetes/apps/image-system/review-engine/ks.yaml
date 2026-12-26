@@ -3,19 +3,21 @@
 apiVersion: kustomize.toolkit.fluxcd.io/v1
 kind: Kustomization
 metadata:
-  name: &app image-decisions
+  name: &app review-engine
 spec:
-  dependsOn:
-    - name: external-secrets
-      namespace: security
-    - name: postgres-cluster
-      namespace: databases
+  components:
+    - ../../../../components/pvc
   interval: 1h
-  path: ./kubernetes/apps/llm/image-decisions/app
+  path: ./kubernetes/apps/image-system/review-engine/app
+  postBuild:
+    substitute:
+      APP: *app
+      HOSTNAME: review.ctec.run
+      PVC_CAPACITY: 1Gi
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: llm
+  targetNamespace: image-system
   wait: false

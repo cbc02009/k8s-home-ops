@@ -1,0 +1,14 @@
+---
+# yaml-language-server: $schema=https://json.schemastore.org/kustomization
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: image-system
+components:
+  - ../../components/common
+resources:
+  - ./namespace.yaml
+  - ./image-decisions/ks.yaml
+  - ./image-gallery/ks.yaml
+  - ./image-index/ks.yaml
+  - ./image-review/ks.yaml
+  - ./review-engine/ks.yaml

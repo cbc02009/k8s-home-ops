@@ -71,7 +71,7 @@ spec:
               IMAGE_INDEX_ROOTS: /images
               IMAGE_INDEX_THUMB_DIR: /thumbs
               IMAGE_INDEX_SCAN_INTERVAL_SECS: "600"
-              IMAGE_INDEX_DECISIONS_URL: http://image-decisions.llm.svc.cluster.local:8081
+              IMAGE_INDEX_DECISIONS_URL: http://image-decisions.image-system.svc.cluster.local:8081
               IMGTAG_BASE_URL: http://litellm.llm:4000/v1
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
