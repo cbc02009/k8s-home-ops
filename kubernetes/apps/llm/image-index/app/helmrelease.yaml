@@ -66,11 +66,12 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-index
-              tag: 0.2.0@sha256:42e36846693bc13ab26b50c410ade9ee223c669fb2bba83a7fadc4aa04dd9caa
+              tag: 0.3.0@sha256:d89b5dacb353a16f049e6e55ac1d334cc0ea69135d0d11a35f80f92d7c7bae88
             env:
               IMAGE_INDEX_ROOTS: /images
               IMAGE_INDEX_THUMB_DIR: /thumbs
               IMAGE_INDEX_SCAN_INTERVAL_SECS: "600"
+              IMAGE_INDEX_DECISIONS_URL: http://image-decisions.llm.svc.cluster.local:8081
               IMGTAG_BASE_URL: http://litellm.llm:4000/v1
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
