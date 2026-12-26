@@ -25,7 +25,7 @@ metadata:
 spec:
   modelRef: imgtagger-cpu
   runtime: llamacpp
-  image: ghcr.io/ggml-org/llama.cpp:server@sha256:f023d5250214d4f28efa3edba6d095d8fe60cd8717d18f195135bf51827c4170
+  image: ghcr.io/ggml-org/llama.cpp:server@sha256:0bdbfe8a95b3dfb83830697b688eaf14dbd2ca890eab3eb88626d7d42e28d1e9
   rolloutPolicy:
     waitForIdle: true
     idleTimeoutSeconds: 86400
