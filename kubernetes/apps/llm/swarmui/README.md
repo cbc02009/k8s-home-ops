@@ -30,25 +30,13 @@ using this route again means widening that policy first.
 
 ## Manual override
 
-`just swarm <recipe>` drives the imgtagger InferenceService. The nvidia
-ModelPool owns the tagger's replicas: a bare `kubectl scale` up is honored
-as a slot request, but a bare scale down is reverted — the pool reads an
-unmarked zeroed resident as broken and warms it back. Parking goes through
-the pool's own drained state instead:
-
-- `tag-down` — park the tagger so the worker can bind. Writes replicas 0 +
-  the pool's `modelpool-drained` annotation in one patch — the same state
-  the pool's own reclaim leaves, and stable across Flux syncs because
-  `llmkube-models` ignores `spec.replicas` on this InferenceService.
-  Holds until `tag-up`.
-- `tag-up` — warm the tagger (the pool clears the drained mark on the
-  activation), wait for Ready.
-- `force-swap` — warm the tagger now, preempting the worker; for when the
-  30m idle-reclaim cooldown is too long.
-
-The automatic reclaim (`swapPolicy: reclaim-down`, 30m idle) still parks
-the tagger on its own. Nothing is suspended during a park, so Renovate
-bumps to model manifests keep reconciling while the worker holds the GPU.
+None: imgtagger's replicas and the `gpu-slot` Lease accept writes only from
+gpu-arbiter (`ValidatingAdmissionPolicy` `gpu-arbiter-imgtagger-writers` /
+`gpu-arbiter-lease-writers`, in `llm/gpu-arbiter/app/admission.yaml`). Ask the
+reservation lane instead — the `gpu_lease_*` MCP tools or `gpuctl` — with
+`class: interactive` to warm the tagger now and `class: batch` to park it.
+The nvidia ModelPool still reclaims an idle tagger on its own
+(`swapPolicy: reclaim-down`, 30m idle).
 
 ## First-boot setup (one-time)
 
