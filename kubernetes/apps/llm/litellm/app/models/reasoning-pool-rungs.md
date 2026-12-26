@@ -13,13 +13,13 @@
 ## Pool: `reasoning-pool`  (7 rungs)
 
 ```
-1 zai-glm-5.3-flash(w1) → 2 openrouter-glm-5.3-flash(w1) → 3 deepseek-paygo-flash(w1) · zai-paygo-glm-5.3(w1) → 4 openrouter-glm-5.3(w1) → 5 kimi-k3(w1) · qwen4-max(w1)
+1 zai-glm-5.3-flash(w1) → 2 openrouter-mimo-v2.6-pro(w1) → 3 deepseek-paygo-flash(w1) · zai-paygo-glm-5.3(w1) → 4 openrouter-glm-5.3(w1) → 5 kimi-k3(w1) · qwen4-max(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
 | 1 | `zai-glm-5.3-flash` | `zai/glm-5.3-flash` | 1.05M | 131K | 1 | 2 | 0.150 | 0.500 | 0.0300 |
-| 2 | `openrouter-glm-5.3-flash` | `openrouter/z-ai/glm-5.3-flash` | 1.05M | 131K | 1 | 2 | 0.105 | 0.340 | 0.0200 |
+| 2 | `openrouter-mimo-v2.6-pro` | `openrouter/xiaomi/mimo-v2.6-pro` | 1.05M | 131K | 1 | 2 | 0.387 | 0.783 | 0.0032 |
 | 3 | `deepseek-paygo-flash` | `deepseek/deepseek-flash` | 1M | 131K | 1 | 2 | 0.300 | 1.20 | 0.0060 |
 | 3 | `zai-paygo-glm-5.3` | `zai/glm-5.3` | 1.05M | 131K | 1 | 1 | 1.40 | 4.40 | 0.260 |
 | 4 | `openrouter-glm-5.3` | `openrouter/z-ai/glm-5.3` | 1.05M | 944K | 1 | 1 | 0.0697 | 1.40 | 0.0689 |

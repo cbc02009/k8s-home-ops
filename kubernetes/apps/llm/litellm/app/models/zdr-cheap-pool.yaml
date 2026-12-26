@@ -1,19 +1,19 @@
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Strict-zdr bulk lane - zdr-auto's SIMPLE/MEDIUM tier and the first fallback of every zdr lane; the OR DeepInfra fp8 rung serves the mirrored Go id at half its effective rate (2.0x mult), Go rail demoted to fallback. DATA POLICY: every rung in every zdr-auto pool is catalog zdr=true and the chains terminate on zdr-batch-pool - a dry lane fails closed, never onto a training-terms pool.
+# Strict-zdr bulk lane - zdr-auto's SIMPLE/MEDIUM tier and the first fallback of every zdr lane; the OR DeepInfra fp8 rung serves mimo-v2.6-pro (the pool zdr ceiling), Go rail demoted to fallback. DATA POLICY: every rung in every zdr-auto pool is catalog zdr=true and the chains terminate on zdr-batch-pool - a dry lane fails closed, never onto a training-terms pool.
 # docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1 (w1, mp2): DeepInfra fp8 zdr endpoint - same id as the Go rung at OR list, half its effective rate (2.0x mult).
+# order 1 (w1, mp2): DeepInfra fp8 zdr endpoint - mimo-v2.6-pro is this pool's quality ceiling under zdr policy; Go rail demoted to fallback.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
-  name: zdr-cheap-pool-openrouter-mimo-v2.6-flash
+  name: zdr-cheap-pool-openrouter-mimo-v2.6-pro
 spec:
   modelName: zdr-cheap-pool
   proxyRef: litellm
   params:
-    model: openrouter/xiaomi/mimo-v2.6-flash
+    model: openrouter/xiaomi/mimo-v2.6-pro
     apiBase: https://openrouter.ai/api/v1
     apiKey: "os.environ/OPENROUTER_API_KEY"
     additional:
@@ -34,9 +34,9 @@ spec:
     supportsVision: true
     supportsPromptCaching: true
     extra:
-      input_cost_per_token: 1.4e-07
-      output_cost_per_token: 2.8e-07
-      cache_read_input_token_cost: 2.8e-09
+      input_cost_per_token: 3.87e-07
+      output_cost_per_token: 7.83e-07
+      cache_read_input_token_cost: 3.24e-09
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
