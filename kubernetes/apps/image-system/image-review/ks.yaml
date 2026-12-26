@@ -6,7 +6,7 @@ metadata:
   name: &app image-review
 spec:
   interval: 1h
-  path: ./kubernetes/apps/llm/image-review/app
+  path: ./kubernetes/apps/image-system/image-review/app
   postBuild:
     substitute:
       HOSTNAME: review.ctec.run
@@ -15,5 +15,5 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: llm
+  targetNamespace: image-system
   wait: false

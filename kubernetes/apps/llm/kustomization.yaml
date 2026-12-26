@@ -11,10 +11,6 @@ resources:
   - ./coder/ks.yaml
   - ./gpu-arbiter/ks.yaml
   - ./hermes/ks.yaml
-  - ./image-decisions/ks.yaml
-  - ./image-gallery/ks.yaml
-  - ./image-index/ks.yaml
-  - ./image-review/ks.yaml
   - ./litellm/ks.yaml
   - ./litellm-operator/ks.yaml
   - ./lens/ks.yaml
@@ -22,6 +18,5 @@ resources:
   - ./memini/ks.yaml
   - ./outline/ks.yaml
   - ./prompt2tags/ks.yaml
-  - ./review-engine/ks.yaml
   - ./swarmui/ks.yaml
   - ./wdtagger/ks.yaml
