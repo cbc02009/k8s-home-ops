@@ -13,10 +13,10 @@
 ## Pool: `zdr-cheap-pool`  (2 rungs)
 
 ```
-1 openrouter-mimo-v2.6-flash(w1) → 2 mimo-v2.6-flash(w1)
+1 openrouter-mimo-v2.6-pro(w1) → 2 mimo-v2.6-flash(w1)
 ```
 
 | Rung | Model | Provider/model | MaxIn | MaxOut | Wt | MP | $/1M in | $/1M out | $/1M cache-read |
 |---|---|---|---|---|---|---|---|---|---|
-| 1 | `openrouter-mimo-v2.6-flash` | `openrouter/xiaomi/mimo-v2.6-flash` | 1.05M | 131K | 1 | 2 | 0.140 | 0.280 | 0.0028 |
+| 1 | `openrouter-mimo-v2.6-pro` | `openrouter/xiaomi/mimo-v2.6-pro` | 1.05M | 131K | 1 | 2 | 0.387 | 0.783 | 0.0032 |
 | 2 | `mimo-v2.6-flash` | `opencode_go/mimo-v2.6-flash` | 1.05M | 131K | 1 | 2 | 0.140 | 0.280 | 0.0028 |
