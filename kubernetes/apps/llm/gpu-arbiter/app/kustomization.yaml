@@ -6,3 +6,4 @@ resources:
   - ./rbac.yaml
   - ./helmrelease.yaml
   - ./ocirepository.yaml
+  - ./admission.yaml
