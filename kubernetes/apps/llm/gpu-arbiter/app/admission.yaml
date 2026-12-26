@@ -1,0 +1,79 @@
+---
+# docs: outline Homelab/home-ops-agent-docs/gpu-lease-enforcement
+# Reservation lane: only gpu-arbiter (and the llmkube ModelPool controller for replicas) may write imgtagger replicas and the gpu-slot Lease; everything else is denied with a pointer at the lane.
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gpu-arbiter-imgtagger-writers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["inference.llmkube.dev"]
+        apiVersions: ["v1alpha1"]
+        operations: ["UPDATE"]
+        resources: ["inferenceservices"]
+  matchConditions:
+    - name: imgtagger-in-llm
+      expression: request.namespace == 'llm' && object.metadata.name == 'imgtagger'
+  variables:
+    - name: writer
+      expression: >-
+        request.userInfo.username == 'system:serviceaccount:llm:gpu-arbiter' ||
+        request.userInfo.username == 'system:serviceaccount:llm:llmkube-controller-manager'
+    - name: drainedBefore
+      expression: >-
+        has(oldObject.metadata.annotations) &&
+        'inference.llmkube.dev/modelpool-drained' in oldObject.metadata.annotations
+        ? oldObject.metadata.annotations['inference.llmkube.dev/modelpool-drained'] : ''
+    - name: drainedAfter
+      expression: >-
+        has(object.metadata.annotations) &&
+        'inference.llmkube.dev/modelpool-drained' in object.metadata.annotations
+        ? object.metadata.annotations['inference.llmkube.dev/modelpool-drained'] : ''
+  validations:
+    - expression: variables.writer || object.spec.replicas == oldObject.spec.replicas
+      message: >-
+        imgtagger spec.replicas belongs to the gpu-arbiter reservation lane — ask it
+        (the gpu_lease_* MCP tools, or gpuctl) instead of patching the InferenceService
+    - expression: variables.writer || variables.drainedBefore == variables.drainedAfter
+      message: >-
+        the modelpool-drained mark is owned by gpu-arbiter and the llmkube ModelPool,
+        not by hand — ask the reservation lane instead
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicy
+metadata:
+  name: gpu-arbiter-lease-writers
+spec:
+  failurePolicy: Fail
+  matchConstraints:
+    resourceRules:
+      - apiGroups: ["coordination.k8s.io"]
+        apiVersions: ["v1"]
+        operations: ["CREATE", "UPDATE"]
+        resources: ["leases"]
+  matchConditions:
+    - name: gpu-slot-in-llm
+      expression: request.namespace == 'llm' && object.metadata.name == 'gpu-slot'
+  validations:
+    - expression: request.userInfo.username == 'system:serviceaccount:llm:gpu-arbiter'
+      message: >-
+        the gpu-slot Lease is written only by gpu-arbiter — acquire the card through
+        the reservation lane (gpu_lease_* MCP tools / gpuctl), not by writing the Lease
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gpu-arbiter-imgtagger-writers
+spec:
+  policyName: gpu-arbiter-imgtagger-writers
+  validationActions: ["Deny"]
+---
+apiVersion: admissionregistration.k8s.io/v1
+kind: ValidatingAdmissionPolicyBinding
+metadata:
+  name: gpu-arbiter-lease-writers
+spec:
+  policyName: gpu-arbiter-lease-writers
+  validationActions: ["Deny"]
