@@ -92,6 +92,29 @@ keda-all state:
     just kube keda "{{ state }}" "$ns" "$name"; \
   done
 
+# delete-then-apply on every arm: spec.duration counts from creationTimestamp
+[doc('Arm the recovery-window silence for the Flux reconciliation cascade alerts')]
+silence-recovery duration='4h':
+  kubectl -n observability delete silence recovery-window --ignore-not-found; \
+  printf '%s\n' \
+    '---' \
+    '# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/observability.giantswarm.io/silence_v1alpha2.json' \
+    'apiVersion: observability.giantswarm.io/v1alpha2' \
+    'kind: Silence' \
+    'metadata:' \
+    '  name: recovery-window' \
+    'spec:' \
+    '  duration: {{ duration }}' \
+    '  matchers:' \
+    '    - name: alertname' \
+    '      value: (Kustomization|HelmRelease)ReconciliationFailure' \
+    '      matchType: "=~"' \
+  | kubectl apply --server-side --force-conflicts -f -
+
+[doc('Drop the recovery-window silence before it expires')]
+silence-recovery-clear:
+  kubectl -n observability delete silence recovery-window --ignore-not-found
+
 [private]
 render-local-ks ns ks:
   flate build ks "{{ ks }}" -n "{{ ns }}" --path "{{ kubernetes_dir }}/flux/cluster" --allow-missing-kinds Secret --supply .github/flate-supply/secrets.yaml --skip-kinds=''
