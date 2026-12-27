@@ -34,7 +34,7 @@ spec:
             image:
               repository: git.ctec.run/idea-forge/prompt2tags
               # Baked by idea-forge/container-images; bump = the VERSION ref there.
-              tag: 2.13.2@sha256:40145d28dcf2b91434e79066525f9133146f0ca146065b13e360a90d1796ee1b
+              tag: 2.14.0@sha256:447734e0a3daefae58ab991f853929c7f57e12a2567edc6003c14174784c5577
             # history.jsonl -> kopiur PVC at /data (P2T_HISTORY); wakes go through the gpu-arbiter.
             env:
               TZ: "America/New_York"
