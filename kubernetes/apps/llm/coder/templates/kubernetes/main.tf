@@ -261,7 +261,7 @@ PY
     export PATH="$HOME/.opencode/bin:$PATH"
     curl -fsSL https://opencode.ai/v2/install | bash
 
-    # opencode config - mirrors the cluster opencode agent with in-cluster endpoints and the mounted keys; session default is implementation-pool, the explore/general subagents and the read-only reviewer run on the Go workhorse pool (/coder moves the session onto that pool, /deep runs a generous-budget one-shot in a background child session; the coder key whitelists implementation-pool, workhorse-pool and zai-pool).
+    # opencode config - mirrors the cluster opencode agent with in-cluster endpoints and the mounted keys; session, subagents and commands all run the no-training-pool ladder (the only lane the coder key whitelists).
     mkdir -p "$HOME/.config/opencode"
     cat > "$HOME/.config/opencode/opencode.json" <<'JSON'
     {
@@ -277,7 +277,7 @@ PY
         "litellm",
         "opencode"
       ],
-      "model": "litellm/implementation-pool",
+      "model": "litellm/no-training-pool",
       "permissions": [
         {
           "action": "*",
@@ -287,14 +287,14 @@ PY
       ],
       "agents": {
         "explore": {
-          "model": "litellm/workhorse-pool"
+          "model": "litellm/no-training-pool"
         },
         "general": {
-          "model": "litellm/workhorse-pool"
+          "model": "litellm/no-training-pool"
         },
         "reviewer": {
           "description": "Independent adversarial review of the current diff or changes; use for substantive or risky changes",
-          "model": "litellm/workhorse-pool",
+          "model": "litellm/no-training-pool",
           "permissions": [
             {
               "action": "edit",
@@ -307,15 +307,15 @@ PY
       },
       "commands": {
         "coder": {
-          "description": "Switch this session to the workhorse pool (workhorse-pool)",
+          "description": "Switch this session to the no-training pool (no-training-pool)",
           "agent": "build",
-          "model": "litellm/workhorse-pool",
-          "template": "Continue on the workhorse-pool ladder for this session. $ARGUMENTS"
+          "model": "litellm/no-training-pool",
+          "template": "Continue on the no-training-pool ladder for this session. $ARGUMENTS"
         },
         "deep": {
-          "description": "Run a hard one-shot on the Go workhorse pool in a background child session",
+          "description": "Run a hard one-shot on the Go no-training pool in a background child session",
           "agent": "general",
-          "model": "litellm/workhorse-pool",
+          "model": "litellm/no-training-pool",
           "subagent": true,
           "template": "You have a generous budget for this task. Do not stop at a sketch: complete the work end-to-end and verify it. Task: $ARGUMENTS"
         }
@@ -340,19 +340,12 @@ PY
             "timeout": 1800000
           },
           "models": {
-            "workhorse-pool": {
+            "no-training-pool": {
               "limit": {
                 "context": 262144,
                 "output": 65536
               },
-              "name": "OpenCode Go · workhorse pool"
-            },
-            "implementation-pool": {
-              "limit": {
-                "context": 147456,
-                "output": 16384
-              },
-              "name": "Implementation Pool"
+              "name": "OpenCode Go · no-training pool"
             }
           }
         }

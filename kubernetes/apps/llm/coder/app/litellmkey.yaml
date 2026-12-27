@@ -10,7 +10,7 @@ spec:
   secretName: litellm-key-coder
   secretKey: api-key
   models:
-  # no-training Go lane only - repo data never reaches free/training models; main.tf's session lanes were removed in PR #6766, re-point before next use.
+  # no-training Go lane only - repo data never reaches free/training models (main.tf's session and agent models ride this same lane).
   - no-training-pool
 ---
 apiVersion: external-secrets.io/v1alpha1
