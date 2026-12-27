@@ -8,7 +8,7 @@
   ],
   "timezone": "browser",
   "schemaVersion": 39,
-  "version": 1,
+  "version": 2,
   "refresh": "1m",
   "time": {
     "from": "now-24h",
@@ -28,6 +28,28 @@
         "query": "prometheus",
         "refresh": 1,
         "type": "datasource"
+      },
+      {
+        "name": "mm_paygo_id",
+        "label": "MiniMax paygo lane model_id",
+        "type": "textbox",
+        "current": {
+          "text": "b4f2413f4ffbc0600ae1270a542f97d8e3c0a632934a1f60bc43e817ffd21ce6",
+          "value": "b4f2413f4ffbc0600ae1270a542f97d8e3c0a632934a1f60bc43e817ffd21ce6"
+        },
+        "query": "b4f2413f4ffbc0600ae1270a542f97d8e3c0a632934a1f60bc43e817ffd21ce6",
+        "description": "litellm deployment id of complex-pool-minimax-m4-paygo (config hash - update if the CR changes)."
+      },
+      {
+        "name": "mm_plan_id",
+        "label": "MiniMax plan lane model_id",
+        "type": "textbox",
+        "current": {
+          "text": "1660d900d1f4fc335b7860032a612f4de7f83b4c6640a8c2b00e83dade381709",
+          "value": "1660d900d1f4fc335b7860032a612f4de7f83b4c6640a8c2b00e83dade381709"
+        },
+        "query": "1660d900d1f4fc335b7860032a612f4de7f83b4c6640a8c2b00e83dade381709",
+        "description": "litellm deployment id of complex-pool-minimax-m4 (config hash - update if the CR changes)."
       }
     ]
   },
@@ -290,7 +312,7 @@
       ],
       "title": "MiniMax paygo credit",
       "type": "stat",
-      "description": "Pay-as-you-go wallet available amount; alert threshold is the vendor's own ($10)."
+      "description": "GROUND TRUTH for MiniMax paygo: vendor wallet available amount."
     },
     {
       "datasource": {
@@ -347,9 +369,9 @@
           "refId": "A"
         }
       ],
-      "title": "MiniMax paygo spend 24h",
+      "title": "MiniMax wallet billed 24h",
       "type": "stat",
-      "description": "Balance drop over the last 24h (derived; vendor exposes balance, not spend)."
+      "description": "Actual cash the wallet lost over 24h (vendor billing). Compare against the catalog estimate row below."
     },
     {
       "datasource": {
@@ -424,6 +446,19 @@
       "type": "bargauge"
     },
     {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 6
+      },
+      "id": 108,
+      "panels": [],
+      "title": "MiniMax paygo lane — catalog-price estimate (litellm × current pricing)",
+      "type": "row"
+    },
+    {
       "datasource": {
         "type": "prometheus",
         "uid": "${datasource}"
@@ -431,34 +466,231 @@
       "fieldConfig": {
         "defaults": {
           "unit": "currency:USD",
-          "custom": {
-            "drawStyle": "line",
-            "fillOpacity": 30,
-            "lineWidth": 1
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
           },
-          "decimals": 2
+          "color": {
+            "mode": "thresholds"
+          }
         },
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
+        "h": 5,
+        "w": 6,
         "x": 0,
-        "y": 6
+        "y": 7
       },
-      "id": 108,
+      "id": 109,
       "options": {
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
           "calcs": [
-            "mean",
             "lastNotNull"
-          ]
+          ],
+          "fields": "",
+          "values": false
         },
-        "tooltip": {
-          "mode": "multi",
-          "sort": "desc"
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(litellm_spend_metric_total{model_id=\"${mm_paygo_id}\"}[{$__range}])) or on() vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "Paygo lane est. spend (in range)",
+      "type": "stat",
+      "description": "complex-pool-minimax-m4-paygo traffic valued at MiniMax catalog prices. MiniMax catalog prices (vendor pricing page, verified 2026-12-27): M4 $0.80 in / $3.10 out / $0.05 cache-read per 1M tokens - identical to the lane's litellm cost fields, so litellm's own spend counter is the catalog valuation. Calibration: on 12-26/27 this valuation ran ~2.2x above the actual wallet drop - treat the wallet row as ground truth. Deployment ids are litellm config hashes: update the dashboard variables if the lane CRs are edited."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:USD",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 6,
+        "y": 7
+      },
+      "id": 110,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(litellm_spend_metric_total{model_id=\"${mm_paygo_id}\"}[24h])) or on() vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "Paygo lane est. spend (24h)",
+      "type": "stat",
+      "description": "Rolling 24h catalog valuation of the paygo lane."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:USD",
+          "decimals": 2,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "purple",
+                "value": null
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 12,
+        "y": 7
+      },
+      "id": 111,
+      "options": {
+        "colorMode": "background",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "textMode": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${datasource}"
+          },
+          "expr": "sum(increase(litellm_spend_metric_total{model_id=\"${mm_plan_id}\"}[{$__range}])) or on() vector(0)",
+          "refId": "A"
+        }
+      ],
+      "title": "Plan lane (M4) catalog value (in range)",
+      "type": "stat",
+      "description": "complex-pool-minimax-m4 traffic valued at catalog prices - subscription-side consumption, billed to the M Plan weekly bucket, not the wallet. Empty while the plan bucket is dry (the lane 429s)."
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "${datasource}"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "currency:USD",
+          "min": 0,
+          "max": 25,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 20
+              },
+              {
+                "color": "red",
+                "value": 23.75
+              }
+            ]
+          },
+          "color": {
+            "mode": "thresholds"
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 7
+      },
+      "id": 112,
+      "options": {
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "text": {
+          "titleSize": 13,
+          "valueSize": 16
         }
       },
       "targets": [
@@ -467,13 +699,13 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "llm_paygo_balance_usd",
-          "refId": "A",
-          "legendFormat": "{{vendor}}"
+          "expr": "sum(increase(litellm_spend_metric_total{model_id=\"${mm_paygo_id}\"}[30d])) or on() vector(0)",
+          "refId": "A"
         }
       ],
-      "title": "Paygo balance over time",
-      "type": "timeseries"
+      "title": "Paygo lane 30d budget used",
+      "type": "bargauge",
+      "description": "Lane budget cap is $25 per 30d (max_budget on the CR); litellm blocks the lane past it."
     },
     {
       "datasource": {
@@ -493,12 +725,12 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 8,
-        "w": 12,
-        "x": 12,
-        "y": 6
+        "h": 7,
+        "w": 24,
+        "x": 0,
+        "y": 12
       },
-      "id": 109,
+      "id": 113,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -519,22 +751,23 @@
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "llm_paygo_spend_total_usd{vendor=\"openrouter\"}",
-          "legendFormat": "spent",
-          "refId": "A"
+          "expr": "sum(rate(litellm_spend_metric_total{model_id=\"${mm_paygo_id}\"}[{$__rate_interval}])) or vector(0)",
+          "refId": "A",
+          "legendFormat": "paygo lane"
         },
         {
           "datasource": {
             "type": "prometheus",
             "uid": "${datasource}"
           },
-          "expr": "llm_paygo_credit_total_usd{vendor=\"openrouter\"}",
-          "legendFormat": "purchased",
-          "refId": "B"
+          "expr": "sum(rate(litellm_spend_metric_total{model_id=\"${mm_plan_id}\"}[{$__rate_interval}])) or vector(0)",
+          "refId": "B",
+          "legendFormat": "plan lane"
         }
       ],
-      "title": "OpenRouter spend vs purchased",
-      "type": "timeseries"
+      "title": "MiniMax M4 lanes — catalog $/day",
+      "type": "timeseries",
+      "description": "Catalog-price burn rate per lane. The paygo lane should track the wallet-billed row above; a sustained gap means vendor billing deviates from list price."
     },
     {
       "collapsed": false,
@@ -542,9 +775,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 19
       },
-      "id": 110,
+      "id": 114,
       "panels": [],
       "title": "Subscriptions — quota windows",
       "type": "row"
@@ -586,9 +819,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 15
+        "y": 20
       },
-      "id": 111,
+      "id": 115,
       "options": {
         "displayMode": "gradient",
         "orientation": "horizontal",
@@ -649,9 +882,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 15
+        "y": 20
       },
-      "id": 112,
+      "id": 116,
       "options": {
         "colorMode": "background",
         "graphMode": "area",
@@ -700,9 +933,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 23
+        "y": 28
       },
-      "id": 113,
+      "id": 117,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -751,9 +984,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 23
+        "y": 28
       },
-      "id": 114,
+      "id": 118,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -788,9 +1021,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 31
+        "y": 36
       },
-      "id": 115,
+      "id": 119,
       "panels": [],
       "title": "Usage — litellm proxy counters",
       "type": "row"
@@ -816,9 +1049,9 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 32
+        "y": 37
       },
-      "id": 116,
+      "id": 120,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -867,9 +1100,9 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 32
+        "y": 37
       },
-      "id": 117,
+      "id": 121,
       "options": {
         "legend": {
           "displayMode": "table",
@@ -904,9 +1137,9 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 40
+        "y": 45
       },
-      "id": 118,
+      "id": 122,
       "panels": [],
       "title": "Exporter health",
       "type": "row"
@@ -943,9 +1176,9 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 41
+        "y": 46
       },
-      "id": 119,
+      "id": 123,
       "options": {
         "colorMode": "background",
         "graphMode": "area",
