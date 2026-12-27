@@ -10,13 +10,8 @@ spec:
   secretName: litellm-key-coder
   secretKey: api-key
   models:
-  # Cloud coding lanes are the OpenCode Go groups only (no-training policy,
-  # see workhorse-pool.yaml) — repo data never goes to third-party free models.
-  - implementation-pool
-  - workhorse-pool
-  # Z.AI Coding Plan lane: the mutual fallback for the Go lanes (its weekly
-  # credits do not roll over, so the traffic is wanted, not just tolerated).
-  - zai-pool
+  # no-training Go lane only - repo data never reaches free/training models; main.tf's session lanes were removed in PR #6766, re-point before next use.
+  - no-training-pool
 ---
 apiVersion: external-secrets.io/v1alpha1
 kind: PushSecret

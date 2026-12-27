@@ -62,7 +62,7 @@ spec:
       cache_read_input_token_cost: 1e-08
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# order 1: cheapest output of the three and the lowest burn multiplier (2.0x); dropped from workhorse-pool for glm redundancy - here cost rules, not redundancy.
+# order 1: cheapest output of the three and the lowest burn multiplier (2.0x); dropped from the removed workhorse lane for glm redundancy - here cost rules, not redundancy.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:

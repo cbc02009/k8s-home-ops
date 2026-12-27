@@ -16,13 +16,11 @@ data:
       # Not discoverable via /v1/models, so pinned: 524288 is the smallest pin above the compressor's 512k limit that keeps the 0.50 threshold governing (below 512k the trigger floors at 75%); ~2x headroom at ~half a 1M pin's prefill cost.
       context_length: 524288
     fallback_providers:
-      # Last resort after the pool chain: free pool first (zero cost while healthy), then the Z.AI lane (weekly credits do not roll over), then workhorse-pool as cloud overflow.
+      # Last resort after the router: the plan/cash/free floor lane, then the paid COMPLEX tier on separate ledgers.
       - provider: litellm
         model: cheap-pool
       - provider: litellm
-        model: zai-pool
-      - provider: litellm
-        model: workhorse-pool
+        model: complex-pool
     providers:
       litellm:
         base_url: http://litellm.llm:4000/v1
@@ -76,7 +74,7 @@ data:
         # Fast 1M-context cloud lane for parallel exploration and review.
         explorer:
           provider: litellm
-          model: workhorse-pool
+          model: cheap-pool
           max_concurrent_children: 4
         # Free cloud lane: Go's zero-allowance free rungs.
         agentic-local:
@@ -85,19 +83,19 @@ data:
           max_concurrent_children: 1
         implementer:
           provider: litellm
-          model: implementation-pool
+          model: complex-pool
         reviewer:
           provider: litellm
-          model: workhorse-pool
-        # Rare deep-consultation role on the rationed flagship lane.
+          model: cheap-pool
+        # Rare deep-consultation role on the paid COMPLEX tier.
         oracle:
           provider: litellm
-          model: frontier-pool
+          model: complex-pool
           max_concurrent_children: 1
-        # Cheap always-on cloud vision (no-training Go lane).
+        # Cheap always-on cloud vision.
         vision-cloud:
           provider: litellm
-          model: workhorse-pool
+          model: cheap-pool
           max_concurrent_children: 1
       max_iterations: 250
     gateway:
@@ -144,39 +142,24 @@ data:
       connectors:
         enabled: false
     auxiliary:
-      # Always-on cheap cloud vision (no-training Go lane).
+      # Always-on cloud vision.
       vision:
         provider: litellm
-        model: workhorse-pool
-      # gpu-preemptible engines go Pending when SwarmUI holds the GPU, so primaries run on workhorse-pool (the shared Go lane) with cheap-pool as free cover for paid-lane outages.
+        model: cheap-pool
       compression:
         provider: litellm
-        model: zai-pool
+        model: cheap-pool
         timeout: 180
-        fallback_chain:
-          - provider: litellm
-            model: cheap-pool
-          - provider: litellm
-            model: workhorse-pool
       web_extract:
         provider: litellm
-        model: workhorse-pool
+        model: cheap-pool
         timeout: 120
-        fallback_chain:
-          - provider: litellm
-            model: cheap-pool
       approval:
         provider: litellm
-        model: workhorse-pool
+        model: cheap-pool
         timeout: 60
-        fallback_chain:
-          - provider: litellm
-            model: cheap-pool
       session_search:
         provider: litellm
-        model: workhorse-pool
+        model: cheap-pool
         timeout: 120
-        fallback_chain:
-          - provider: litellm
-            model: cheap-pool
-    _config_version: 61
+    _config_version: 62

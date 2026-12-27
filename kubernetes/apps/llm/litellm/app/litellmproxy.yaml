@@ -112,40 +112,15 @@ spec:
     allowed_fails: 1
     enable_pre_call_checks: true
     fallbacks:
-      # Paid lanes fall to cheap-pool FIRST, zai-pool last-resort; deepseek-pool is appended LAST (the only non-windowed floor) and gets no floor of its own (that would loop); imgtagger-pool is deliberately absent - the one lane that must fail, never fall back (prompt2tags' local image-tagging rung).
+      # Every non-zdr lane terminates on cheap-pool, whose order-1 rungs ARE the plan/cash/free floors; imgtagger-pool is deliberately absent - the one lane that must fail, never fall back (prompt2tags' local image-tagging rung).
       # docs: outline Homelab/home-ops-agent-docs/litellm-proxy
-      - workhorse-pool:
-          - cheap-pool
-          - zai-pool
-          - deepseek-pool
-      - frontier-pool:
-          - workhorse-pool
-          - cheap-pool
-          - zai-pool
-          - deepseek-pool
       - reasoning-pool:
           - cheap-pool
-          - zai-pool
-          - deepseek-pool
-      # complex-pool is the auto router's COMPLEX tier; implementation-pool first (the proven flash pair) so a dry M Plan degrades to a proven lane - during the hold, a dry REASONING tier also lands here.
+      # complex-pool is the auto router's COMPLEX tier; a dry M Plan degrades to the proven flash-class floor.
       - complex-pool:
-          - implementation-pool
           - cheap-pool
-          - zai-pool
-          - deepseek-pool
-      - implementation-pool:
-          - cheap-pool
-          - zai-pool
-          - deepseek-pool
-      # The complexity router's own floor: the pooled lane first, then the plain local pool.
+      # The complexity router's own floor.
       - auto:
-          - implementation-pool
-          - cheap-pool
-      # cheap-pool is a leaf whose order-1 rung IS the Z.AI Coding Plan - a cheap-pool failure means those windows are already dry, so it falls straight to the non-windowed prepaid floor.
-      - cheap-pool:
-          - deepseek-pool
-      # The Z.AI lane is itself a fallback target, so it needs its own floor: the free rungs catch a dry Coding Plan window.
-      - zai-pool:
           - cheap-pool
       # Strict-zdr chains terminate on zdr-batch-pool (fail closed): no training-terms pool may appear in a zdr fallback path.
       - zdr-auto:
