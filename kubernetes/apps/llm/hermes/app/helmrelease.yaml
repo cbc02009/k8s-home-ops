@@ -12,6 +12,7 @@ spec:
   dependsOn: []
   values:
     defaultPodOptions:
+      priorityClassName: hermes-gateway
       securityContext:
         fsGroup: 10000
         fsGroupChangePolicy: OnRootMismatch

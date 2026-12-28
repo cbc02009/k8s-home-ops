@@ -10,4 +10,5 @@ resources:
   - ./litellmkey.yaml
   - ./managed-scope.yaml
   - ./ocirepository.yaml
+  - ./priorityclass.yaml
   - ./prometheusrule.yaml
