@@ -24,7 +24,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/sheet-labels
-              tag: 0.12.0@sha256:942e7dd9ab43b76ae768b90d267f7ff3d542321107882f7c75a4987cb621b107
+              tag: 0.12.1@sha256:215b3d255d821a68a70ce92a15300b1425123ad5eeebb6fbf39872f2a70747e3
             probes:
               readiness:
                 enabled: true
