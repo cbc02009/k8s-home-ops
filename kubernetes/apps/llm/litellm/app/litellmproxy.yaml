@@ -190,6 +190,9 @@ spec:
   generalSettings:
     health_check_endpoint: /v1/health
     store_model_in_db: false
+    # rejected-key requests were flooding SpendLogs (~1M rows/day); stop logging them, prune the backlog
+    disable_pre_routing_error_logs: true
+    maximum_spend_logs_retention_period: "30d"
     # Lens agent-tracing store: the LensExporter spend callback + /lens/* proxy routes to the standalone Lens service; no-op until that service is reachable.
     tracing:
       store:
