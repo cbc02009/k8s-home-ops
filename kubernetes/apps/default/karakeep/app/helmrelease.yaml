@@ -48,7 +48,7 @@ spec:
                 secretKeyRef:
                   name: karakeep-secret
                   key: openai_api_key
-              INFERENCE_TEXT_MODEL: workhorse-pool
+              INFERENCE_TEXT_MODEL: cheap-pool
               EMBEDDING_TEXT_MODEL: embed
               DISABLE_PASSWORD_AUTH: true
               DISABLE_SIGNUPS: false
