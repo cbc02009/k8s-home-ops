@@ -44,8 +44,9 @@ spec:
       enabled: true
       rules:
         - alert: BlackboxProbeFailed
+          # max_over_time gate: isolated probe timeouts must not enter pending; 3min continuous failure required.
           expr: |-
-            probe_success == 0
+            max_over_time(probe_success[3m]) == 0
           for: 15m
           labels:
             severity: critical

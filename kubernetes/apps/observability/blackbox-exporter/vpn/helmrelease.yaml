@@ -50,8 +50,9 @@ spec:
       enabled: true
       rules:
         - alert: VPNBlackboxProbeFailed
+          # max_over_time gate: an isolated probe timeout must not enter pending; 3min continuous failure required.
           expr: |-
-            probe_success == 0
+            max_over_time(probe_success[3m]) == 0
           for: 15m
           labels:
             severity: critical
@@ -60,7 +61,7 @@ spec:
               The host {{ $labels.target }} is currently unreachable
         - alert: VPNICMPProbeDown
           expr: |-
-            probe_success{job="vpn_icmp_probe"} == 0
+            max_over_time(probe_success{job="vpn_icmp_probe"}[3m]) == 0
           for: 15m
           labels:
             severity: critical
@@ -68,7 +69,9 @@ spec:
             summary: |-
               ICMP probe to {{ $labels.target }} via the VPN has been failing for more than 15 minutes
         - alert: VPNHTTPProbeDown
-          expr: probe_success{job="vpn_http_probe"} == 0
+          # max_over_time gate: isolated probe timeouts must not enter pending; 3min of continuous failure required.
+          expr: |-
+            max_over_time(probe_success{job="vpn_http_probe"}[3m]) == 0
           for: 15m
           labels:
             severity: critical
