@@ -23,14 +23,14 @@ spec:
     - name: certificates
       rules:
         - alert: CertManagerCertExpirySoon
-          # 25%-of-validity threshold (upstream mixin hardcodes 21d, which never satisfies the shortlived-profile 160h certs and fires permanently).
+          # 10%-of-validity: below cert-manager's renewal point, so it fires only on a missed renewal (25% fired every cycle).
           expr: |
             avg by (exported_namespace, namespace, name) (
             certmanager_certificate_expiration_timestamp_seconds - time())
               < on (exported_namespace, namespace, name)
             avg by (exported_namespace, namespace, name) (
             (certmanager_certificate_not_after_timestamp_seconds
-              - certmanager_certificate_not_before_timestamp_seconds) * 0.25)
+              - certmanager_certificate_not_before_timestamp_seconds) * 0.10)
           for: 15m
           labels:
             severity: warning

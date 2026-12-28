@@ -9,10 +9,12 @@ spec:
     - name: litellm.rules
       rules:
         - alert: LiteLLMFallbackChainExhausted
+          # for: 15m requires failures sustained across a full [15m] window - an isolated failure keeps increase>0 for 15m.
           expr: |-
             sum by (requested_model, exception_status, exception_class) (
               increase(litellm_deployment_failed_fallbacks_total[15m])
             ) > 0
+          for: 15m
           annotations:
             summary: >-
               LiteLLM {{ $labels.requested_model }} fallback chain exhausted — no working deployment
