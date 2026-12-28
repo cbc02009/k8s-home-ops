@@ -50,7 +50,7 @@ spec:
       enabled: true
       rules:
         - alert: VPNBlackboxProbeFailed
-          # min_over_time gate: an isolated probe timeout must not enter pending; 3min continuous failure required.
+          # max_over_time gate: an isolated probe timeout must not enter pending; 3min continuous failure required.
           expr: |-
             max_over_time(probe_success[3m]) == 0
           for: 15m
@@ -69,7 +69,7 @@ spec:
             summary: |-
               ICMP probe to {{ $labels.target }} via the VPN has been failing for more than 15 minutes
         - alert: VPNHTTPProbeDown
-          # min_over_time gate: isolated probe timeouts must not enter pending; 3min of continuous failure required.
+          # max_over_time gate: isolated probe timeouts must not enter pending; 3min of continuous failure required.
           expr: |-
             max_over_time(probe_success{job="vpn_http_probe"}[3m]) == 0
           for: 15m
