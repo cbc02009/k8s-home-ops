@@ -28,6 +28,7 @@ spec:
     drainTimeout: 180s
   telemetry:
     # Slim text access log: the default JSON ships ~30 fields (~3.5KB/line, ~550k/day) — a top-3 log-volume source.
+    # DOWNSTREAM_REMOTE_ADDRESS: names clients behind rejected-request storms; upstream apps only see this gateway's IP.
     accessLog:
       settings:
         - sinks:
@@ -36,7 +37,7 @@ spec:
                 path: /dev/stdout
           format:
             type: Text
-            text: '%REQ(:METHOD)% %REQ(X-ENVOY-ORIGINAL-PATH?:PATH)% %RESPONSE_CODE% %DURATION%ms %UPSTREAM_HOST% %BYTES_RECEIVED%/%BYTES_SENT%'
+            text: '%DOWNSTREAM_REMOTE_ADDRESS% %REQ(:METHOD)% %REQ(X-ENVOY-ORIGINAL-PATH?:PATH)% %RESPONSE_CODE% %DURATION%ms %UPSTREAM_HOST% %BYTES_RECEIVED%/%BYTES_SENT%'
     metrics:
       prometheus:
         compression:
