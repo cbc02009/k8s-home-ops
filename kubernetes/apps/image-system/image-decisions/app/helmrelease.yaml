@@ -58,7 +58,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-decisions
-              tag: 0.6.0@sha256:40da2eda26f227848ccff608e5ead1e92e24a8e73e79e6874fd84d0c137cbd4d
+              tag: 0.7.0@sha256:918c2e429982a06cf66d7e6d4c4ecd36d3cde97de7f511c741a98a8198549938
             env:
               RUST_LOG: info
             envFrom:
