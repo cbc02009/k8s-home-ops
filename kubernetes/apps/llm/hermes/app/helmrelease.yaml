@@ -21,6 +21,9 @@ spec:
       hermes:
         annotations:
           reloader.stakater.com/auto: "true"
+        pod:
+          # Gateway drain budget is 60s (agent.restart_drain_timeout) plus teardown; the 30s default SIGKILLs it mid-drain and fences in-flight turns as unknown.
+          terminationGracePeriodSeconds: 120
         initContainers:
           # The init logic lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
           # docs: outline Homelab/home-ops-agent-docs/hermes-app
