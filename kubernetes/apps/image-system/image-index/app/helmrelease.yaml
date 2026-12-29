@@ -67,7 +67,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-index
-              tag: 0.5.0@sha256:feba79b62681e28e8f90fc721f97e9be93c375bde33762b9ad58628e3cef7006
+              tag: 0.6.0@sha256:0cde989f63b0c367bdf949143d28f6bf513337b97c8e838e2b6b3e7a540c9f93
             env:
               IMAGE_INDEX_ROOTS: /images
               IMAGE_INDEX_THUMB_DIR: /thumbs
