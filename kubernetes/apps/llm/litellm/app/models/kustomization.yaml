@@ -8,6 +8,7 @@ resources:
   - ./cheap-pool.yaml
   - ./complex-pool.yaml
   - ./embed.yaml
+  - ./eval-candidates.yaml
   - ./imgtagger.yaml
   - ./imgtagger-pool.yaml
   - ./memini-pool.yaml
