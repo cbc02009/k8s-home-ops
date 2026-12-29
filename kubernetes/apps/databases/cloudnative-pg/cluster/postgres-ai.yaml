@@ -45,7 +45,7 @@ spec:
     limits:
       memory: 2Gi
   storage:
-    size: 40Gi
+    size: 20Gi
     resizeInUseVolumes: true
     storageClass: rawfile-localpv
   superuserSecret:
