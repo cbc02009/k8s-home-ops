@@ -23,6 +23,7 @@ spec:
             data:
               IMAGE_INDEX_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_index?sslmode=disable"
               IMGTAG_API_KEY: "{{ .imgtags_api_key }}"
+              IMAGE_INDEX_INGEST_TOKEN: "{{ .ingest_token }}"
               INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
               INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
               INIT_POSTGRES_USER: "{{ .pg_user }}"
@@ -75,6 +76,7 @@ spec:
               IMGTAG_BASE_URL: http://litellm.llm:4000/v1
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
+              IMAGE_INDEX_INGEST_DIR: /images/sources/agent
             envFrom:
               - secretRef:
                   name: image-index
@@ -122,3 +124,10 @@ spec:
         globalMounts:
           - path: /images
             readOnly: true
+      # rw jail for agent-ingested bytes; the parent /images mount stays read-only
+      agent-ingest:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/swarmui/output/sources/agent
+        globalMounts:
+          - path: /images/sources/agent
