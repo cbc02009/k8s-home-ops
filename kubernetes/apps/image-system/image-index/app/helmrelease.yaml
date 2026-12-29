@@ -69,14 +69,14 @@ spec:
               repository: git.ctec.run/idea-forge/image-index
               tag: 0.6.0@sha256:0cde989f63b0c367bdf949143d28f6bf513337b97c8e838e2b6b3e7a540c9f93
             env:
-              IMAGE_INDEX_ROOTS: /images
+              IMAGE_INDEX_ROOTS: /images,/sources
               IMAGE_INDEX_THUMB_DIR: /thumbs
               IMAGE_INDEX_SCAN_INTERVAL_SECS: "600"
               IMAGE_INDEX_DECISIONS_URL: http://image-ledger.image-system.svc.cluster.local:8081
               IMGTAG_BASE_URL: http://litellm.llm:4000/v1
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
-              IMAGE_INDEX_INGEST_DIR: /images/sources/agent
+              IMAGE_INDEX_INGEST_DIR: /sources/sources/agent
             envFrom:
               - secretRef:
                   name: image-index
@@ -124,10 +124,19 @@ spec:
         globalMounts:
           - path: /images
             readOnly: true
-      # rw jail for agent-ingested bytes; the parent /images mount stays read-only
+      # the sources corpus lives on its own dataset: its own snapshots/quota, and
+      # pruning SwarmUI outputs can never touch source bytes
+      sources:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/image-sources
+        globalMounts:
+          - path: /sources
+            readOnly: true
+      # rw jail for agent-ingested bytes; every other mount stays read-only
       agent-ingest:
         type: nfs
         server: ${CONFIG_TRUENAS_HOST}
-        path: /mnt/smoltank/swarmui/output/sources/agent
+        path: /mnt/smoltank/image-sources/sources/agent
         globalMounts:
-          - path: /images/sources/agent
+          - path: /sources/sources/agent
