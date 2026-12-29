@@ -13,7 +13,8 @@ spec:
     namespace: null
     createNamespace: false
     replicaCount: 1
-    timezone: America/New_York
+    # webhook default for unstamped pods; follows the cluster-wide substitute instead of a literal
+    timezone: ${CONFIG_TZ}
     cronJobTimeZone: true
     webhook:
       certManager:

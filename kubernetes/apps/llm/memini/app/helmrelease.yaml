@@ -135,6 +135,8 @@ spec:
             runAsGroup: 2000
         cronjob:
           schedule: "0 5 * * *"
+          # k8tz already stamps America/New_York on CronJob CREATE; declared here so it is GitOps-owned
+          timeZone: ${CONFIG_TZ}
         containers:
           fsck:
             env:
