@@ -45,7 +45,8 @@ spec:
     limits:
       memory: 2Gi
   storage:
-    size: 30Gi
+    size: 40Gi
+    resizeInUseVolumes: true
     storageClass: rawfile-localpv
   superuserSecret:
     name: cloudnative-pg
