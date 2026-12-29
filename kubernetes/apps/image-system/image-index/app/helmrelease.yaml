@@ -124,8 +124,7 @@ spec:
         globalMounts:
           - path: /images
             readOnly: true
-      # the sources corpus lives on its own dataset: its own snapshots/quota, and
-      # pruning SwarmUI outputs can never touch source bytes
+      # sources corpus on its own dataset: SwarmUI output pruning can never touch it; docs: outline Homelab/home-ops-agent-docs/image-sources
       sources:
         type: nfs
         server: ${CONFIG_TRUENAS_HOST}
