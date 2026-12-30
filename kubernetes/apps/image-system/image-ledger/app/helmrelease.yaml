@@ -3,7 +3,7 @@
 apiVersion: helm.toolkit.fluxcd.io/v2
 kind: HelmRelease
 metadata:
-  name: &app image-decisions
+  name: &app image-ledger
 spec:
   chartRef:
     kind: OCIRepository
@@ -11,7 +11,7 @@ spec:
   interval: 1h
   values:
     externalSecrets:
-      image-decisions:
+      image-ledger:
         secretStoreRef:
           kind: ClusterSecretStore
           name: onepassword-connect
@@ -21,7 +21,7 @@ spec:
           template:
             engineVersion: v2
             data:
-              IMAGE_DECISIONS_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_decisions?sslmode=disable"
+              IMAGE_LEDGER_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_decisions?sslmode=disable"
               INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
               INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
               INIT_POSTGRES_USER: "{{ .pg_user }}"
@@ -29,6 +29,7 @@ spec:
               INIT_POSTGRES_HOST: "postgres-ai-rw.databases.svc.cluster.local"
               INIT_POSTGRES_DBNAME: "image_decisions"
         dataFrom:
+          # the 1Password item and database keep the pre-rename name (data identity, not app name)
           - extract:
               key: image-decisions
           - extract:
@@ -43,7 +44,7 @@ spec:
         runAsGroup: 2000
         seccompProfile: { type: RuntimeDefault }
     controllers:
-      image-decisions:
+      image-ledger:
         annotations:
           reloader.stakater.com/auto: "true"
         initContainers:
@@ -53,17 +54,17 @@ spec:
               tag: "19.0.0"
             envFrom:
               - secretRef:
-                  name: image-decisions
+                  name: image-ledger
         containers:
           app:
             image:
-              repository: git.ctec.run/idea-forge/image-decisions
-              tag: 0.7.0@sha256:918c2e429982a06cf66d7e6d4c4ecd36d3cde97de7f511c741a98a8198549938
+              repository: git.ctec.run/idea-forge/image-ledger
+              tag: 0.9.0@sha256:e4b1c8f49180d84a857c08f3913b4ee3684c0dfc2897ce0dd521492dbbfe62e2
             env:
               RUST_LOG: info
             envFrom:
               - secretRef:
-                  name: image-decisions
+                  name: image-ledger
             probes:
               readiness:
                 enabled: true

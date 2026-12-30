@@ -80,6 +80,20 @@ spec:
           - matches:
               - path:
                   type: PathPrefix
+                  value: /ledger
+            filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplacePrefixMatch
+                    replacePrefixMatch: /
+            backendRefs:
+              - name: image-ledger
+                port: 8081
+          # /dec is the pre-rename alias; drop it once no consumer defaults to it
+          - matches:
+              - path:
+                  type: PathPrefix
                   value: /dec
             filters:
               - type: URLRewrite
@@ -88,7 +102,7 @@ spec:
                     type: ReplacePrefixMatch
                     replacePrefixMatch: /
             backendRefs:
-              - name: image-decisions
+              - name: image-ledger
                 port: 8081
           - backendRefs:
               - identifier: app
