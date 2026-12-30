@@ -1,0 +1,29 @@
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.33.0/service-v1.json
+apiVersion: v1
+kind: Service
+metadata:
+  name: u1
+spec:
+  ports:
+    - name: http
+      port: 80
+      protocol: TCP
+      targetPort: http
+---
+# yaml-language-server: $schema=https://raw.githubusercontent.com/yannh/kubernetes-json-schema/master/v1.33.0/endpointslice-discovery.k8s.io-v1.json
+apiVersion: discovery.k8s.io/v1
+kind: EndpointSlice
+metadata:
+  name: u1
+  labels:
+    kubernetes.io/service-name: u1
+addressType: IPv4
+endpoints:
+  # U1 printer (u1.ctec.internal), DHCP-reserved in Unifi; plain HTTP hop, TLS terminates at the gateway.
+  - addresses:
+      - 192.168.4.211
+ports:
+  - name: http
+    port: 80
+    protocol: TCP
