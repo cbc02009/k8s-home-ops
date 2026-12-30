@@ -18,6 +18,8 @@ spec:
         .env: |
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
+          # Escape-hatch fallback lane: the multiplexed gateway resolves provider credentials from the profile secret scope, so a key only in the pod env (secret hermes) is invisible to every profile.
+          DEEPSEEK_API_KEY={{ .deepseek_api_key }}
           SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
           SWARMUI_URL=http://swarmui.llm.svc.cluster.local:7801
           SWARMUI_TOKEN={{ .swarmui_agent_api_key }}
@@ -28,6 +30,12 @@ spec:
         - regexp:
             source: "(.*)"
             target: "camofox_$1"
+    - extract:
+        key: deepseek
+      rewrite:
+        - regexp:
+            source: "(.*)"
+            target: "deepseek_$1"
     # SwarmUI agent account's API token (field "agent_api_key" - an exception to the usual api_key name), scoped on the SwarmUI side to a generate-only role.
     - extract:
         key: swarmui
