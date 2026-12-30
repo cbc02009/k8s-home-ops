@@ -2,7 +2,6 @@
 apiVersion: v1alpha1
 kind: KubeletConfig
 config:
-  # Kubelet default maxPods is 110; MCP namespace growth is pushing the control
-  # plane nodes against it (uiharu ~102 non-terminated pods). Per-node podCIDR
-  # is a /24 (254 addresses), so 250 stays inside the IP budget.
+  # 250 is the cap that fits the /24 per-node podCIDR budget (default is 110)
+  # docs: outline Homelab/home-ops-agent-docs/talos-kubelet-maxpods
   maxPods: 250
