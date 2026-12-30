@@ -19,7 +19,7 @@ spec:
   postBuild:
     substitute:
       APP: *app
-      PVC_CAPACITY: 5Gi
+      PVC_CAPACITY: 20Gi
   prune: true
   sourceRef:
     kind: GitRepository

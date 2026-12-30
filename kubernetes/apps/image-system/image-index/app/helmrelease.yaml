@@ -23,6 +23,7 @@ spec:
             data:
               IMAGE_INDEX_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_index?sslmode=disable"
               IMGTAG_API_KEY: "{{ .imgtags_api_key }}"
+              IMAGE_INDEX_INGEST_TOKEN: "{{ .ingest_token }}"
               INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
               INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
               INIT_POSTGRES_USER: "{{ .pg_user }}"
@@ -66,15 +67,16 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-index
-              tag: 0.5.0@sha256:feba79b62681e28e8f90fc721f97e9be93c375bde33762b9ad58628e3cef7006
+              tag: 0.6.0@sha256:0cde989f63b0c367bdf949143d28f6bf513337b97c8e838e2b6b3e7a540c9f93
             env:
-              IMAGE_INDEX_ROOTS: /images
+              IMAGE_INDEX_ROOTS: /images,/sources
               IMAGE_INDEX_THUMB_DIR: /thumbs
               IMAGE_INDEX_SCAN_INTERVAL_SECS: "600"
               IMAGE_INDEX_DECISIONS_URL: http://image-ledger.image-system.svc.cluster.local:8081
               IMGTAG_BASE_URL: http://litellm.llm:4000/v1
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
+              IMAGE_INDEX_INGEST_DIR: /sources/sources/agent
             envFrom:
               - secretRef:
                   name: image-index
@@ -122,3 +124,17 @@ spec:
         globalMounts:
           - path: /images
             readOnly: true
+      # docs: outline Homelab/home-ops-agent-docs/image-sources
+      sources:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/image-sources
+        globalMounts:
+          - path: /sources
+            readOnly: true
+      agent-ingest:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/image-sources/sources/agent
+        globalMounts:
+          - path: /sources/sources/agent
