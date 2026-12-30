@@ -16,11 +16,11 @@ data:
       # Not discoverable via /v1/models, so pinned: 524288 is the smallest pin above the compressor's 512k limit that keeps the 0.50 threshold governing (below 512k the trigger floors at 75%); ~2x headroom at ~half a 1M pin's prefill cost.
       context_length: 524288
     fallback_providers:
-      # Last resort after the router: plan/cash/free floor, paid COMPLEX tier, then DeepSeek paygo escape hatch.
+      # Last resort chain: cheap-pool floor, deepseek-paygo cash floor, then the direct DeepSeek escape hatch that survives a litellm outage.
       - provider: litellm
         model: cheap-pool
       - provider: litellm
-        model: complex-pool
+        model: deepseek-paygo
       - provider: deepseek
         model: deepseek-flash
     providers:
@@ -62,7 +62,7 @@ data:
       local_stream_stale_timeout: 900
       restart_drain_timeout: 60
       api_max_retries: 2
-      reasoning_effort: medium
+      reasoning_effort: low
     approvals:
       mode: smart
     display:
