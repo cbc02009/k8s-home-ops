@@ -34,3 +34,4 @@ resources:
   - ./sonarr/ks.yaml
   - ./spoolman/ks.yaml
   - ./tautulli/ks.yaml
+  - ./u1/ks.yaml
