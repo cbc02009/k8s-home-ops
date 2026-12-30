@@ -2,6 +2,4 @@
 apiVersion: v1alpha1
 kind: KubeletConfig
 config:
-  # 250 is the cap that fits the /24 per-node podCIDR budget (default is 110)
-  # docs: outline Homelab/home-ops-agent-docs/talos-kubelet-maxpods
   maxPods: 250
