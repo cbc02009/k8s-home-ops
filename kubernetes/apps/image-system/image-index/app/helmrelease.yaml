@@ -23,7 +23,6 @@ spec:
             data:
               IMAGE_INDEX_DATABASE_URL: "postgres://{{ .pg_user }}:{{ .pg_pass }}@postgres-ai-rw.databases.svc.cluster.local:5432/image_index?sslmode=disable"
               IMGTAG_API_KEY: "{{ .imgtags_api_key }}"
-              IMAGE_INDEX_INGEST_TOKEN: "{{ .ingest_token }}"
               INIT_POSTGRES_SUPER_USER: "{{ .postgres_super_user }}"
               INIT_POSTGRES_SUPER_PASS: "{{ .postgres_super_pass }}"
               INIT_POSTGRES_USER: "{{ .pg_user }}"
@@ -36,8 +35,6 @@ spec:
               key: litellm
               property: imgtags_api_key
         dataFrom:
-          - extract:
-              key: image-index
           - extract:
               key: postgres
             rewrite:
@@ -67,7 +64,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-index
-              tag: 0.6.0@sha256:0cde989f63b0c367bdf949143d28f6bf513337b97c8e838e2b6b3e7a540c9f93
+              tag: 0.6.1@sha256:3b653eab9d1bbe8476bc15b1fce4b3b30f962cef460adaf093f188c52cc106a8
             env:
               IMAGE_INDEX_ROOTS: /images,/sources
               IMAGE_INDEX_THUMB_DIR: /thumbs
