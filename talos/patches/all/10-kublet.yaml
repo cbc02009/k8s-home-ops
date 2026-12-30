@@ -6,8 +6,7 @@ config:
     maxContainerRestartPeriod: 60s
   imageMaximumGCAge: 168h
   # maxParallelImagePulls: 3
-  maxPods: 250 # 250 is the cap that fits the /24 per-node podCIDR budget (default is 110)
-  # docs: outline Homelab/home-ops-agent-docs/talos-kubelet-maxpods
+  maxPods: 250
   serializeImagePulls: false
   shutdownGracePeriod: 90s
   shutdownGracePeriodCriticalPods: 60s
