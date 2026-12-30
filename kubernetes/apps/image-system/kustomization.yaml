@@ -7,8 +7,8 @@ components:
   - ../../components/common
 resources:
   - ./namespace.yaml
-  - ./image-decisions/ks.yaml
   - ./image-gallery/ks.yaml
   - ./image-index/ks.yaml
+  - ./image-ledger/ks.yaml
   - ./image-review/ks.yaml
   - ./review-engine/ks.yaml
