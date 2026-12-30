@@ -18,7 +18,6 @@ spec:
         .env: |
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
-          # Escape-hatch fallback lane: the multiplexed gateway resolves provider credentials from the profile secret scope, so a key only in the pod env (secret hermes) is invisible to every profile.
           DEEPSEEK_API_KEY={{ .deepseek_api_key }}
           SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
           SWARMUI_URL=http://swarmui.llm.svc.cluster.local:7801
