@@ -26,7 +26,6 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/manavault
-              # Build of the fork's main at 9c5db434, baked by idea-forge/container-images (apps/manavault). Bump = the VERSION commit in that bake file.
               tag: 2.5.0-test.3@sha256:c74881ff8c93402addb749343cf559992bdc0d9cfea8980eaece15d5664c00a5
             env:
               TZ: ${CONFIG_TZ}
