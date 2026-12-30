@@ -36,6 +36,8 @@ spec:
               property: imgtags_api_key
         dataFrom:
           - extract:
+              key: image-index
+          - extract:
               key: postgres
             rewrite:
               - regexp:
