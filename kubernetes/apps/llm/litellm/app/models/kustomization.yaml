@@ -7,6 +7,7 @@ resources:
   - ./classifier-pool.yaml
   - ./cheap-pool.yaml
   - ./complex-pool.yaml
+  - ./deepseek-paygo.yaml
   - ./embed.yaml
   - ./eval-candidates.yaml
   - ./imgtagger.yaml

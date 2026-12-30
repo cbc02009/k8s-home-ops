@@ -1,0 +1,39 @@
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# Non-windowed deepseek cash floor appended last to fallback chains - prepaid insurance, not a default route; the endpoint defaults thinking on and reasoning_effort: none 400s, so it is disabled at deployment level; trains on submitted data, so it never joins a no-training chain.
+# docs: outline Homelab/home-ops-agent-docs/litellm-model-lanes
+
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
+# $8 of the $30/mo deepseek cash ceiling - the floor every non-zdr chain ends on.
+apiVersion: litellm.home-operations.com/v1alpha1
+kind: LiteLLMModel
+metadata:
+  name: deepseek-paygo-deepseek-flash
+  labels:
+    litellm.home-operations.com/managed-by: flux
+spec:
+  modelName: deepseek-paygo
+  proxyRef: litellm
+  params:
+    model: deepseek/deepseek-flash
+    apiBase: https://api.deepseek.com
+    apiKey: "os.environ/DEEPSEEK_API_KEY"
+    additional:
+      order: 1
+      weight: 1
+      max_parallel_requests: 2
+      max_budget: 8
+      budget_duration: "30d"
+      thinking:
+        type: disabled
+  info:
+    mode: chat
+    maxInputTokens: 1000000
+    maxOutputTokens: 384000
+    supportsFunctionCalling: true
+    supportsVision: true
+    supportsPromptCaching: true
+    extra:
+      input_cost_per_token: 3e-07
+      output_cost_per_token: 1.2e-06
+      cache_read_input_token_cost: 6e-09
