@@ -1,6 +1,0 @@
----
-apiVersion: v1alpha1
-kind: KubeletConfig
-config:
-  # docs: outline Homelab/home-ops-agent-docs/talos-kubelet-maxpods
-  maxPods: 250
