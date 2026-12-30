@@ -124,7 +124,6 @@ spec:
         globalMounts:
           - path: /images
             readOnly: true
-      # sources corpus on its own dataset: SwarmUI output pruning can never touch it; docs: outline Homelab/home-ops-agent-docs/image-sources
       sources:
         type: nfs
         server: ${CONFIG_TRUENAS_HOST}
@@ -132,7 +131,6 @@ spec:
         globalMounts:
           - path: /sources
             readOnly: true
-      # rw jail for agent-ingested bytes; every other mount stays read-only
       agent-ingest:
         type: nfs
         server: ${CONFIG_TRUENAS_HOST}
