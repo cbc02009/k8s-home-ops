@@ -23,8 +23,8 @@ spec:
         containers:
           app:
             image:
-              repository: git.ctec.run/idea-forge/sheet-labels
-              tag: 0.12.3@sha256:184774d4cfab29e6139051162d5f5cc02ad14f551b695aa7b98052f65d05b148
+              repository: git.ctec.run/idea-forge/review-engine
+              tag: 0.13.0@sha256:dbdc5acde2a7a4ad7e2e35928c6661010faae9cbc8fa59f183a55f423ab3106e
             probes:
               readiness:
                 enabled: true
