@@ -6,6 +6,7 @@ config:
     maxContainerRestartPeriod: 60s
   imageMaximumGCAge: 168h
   # maxParallelImagePulls: 3
+  maxPods: 250
   serializeImagePulls: false
   shutdownGracePeriod: 90s
   shutdownGracePeriodCriticalPods: 60s
