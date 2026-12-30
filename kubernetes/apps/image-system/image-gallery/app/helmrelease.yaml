@@ -90,6 +90,20 @@ spec:
             backendRefs:
               - name: image-decisions
                 port: 8081
+          # canonical prefix for the renamed image-ledger service; /dec stays a permanent alias
+          - matches:
+              - path:
+                  type: PathPrefix
+                  value: /ledger
+            filters:
+              - type: URLRewrite
+                urlRewrite:
+                  path:
+                    type: ReplacePrefixMatch
+                    replacePrefixMatch: /
+            backendRefs:
+              - name: image-decisions
+                port: 8081
           - backendRefs:
               - identifier: app
                 port: *port
