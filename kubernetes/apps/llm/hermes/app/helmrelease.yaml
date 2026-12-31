@@ -75,7 +75,6 @@ spec:
               TZ: ${CONFIG_TZ}
               # Managed scope: the projected /etc/hermes-managed volume carries the admin .env + config overlay applied LAST with override to every profile; kept separate from the image's /etc/hermes so chromium-executable-path and image-provenance.json stay visible.
               HERMES_MANAGED_DIR: /etc/hermes-managed
-              SEARXNG_URL: http://searxng.default.svc.cluster.local:8080
               # postgres-ai read-only role (provisioned out-of-band): libpq connection defaults; PGPASSWORD arrives via envFrom (secret hermes).
               PGHOST: postgres-ai-rw.databases.svc.cluster.local
               PGPORT: "5432"
