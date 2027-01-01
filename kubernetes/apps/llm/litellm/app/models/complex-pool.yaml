@@ -37,7 +37,7 @@ spec:
 
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 1 (w1): MiniMax-M4 on the PAYGO key (cash, not the M Plan) - the pool top-quality model on its own cash ledger so the M Plan rung keeps its weekly bucket headroom; $25/30d cap at measured volume, order-1 siblings carry the lane when it trips.
+# Order 2 (w1): MiniMax-M4 on the PAYGO key (cash, not the M Plan) - overflow only, so the M Plan rung draws its prepaid bucket at order 1 before any cash M4 is bought; $25/30d cap at measured volume.
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -52,7 +52,7 @@ spec:
     apiBase: https://api.minimax.io/v1
     apiKey: "os.environ/MINIMAX_PAYGO_API_KEY"
     additional:
-      order: 1
+      order: 2
       weight: 1
       max_parallel_requests: 2
       max_budget: 25
