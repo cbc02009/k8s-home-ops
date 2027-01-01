@@ -26,6 +26,17 @@ module "clusterops_user" {
   attributes = jsonencode({ agent = true })
 }
 
+# Coder MCP machine identity; `users` is the group oauth2-coder authorizes.
+module "hermes_agents_user" {
+  source     = "./modules/service_user"
+  username   = "hermes-agents"
+  name       = "Hermes agents"
+  email      = "hermes-agents@ctec.run"
+  password   = module.secret_coder.fields["agent_password"]
+  groups     = [authentik_group.users.id]
+  attributes = jsonencode({ agent = true })
+}
+
 # Agent scope flows only from `users` group membership (via its oauth2_application policy bindings); LiteLLM role from the litellm_role=proxy_admin group attribute must match LitellmUserRoles - legacy "admin"/"user" values are removed upstream and silently ignored (see expressions/openid-scope-litellm-role.py).
 # docs: outline Homelab/home-ops-agent-docs/authentik
 resource "authentik_group" "litellm-admin" {
