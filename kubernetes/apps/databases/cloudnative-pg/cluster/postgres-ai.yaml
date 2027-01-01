@@ -37,7 +37,7 @@ spec:
       max_connections: "300"
       work_mem: 16MB
   primaryUpdateStrategy: unsupervised
-  primaryUpdateMethod: switchover
+  primaryUpdateMethod: restart
   resources:
     requests:
       cpu: 200m

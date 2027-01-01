@@ -29,7 +29,7 @@ spec:
       max_connections: "100"
       max_parallel_workers: "100"
   primaryUpdateStrategy: unsupervised
-  primaryUpdateMethod: switchover
+  primaryUpdateMethod: restart
   resources:
     requests:
       cpu: 100m

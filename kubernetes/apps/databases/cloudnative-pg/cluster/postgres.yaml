@@ -27,7 +27,7 @@ spec:
       work_mem: 64MB
       shared_buffers: 128MB
   primaryUpdateStrategy: unsupervised
-  primaryUpdateMethod: switchover
+  primaryUpdateMethod: restart
   resources:
     requests:
       cpu: 200m
