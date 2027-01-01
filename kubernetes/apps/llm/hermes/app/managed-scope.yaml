@@ -19,7 +19,6 @@ spec:
           CAMOFOX_API_KEY={{ .camofox_api_key }}
           CAMOFOX_URL=http://camofox.llm.svc.cluster.local:9377
           DEEPSEEK_API_KEY={{ .deepseek_api_key }}
-          SEARXNG_URL=http://searxng.default.svc.cluster.local:8080
           SWARMUI_URL=http://swarmui.llm.svc.cluster.local:7801
           SWARMUI_TOKEN={{ .swarmui_agent_api_key }}
   dataFrom:
