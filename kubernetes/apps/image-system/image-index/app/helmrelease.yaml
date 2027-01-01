@@ -66,7 +66,7 @@ spec:
           app:
             image:
               repository: git.ctec.run/idea-forge/image-index
-              tag: 0.6.1@sha256:3b653eab9d1bbe8476bc15b1fce4b3b30f962cef460adaf093f188c52cc106a8
+              tag: 0.7.0@sha256:cc8623f8161a4714d0172068672e5f9605e6dd48a84a59f86a5bd2b7e0cb3841
             env:
               IMAGE_INDEX_ROOTS: /images,/sources
               IMAGE_INDEX_THUMB_DIR: /thumbs
@@ -76,6 +76,7 @@ spec:
               IMGTAG_MODEL: imgtagger-pool
               RUST_LOG: info
               IMAGE_INDEX_INGEST_DIR: /sources/sources/agent
+              IMAGE_INDEX_INGEST_DIR_CIVITAI: /sources/sources/civitai/ingest
             envFrom:
               - secretRef:
                   name: image-index
@@ -137,3 +138,9 @@ spec:
         path: /mnt/smoltank/image-sources/sources/agent
         globalMounts:
           - path: /sources/sources/agent
+      civitai-ingest:
+        type: nfs
+        server: ${CONFIG_TRUENAS_HOST}
+        path: /mnt/smoltank/image-sources/sources/civitai/ingest
+        globalMounts:
+          - path: /sources/sources/civitai/ingest
