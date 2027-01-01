@@ -5,4 +5,4 @@ kind: MCPGroup
 metadata:
   name: mcp-tools-ops
 spec:
-  description: Cluster-ops and observability MCP tools, served by mcp-gateway-ops (kubectl, flux, kubesearch, talos, kguardian, arr, truenas, unifi, prometheus, victorialogs, grafana, litellm-admin).
+  description: Cluster-ops and observability MCP tools, served by mcp-gateway-ops (kubectl, flux, kubesearch, talos, kguardian, arr, truenas, unifi, prometheus, victorialogs, grafana, litellm-admin, immich).
