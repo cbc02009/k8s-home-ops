@@ -67,3 +67,13 @@ spec:
           for: 1m
           labels:
             severity: warning
+        # Reported by the healthy instances, not the diverged one (its collector cannot reach a fenced postmaster).
+        - alert: ReplicaDiverged
+          annotations:
+            description: Cluster {{ $labels.job }} reports {{ $value }} replica(s) diverged from the primary's timeline. CloudNativePG fences them and will not self-heal; rebuild with `kubectl cnpg destroy <cluster> <instance>`.
+            summary: A CNPG replica diverged from the primary's timeline
+          expr: |-
+            max by (namespace, job) (cnpg_collector_replicas_diverged) > 0
+          for: 5m
+          labels:
+            severity: critical
