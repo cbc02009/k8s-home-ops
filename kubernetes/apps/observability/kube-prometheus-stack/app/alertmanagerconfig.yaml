@@ -36,6 +36,13 @@ spec:
           - name: alertname
             value: TagBurstActive
             matchType: =
+      # Node-down alerts are severity=warning, so the critical-only route below never carried them to Discord.
+      - receiver: discord
+        continue: true
+        matchers:
+          - name: alertname
+            value: KubeNodeNotReady|KubeNodeUnreachable|KubeletInstanceUnreachable
+            matchType: =~
       # Mirror every alert into the LLM triage pipeline (continue: true keeps the Discord path unchanged).
       - receiver: triage
         continue: true
