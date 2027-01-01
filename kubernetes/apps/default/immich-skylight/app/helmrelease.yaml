@@ -50,7 +50,7 @@ spec:
           main:
             image:
               repository: git.ctec.run/idea-forge/immich-skylight
-              tag: 0.1.0@sha256:6e22a13be25917326fce53a8a91ee245fdbb5c16543ff62ac0c0d440fb8f1ccc
+              tag: 0.2.0@sha256:9baeb633c70b045db48f15cd90203ddb9d0ae3d7bd3c4f93c07ed984959fa832
             envFrom:
               - secretRef:
                   name: immich-skylight-secret
