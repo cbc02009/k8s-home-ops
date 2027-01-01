@@ -36,7 +36,7 @@ spec:
     # 1800s matches the nvidia ModelPool's reclaimAfter — the pool parks the
     # tagger after this idle window, freeing the GPU for the worker.
     idleTimeoutSeconds: 1800
-  replicas: 1
+  # ModelPool owns replicas; the gpu-arbiter policy denies any other writer (including Flux)
   priority: normal
   # gpu-interactive (1000) preempts the swarmui-backend worker (gpu-burst, 500); the pool owns spec.replicas - scale-ups are slot requests, bare scale-downs are reverted, parks go through the modelpool-drained annotation + replicas 0.
   priorityClassName: gpu-interactive
