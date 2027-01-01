@@ -53,9 +53,18 @@ spec:
         # Authentik OIDC is the only way in: disable built-in email/password login.
         - name: CODER_PASSWORD_ENABLE
           value: "false"
+        # Coder as an OAuth2 provider, so toolhive can authenticate to the remote MCP endpoint with a session token.
+        - name: CODER_OAUTH2_PROVIDER_ENABLE
+          value: "true"
+        - name: CODER_EXPERIMENTS
+          value: mcp-server-http
         # uid 2000 (image ships 1000) cannot write /home/coder/.cache; documented non-root cache override, /tmp is 1777
         - name: CODER_CACHE_DIRECTORY
           value: /tmp/coder
+      # Workspaces live in this release's own namespace, so the chart's release-namespace perms Role is exactly the grant we want; no workspaceNamespaces entries.
+      serviceAccount:
+        workspacePerms: true
+        enableDeployments: true
       replicaCount: 1
       resources:
         requests:

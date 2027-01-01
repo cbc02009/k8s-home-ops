@@ -72,7 +72,7 @@ rebuilds.
    `coder login https://coder.ctec.run` ✅ done
 6. **Push the template** (re-run this whenever `main.tf` changes):
    ```sh
-   coder templates push kubernetes --directory kubernetes/apps/llm/coder/templates/kubernetes
+   coder templates push kubernetes --directory kubernetes/apps/coder/templates/kubernetes
    ```
 7. **Create a workspace** in the dashboard (or `coder create dev`). First start
    takes a few minutes: toolchain download + repo clone. Later starts are fast.
