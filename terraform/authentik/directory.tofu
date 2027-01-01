@@ -15,18 +15,7 @@ resource "authentik_group" "infrastructure" {
   is_superuser = false
 }
 
-# One shared service identity for the Outline MCP gateway: per-agent Outline users multiplied gateway health-check traffic 9x against Outline's per-IP /mcp rate limit without adding enforceable attribution.
-module "clusterops_user" {
-  source     = "./modules/service_user"
-  username   = "clusterops-agent"
-  name       = "Cluster Ops (agent)"
-  email      = "clusterops-agent@ctec.run"
-  password   = module.secret_outline.fields["clusterops_password"]
-  groups     = [authentik_group.users.id]
-  attributes = jsonencode({ agent = true })
-}
-
-# Coder MCP machine identity; `users` is the group oauth2-coder authorizes.
+# Shared agent identity for Coder and Outline; `users` is the group both oauth2 apps authorize.
 module "hermes_agents_user" {
   source     = "./modules/service_user"
   username   = "hermes-agents"
