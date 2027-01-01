@@ -1,0 +1,19 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1alpha1.json
+# Coder's own streamable-HTTP MCP endpoint, authenticated as the dedicated `hermes-agents` user rather than a human.
+apiVersion: toolhive.stacklok.dev/v1alpha1
+kind: MCPServerEntry
+metadata:
+  name: coder
+spec:
+  allowPrivateEndpoint: true
+  remoteUrl: http://coder.coder.svc.cluster.local/api/experimental/mcp/http
+  transport: streamable-http
+  groupRef:
+    name: mcp-tools-dev
+  headerForward:
+    addHeadersFromSecret:
+      - headerName: Coder-Session-Token
+        valueSecretRef:
+          name: coder-mcp-token
+          key: session-token

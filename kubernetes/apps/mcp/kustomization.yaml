@@ -10,6 +10,7 @@ resources:
   - ./arr-mcp/ks.yaml
   - ./calculator-mcp/ks.yaml
   - ./cloudflare-mcp/ks.yaml
+  - ./coder-mcp/ks.yaml
   - ./context7-mcp/ks.yaml
   - ./flux-mcp/ks.yaml
   - ./forgejo-mcp/ks.yaml
