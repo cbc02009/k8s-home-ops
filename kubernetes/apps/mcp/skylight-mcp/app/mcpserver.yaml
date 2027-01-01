@@ -5,8 +5,7 @@ kind: MCPServer
 metadata:
   name: skylight
 spec:
-  # skylight-mcp (npm, stdio only): 116 tools over the Skylight Calendar private API,
-  # incl. albums, photo upload, and the emailed-login-code submit path pyskylight lacks.
+  # skylight-mcp 1.8.2 (npm, stdio only): Skylight calendar + albums + emailed-code submit
   image: docker.io/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
   transport: stdio
   proxyMode: streamable-http
