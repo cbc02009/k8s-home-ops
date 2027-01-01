@@ -45,6 +45,19 @@ SKYLIGHT_FRAME_ID = require_env("SKYLIGHT_FRAME_ID")
 SKYLIGHT_ALBUM_TITLE = require_env("SKYLIGHT_ALBUM_TITLE")
 PHOTOS_PER_DAY = int(os.environ.get("PHOTOS_PER_DAY", "20"))
 WORK_DIR = Path(os.environ.get("WORK_DIR", "/work"))
+BLOCKLIST_FILE = Path(os.environ.get("BLOCKLIST_FILE", "/script/blocklist.txt"))
+
+
+def load_blocklist() -> set[str]:
+    """Immich asset ids that must never be uploaded; a missing file fails the run rather than silently uploading."""
+    if not BLOCKLIST_FILE.is_file():
+        raise SystemExit(f"blocklist file not found: {BLOCKLIST_FILE}")
+    blocked = set()
+    for line in BLOCKLIST_FILE.read_text().splitlines():
+        entry = line.strip()
+        if entry and not entry.startswith("#"):
+            blocked.add(entry)
+    return blocked
 
 
 def as_list(payload, *keys: str) -> list:
@@ -107,25 +120,29 @@ def find_album_id(client: httpx.Client) -> str:
     return matches[0]["id"]
 
 
-def pick_random_assets(client: httpx.Client, album_id: str) -> list[dict]:
+def pick_random_assets(client: httpx.Client, album_id: str, blocked: set[str]) -> list[dict]:
     """Random images from the album, chosen server-side by Immich."""
     resp = client.post(
         "/api/search/random",
         json={
             "albumIds": [album_id],
-            "size": PHOTOS_PER_DAY,
+            # over-fetch so blocklisted picks do not shrink the daily batch
+            "size": PHOTOS_PER_DAY + len(blocked),
             "type": "IMAGE",
             "withDeleted": False,
         },
     )
     resp.raise_for_status()
     assets = as_list(resp.json(), "items", "assets")
+    allowed = [a for a in assets if a.get("id") not in blocked]
+    if len(allowed) != len(assets):
+        log(f"skipping {len(assets) - len(allowed)} blocklisted asset(s)")
     usable = [
         a
-        for a in assets
+        for a in allowed
         if Path(a.get("originalFileName") or "").suffix.lower() in UPLOAD_EXTS
     ]
-    skipped = len(assets) - len(usable)
+    skipped = len(allowed) - len(usable)
     if skipped:
         log(f"skipping {skipped} asset(s) in an unsupported format")
     return usable[:PHOTOS_PER_DAY]
@@ -201,10 +218,13 @@ def main() -> int:
 
 def _run_once() -> int:
     WORK_DIR.mkdir(parents=True, exist_ok=True)
+    blocked = load_blocklist()
+    if blocked:
+        log(f"blocklist: {len(blocked)} asset id(s) excluded")
 
     with immich_client() as immich:
         album_id = find_album_id(immich)
-        assets = pick_random_assets(immich, album_id)
+        assets = pick_random_assets(immich, album_id, blocked)
         if not assets:
             raise SystemExit(
                 f"no uploadable images found in immich album {IMMICH_ALBUM_NAME!r}"
