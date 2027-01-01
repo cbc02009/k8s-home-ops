@@ -204,7 +204,7 @@ spec:
       cache_read_input_token_cost: 3e-07
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/litellm.home-operations.com/litellmmodel_v1alpha1.json
-# Order 3 (w1, mp2): deepseek-flash DIRECT - cash stop before the 4.0x Go rungs; keeps DEFAULT thinking; $4 of the $30/mo deepseek cash ceiling; trains per DeepSeek's policy (litellm-model-lanes data-policy matrix).
+# Order 3 (w1, mp2): deepseek-flash DIRECT - cash stop before the 4.0x Go rungs; keeps DEFAULT thinking; trains per DeepSeek's policy (litellm-model-lanes data-policy matrix).
 apiVersion: litellm.home-operations.com/v1alpha1
 kind: LiteLLMModel
 metadata:
@@ -222,8 +222,6 @@ spec:
       order: 3
       weight: 1
       max_parallel_requests: 2
-      max_budget: 4
-      budget_duration: "30d"
   info:
     mode: chat
     maxInputTokens: 1000000
