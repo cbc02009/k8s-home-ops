@@ -43,6 +43,11 @@ spec:
           - name: alertname
             value: KubeNodeNotReady|KubeNodeUnreachable|KubeletInstanceUnreachable
             matchType: =~
+      - receiver: "null"
+        matchers:
+          - name: alertname
+            value: GpuHandoff
+            matchType: =
       # Mirror every alert into the LLM triage pipeline (continue: true keeps the Discord path unchanged).
       - receiver: triage
         continue: true
@@ -120,6 +125,35 @@ spec:
           matchType: =
         - name: pod
           value: swarmui-backend-.*
+          matchType: =~
+        - name: alertname
+          value: KubePodNotReady|KubePodPending|KubeContainerWaiting
+          matchType: =~
+    # Handoff window: the dGPU is changing hands so neither deployment has an available replica; the evicted side's down-family is expected until the new holder is Ready.
+    - sourceMatch:
+        - name: alertname
+          value: GpuHandoff
+          matchType: =
+      targetMatch:
+        - name: namespace
+          value: llm
+          matchType: =
+        - name: deployment
+          value: imgtagger|swarmui-backend
+          matchType: =~
+        - name: alertname
+          value: KubeDeploymentReplicasMismatch|KubeDeploymentRolloutStuck
+          matchType: =~
+    - sourceMatch:
+        - name: alertname
+          value: GpuHandoff
+          matchType: =
+      targetMatch:
+        - name: namespace
+          value: llm
+          matchType: =
+        - name: pod
+          value: imgtagger-.*|swarmui-backend-.*
           matchType: =~
         - name: alertname
           value: KubePodNotReady|KubePodPending|KubeContainerWaiting

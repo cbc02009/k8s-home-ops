@@ -20,6 +20,21 @@ spec:
               the next tag burst evicts the worker
           labels:
             severity: none
+        - alert: GpuHandoff
+          expr: |-
+            (
+              max by (namespace) (kube_deployment_status_replicas_available{namespace="llm", deployment=~"imgtagger|swarmui-backend"}) == bool 0
+            )
+            * on (namespace)
+            (
+              max by (namespace) (changes(kube_deployment_status_replicas_available{namespace="llm", deployment=~"imgtagger|swarmui-backend"}[15m])) > bool 0
+            )
+          annotations:
+            summary: >-
+              dGPU handoff in progress - neither imgtagger nor the swarmui
+              worker has an available replica while the GPU changes hands
+          labels:
+            severity: none
         # Burst sentinel, not a page (null receiver): imgtagger Ready holds the dGPU and the worker pod is parked Pending on purpose, so Alertmanager inhibits the worker down-family while this fires.
         - alert: TagBurstActive
           expr: |-
