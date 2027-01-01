@@ -5,7 +5,7 @@ metadata:
   name: &app coder
 spec:
   interval: 1h
-  path: ./kubernetes/apps/llm/coder/app
+  path: ./kubernetes/apps/coder/coder/app
   postBuild:
     substitute:
       APP: *app
@@ -15,7 +15,7 @@ spec:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: llm
+  targetNamespace: coder
   dependsOn:
     - name: external-secrets
       namespace: security

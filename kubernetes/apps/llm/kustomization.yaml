@@ -8,7 +8,7 @@ components:
 resources:
   - ./namespace.yaml
   - ./camofox/ks.yaml
-  - ./coder/ks.yaml
+  - ./coder-workspaces/ks.yaml
   - ./gpu-arbiter/ks.yaml
   - ./hermes/ks.yaml
   - ./litellm/ks.yaml
