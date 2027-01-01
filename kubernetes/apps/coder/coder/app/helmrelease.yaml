@@ -62,9 +62,12 @@ spec:
         - name: CODER_CACHE_DIRECTORY
           value: /tmp/coder
       # The chart creates the coder-workspace-perms Role + RoleBinding in these namespaces bound to this release's SA; do not hand-roll that RBAC.
+      # Root workspacePerms: false suppresses RBAC in the release namespace (coder) so the SA keeps only its current llm grant; workspacePerms: true on the llm entry keeps the existing Role/RoleBinding.
       serviceAccount:
+        workspacePerms: false
         workspaceNamespaces:
           - name: llm
+            workspacePerms: true
       replicaCount: 1
       resources:
         requests:
