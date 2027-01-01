@@ -5,13 +5,13 @@ metadata:
   name: coder-workspaces
 spec:
   interval: 1h
-  path: ./kubernetes/apps/llm/coder-workspaces/app
+  path: ./kubernetes/apps/coder/workspaces/app
   prune: true
   sourceRef:
     kind: GitRepository
     name: flux-system
     namespace: flux-system
-  targetNamespace: llm
+  targetNamespace: coder
   dependsOn:
     - name: external-secrets
       namespace: security

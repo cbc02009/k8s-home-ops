@@ -25,7 +25,7 @@ metadata:
 subjects:
   - kind: ServiceAccount
     name: coder-workspace
-    namespace: llm
+    namespace: coder
 roleRef:
   kind: Role
   name: coder-workspace

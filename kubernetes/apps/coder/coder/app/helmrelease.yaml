@@ -61,13 +61,10 @@ spec:
         # uid 2000 (image ships 1000) cannot write /home/coder/.cache; documented non-root cache override, /tmp is 1777
         - name: CODER_CACHE_DIRECTORY
           value: /tmp/coder
-      # The chart creates the coder-workspace-perms Role + RoleBinding in these namespaces bound to this release's SA; do not hand-roll that RBAC.
-      # Root workspacePerms: false suppresses RBAC in the release namespace (coder) so the SA keeps only its current llm grant; workspacePerms: true on the llm entry keeps the existing Role/RoleBinding.
+      # Workspaces live in this release's own namespace, so the chart's release-namespace perms Role is exactly the grant we want; no workspaceNamespaces entries.
       serviceAccount:
-        workspacePerms: false
-        workspaceNamespaces:
-          - name: llm
-            workspacePerms: true
+        workspacePerms: true
+        enableDeployments: true
       replicaCount: 1
       resources:
         requests:
