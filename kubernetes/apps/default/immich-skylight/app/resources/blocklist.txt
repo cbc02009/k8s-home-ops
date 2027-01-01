@@ -1,0 +1,7 @@
+# One Immich asset id per line; lines starting with # are ignored. Ids never get uploaded to Skylight.
+0d0e28d2-7937-4b9f-9f95-807cd5ec72c1
+c9d1ba1b-4ef0-4a29-a44d-2353b0fe956a
+327db538-44e1-4951-9dc7-414841d3dd69
+227f735b-88d3-43f8-8597-97fb52e0a02e
+aa0822bc-a0cb-4168-88dd-75b187104eb6
+b829b730-ede1-4fc6-b954-56d398e20039

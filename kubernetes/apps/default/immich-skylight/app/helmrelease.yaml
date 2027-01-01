@@ -49,19 +49,12 @@ spec:
         containers:
           main:
             image:
-              repository: docker.io/library/python
-              tag: 3.15-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a
-            # pyskylight is pinned by commit in the ConfigMap, so the install is reproducible
-            command:
-              - sh
-              - -c
-              - pip install --no-cache-dir --quiet --target /deps -r /script/requirements.txt && exec python /script/sync.py
+              repository: git.ctec.run/idea-forge/immich-skylight
+              tag: 0.1.0@sha256:6e22a13be25917326fce53a8a91ee245fdbb5c16543ff62ac0c0d440fb8f1ccc
             envFrom:
               - secretRef:
                   name: immich-skylight-secret
             env:
-              - name: PYTHONPATH
-                value: /deps
               - name: WORK_DIR
                 value: /work
               - name: IMMICH_URL
@@ -79,15 +72,11 @@ spec:
               limits:
                 memory: 512Mi
     persistence:
-      script:
+      config:
         type: configMap
         name: immich-skylight-script
         globalMounts:
-          - path: /script
-      deps:
-        type: emptyDir
-        globalMounts:
-          - path: /deps
+          - path: /config
       work:
         type: emptyDir
         globalMounts:

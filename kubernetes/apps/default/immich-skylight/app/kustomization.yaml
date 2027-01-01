@@ -8,8 +8,7 @@ resources:
 configMapGenerator:
   - name: immich-skylight-script
     files:
-      - sync.py=./resources/sync.py
-      - requirements.txt=./resources/requirements.txt
+      - blocklist.txt=./resources/blocklist.txt
 generatorOptions:
   disableNameSuffixHash: true
   annotations:
