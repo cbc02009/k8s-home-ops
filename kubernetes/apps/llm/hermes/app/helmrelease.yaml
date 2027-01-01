@@ -24,7 +24,7 @@ spec:
         pod:
           terminationGracePeriodSeconds: 120
         initContainers:
-          # The init logic lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # The init logic lives in idea-forge/ops-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
           # docs: outline Homelab/home-ops-agent-docs/hermes-app
           00-fetch-scripts:
             image:
@@ -35,7 +35,7 @@ spec:
               - -c
               - |
                 set -eu
-                wget -qO /scripts/init.sh https://git.ctec.run/idea-forge/homelab-scripts/raw/branch/main/hermes/init.sh
+                wget -qO /scripts/init.sh https://git.ctec.run/idea-forge/ops-scripts/raw/branch/main/hermes/init.sh
                 echo "71822f3f5918132b2949164d01c30878f7b1d4491c13973c88605f3550ffb911  /scripts/init.sh" | sha256sum -c -
           init:
             image:

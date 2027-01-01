@@ -22,7 +22,7 @@ spec:
       node-power-tuner:
         type: daemonset
         initContainers:
-          # The tuner loop lives in idea-forge/homelab-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
+          # The tuner loop lives in idea-forge/ops-scripts so it stays reviewable as code; fetch it and verify the pinned digest before it runs.
           # docs: outline Homelab/home-ops-agent-docs/node-power-tuner
           00-fetch-scripts:
             image:
@@ -33,7 +33,7 @@ spec:
               - -c
               - |
                 set -eu
-                wget -qO /scripts/node-power-tuner.sh https://git.ctec.run/idea-forge/homelab-scripts/raw/branch/main/node-power-tuner/node-power-tuner.sh
+                wget -qO /scripts/node-power-tuner.sh https://git.ctec.run/idea-forge/ops-scripts/raw/branch/main/node-power-tuner/node-power-tuner.sh
                 echo "86c919e8e755a2105fdfb3003b2d73c212925e04c47058fb8a937d312e2d121c  /scripts/node-power-tuner.sh" | sha256sum -c -
             securityContext:
               # Deliberately NOT privileged: this container only downloads; the host sysfs writes stay in the app container.
