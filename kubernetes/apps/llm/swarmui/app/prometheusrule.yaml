@@ -20,9 +20,7 @@ spec:
               the next tag burst evicts the worker
           labels:
             severity: none
-        # Handoff sentinel, not a page (null receiver): while the dGPU changes hands neither deployment has an
-        # available replica, so the evicted side's down-family fires until the new holder is Ready. Gated on an
-        # availability change in the last 15m so a genuine double outage still pages once the transition stops.
+        # Handoff sentinel, not a page (null receiver): while the dGPU changes hands neither deployment has an available replica, so the evicted side's down-family fires until the new holder is Ready. Gated on an availability change in the last 15m so a genuine double outage still pages once the transition stops.
         - alert: GpuHandoff
           expr: |-
             (
