@@ -1,0 +1,59 @@
+---
+# yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserver_v1beta1.json
+apiVersion: toolhive.stacklok.dev/v1beta1
+kind: MCPServer
+metadata:
+  name: skylight
+spec:
+  # skylight-mcp (npm, stdio only): 116 tools over the Skylight Calendar private API,
+  # incl. albums, photo upload, and the emailed-login-code submit path pyskylight lacks.
+  image: docker.io/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+  transport: stdio
+  proxyMode: streamable-http
+  proxyPort: 8080
+  env:
+    - name: HOME
+      value: /tmp
+    - name: NPM_CONFIG_CACHE
+      value: /tmp/.npm
+    # token cache lives on the /tmp emptyDir: one login per pod start, no login on each tool call
+    - name: SKYLIGHT_TOKEN_FILE
+      value: /tmp/.skylight-mcp/tokens.json
+  secrets:
+    - name: toolhive-skylight
+      key: SKYLIGHT_EMAIL
+      targetEnvName: SKYLIGHT_EMAIL
+    - name: toolhive-skylight
+      key: SKYLIGHT_PASSWORD
+      targetEnvName: SKYLIGHT_PASSWORD
+    - name: toolhive-skylight
+      key: SKYLIGHT_FRAME_ID
+      targetEnvName: SKYLIGHT_FRAME_ID
+  resources:
+    requests:
+      cpu: 50m
+      memory: 512Mi
+    limits:
+      memory: 640Mi
+  podTemplateSpec:
+    metadata:
+      annotations:
+        reloader.stakater.com/auto: "true"
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: mcp
+          image: docker.io/node:26-alpine@sha256:5f34ae846dc28d3666d2929d94301a3cf79ca946c36f467525ee869dfb171e33
+          command:
+            - npx
+          args:
+            - -y
+            - skylight-mcp@1.8.2
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}
+  groupRef:
+    name: mcp-tools-ops
