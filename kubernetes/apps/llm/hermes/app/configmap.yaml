@@ -72,33 +72,30 @@ data:
     streaming:
       enabled: false
     delegation:
-      roles:
-        # Fast 1M-context cloud lane for parallel exploration and review.
-        explorer:
-          provider: litellm
-          model: cheap-pool
-          max_concurrent_children: 4
-        # Free cloud lane: Go's zero-allowance free rungs.
-        agentic-local:
-          provider: litellm
-          model: cheap-pool
-          max_concurrent_children: 1
-        implementer:
-          provider: litellm
-          model: complex-pool
-        reviewer:
-          provider: litellm
-          model: cheap-pool
-        # Rare deep-consultation role on the paid COMPLEX tier.
-        oracle:
-          provider: litellm
-          model: complex-pool
-          max_concurrent_children: 1
-        # Cheap always-on cloud vision.
-        vision-cloud:
-          provider: litellm
-          model: cheap-pool
-          max_concurrent_children: 1
+      # Model routes are the only keys delegate_task reads; the previous roles block was never a Hermes setting, so this file's intent was silently dropped.
+      backend: model_map
+      backends:
+        model_map:
+          options:
+            - name: fast
+              description: cheap-pool (SIMPLE/MEDIUM lane) - parallel exploration, mechanical work, inventories
+              provider: litellm
+              model: cheap-pool
+            - name: workhorse
+              description: cheap-pool - standard implementation and repo tasks
+              provider: litellm
+              model: cheap-pool
+            - name: deep
+              description: reasoning-pool - complex debugging, design, code review
+              provider: litellm
+              model: reasoning-pool
+            - name: flagship
+              description: reasoning-pool premium tail - rare deep consultation; use sparingly
+              provider: litellm
+              model: reasoning-pool
+          # Without a default, a task that names no route inherits the parent's metered lane.
+          default: fast
+      max_concurrent_children: 2
       max_iterations: 250
     gateway:
       # One gateway process serves every profile; per-profile isolation comes from the routed-turn machinery (secret scopes, memini namespace pins). Flipping to false stops every non-default profile's bot on the next deploy.
