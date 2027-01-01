@@ -1,6 +1,6 @@
 ---
 # yaml-language-server: $schema=https://k8s-schemas.home-operations.com/toolhive.stacklok.dev/mcpserverentry_v1alpha1.json
-# Outline's own streamable-HTTP MCP endpoint; one shared agent identity (`clusterops_key`) because per-agent Outline users multiplied gateway health-check traffic 9x against Outline's per-IP /mcp rate limit without adding any enforceable attribution.
+# Outline's own streamable-HTTP MCP endpoint; one shared agent identity (`hermes_agents_key`) because per-agent Outline users multiplied gateway health-check traffic 9x against Outline's per-IP /mcp rate limit without adding any enforceable attribution.
 apiVersion: toolhive.stacklok.dev/v1alpha1
 kind: MCPServerEntry
 metadata:
