@@ -36,4 +36,4 @@ spec:
       # server only talks to in-cluster Immich; no Kubernetes API use
       automountServiceAccountToken: false
   groupRef:
-    name: mcp-tools-dev
+    name: mcp-tools-ops
