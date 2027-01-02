@@ -28,7 +28,7 @@ spec:
           fix-perms:
             image:
               repository: ghcr.io/cbc02009/swarmui
-              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:872afee09dc09a0e6b408c88f832f7c699638e5e3d20c6076084f197c8683e1e
             command:
               - chown
               - -R
@@ -50,7 +50,7 @@ spec:
           seed-settings:
             image:
               repository: ghcr.io/cbc02009/swarmui
-              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:872afee09dc09a0e6b408c88f832f7c699638e5e3d20c6076084f197c8683e1e
             command:
               - sh
               - -c
@@ -85,7 +85,7 @@ spec:
           app:
             image:
               repository: ghcr.io/cbc02009/swarmui
-              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:5700e97df54ec3e3ad68e9eda928f823506bf5e707686d03965de476ff0bb88e
+              tag: 66ac87fcc41b5163d6b372658bdf85374a4c8158@sha256:872afee09dc09a0e6b408c88f832f7c699638e5e3d20c6076084f197c8683e1e
             env:
               TZ: ${CONFIG_TZ}
             probes:
