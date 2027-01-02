@@ -535,8 +535,9 @@ resource "kubernetes_deployment_v1" "main" {
         }
       }
       spec {
-        # Only allowed to read the API key Secrets and the coder-workspace dev-credentials Secret (see rbac.yaml in the coder app); the template mounts them at /run/secrets.
-        service_account_name = "coder-workspace"
+        # No Role and no API token: cluster credentials reach the pod only as the Secrets mounted at /run/secrets (see rbac.yaml in the workspaces app).
+        service_account_name            = "coder-agent-workspace"
+        automount_service_account_token = false
 
         security_context {
           run_as_user     = 1000

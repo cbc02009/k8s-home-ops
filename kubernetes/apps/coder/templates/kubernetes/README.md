@@ -1,7 +1,7 @@
 # Coder workspace template: `kubernetes`
 
 A Coder workspace template that runs each workspace as a Kubernetes Deployment in
-the **`llm`** namespace, with a persistent `ceph-filesystem` (Rook CephFS) home
+the **`coder`** namespace, with a persistent `ceph-filesystem` (Rook CephFS) home
 volume. It is the source of truth for what gets pushed to Coder; the live copy
 lives in Coder's database.
 
@@ -30,8 +30,9 @@ lives in Coder's database.
   | `/run/secrets/age/keys.txt` | `coder-workspace` (`age_key`) | `~/.config/sops/age/keys.txt` (sops/direnv) |
   | `/run/secrets/ssh/id_ed25519[.pub]` | `coder-workspace` (`ssh_private`/`ssh_public`) | `~/.ssh/` + git `core.sshCommand` |
 
-  A `coder-workspace` ServiceAccount limits workspace pods to `get` on exactly
-  those three Secrets (see `app/rbac.yaml`).
+  Workspace pods run as ServiceAccount `coder-agent-workspace`, which has no
+  Role, no RoleBinding and no automounted API token — the Secrets above reach
+  the pod only as the mounts (see `../../workspaces/app/rbac.yaml`).
 
 ## One-time setup (in order)
 
