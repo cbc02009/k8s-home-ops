@@ -35,7 +35,7 @@ spec:
           schedule: "@weekly"
           timeZone: ${CONFIG_TZ}
           concurrencyPolicy: Forbid
-          suspend: true
+          suspend: false
           ttlSecondsAfterFinished: 43200
         pod:
           enableServiceLinks: false
